@@ -1,11 +1,9 @@
 import {useEffect, useState} from "react"
-import {useParams} from "react-router-dom"
-import {useQueryClient} from "@tanstack/react-query";
+import {useParams, Link, useLocation} from "react-router-dom"
 
 import {Star, ShoppingCart, Minus, Plus} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import StatusBadge from "@/components/common/StatusBadge"
-import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card"
 import {Separator} from "@/components/ui/separator"
 import {
     Carousel,
@@ -15,17 +13,18 @@ import {
     CarouselPrevious,
 } from "@/components/ui/carousel"
 import {useCartStore} from '@/store/useCartStore'
-import {AuthenticatedAxios, PublicAxios} from "@/services/http/Axios"
+import {PublicAxios} from "@/services/http/Axios"
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay"
-import {ScrollArea} from "@/components/ui/scroll-area"
 import ReviewCard from "./ReviewCard"
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {useQuery} from "@tanstack/react-query"
 import {toastify} from "@/common/toastify.js"
+import {useUserStore} from "@/store/useUserStore"
 import ReviewSave from "./ReviewSave";
 import {BackButton} from "@/components/common/BackButton";
 import SEO from "@/common/SEO";
 import {num, img, alt} from "@/utils/DisplayUtils";
+import {queryKeys} from "@/services/reactQuery/queryKeys";
 
 const fetchProduct = async (id) => {
     const response = await PublicAxios.get(`/products/${id}`);
@@ -33,14 +32,15 @@ const fetchProduct = async (id) => {
 };
 
 const fetchReviews = async (id) => {
-    const response = await AuthenticatedAxios.get(`/products/${id}/reviews`);
+    const response = await PublicAxios.get(`/products/${id}/reviews`);
     return response.data.data;
 }
 
 export default function ProductDetails() {
     const {id} = useParams()
+    const location = useLocation()
     const {cart, addToCart} = useCartStore();
-    const queryClient = useQueryClient();
+    const {user} = useUserStore();
 
     const [quantity, setQuantity] = useState(1);
 
@@ -57,10 +57,8 @@ export default function ProductDetails() {
 
     const {
         data: reviewsData,
-        isFetching: isReviewsLoading,
         isError: isReviewsError,
         error: reviewsError,
-        refetch: reviewsRefetch
     } = useQuery({
         enabled: !!id,
         queryKey: queryKeys.reviews.all(id),
@@ -331,7 +329,14 @@ export default function ProductDetails() {
                         </div>
 
                         <div className="lg:col-span-2 space-y-8">
-                            <ReviewSave/>
+                            {user?.id ? (
+                                <ReviewSave/>
+                            ) : (
+                                <div className="bg-white rounded-3xl p-8 border border-slate-100 text-center shadow-sm">
+                                    <p className="text-slate-600 font-medium mb-3">Want to share your thoughts?</p>
+                                    <Link to="/auth/login" state={{ from: location }} className="text-blue-600 font-bold hover:underline">Login to write a review</Link>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </>

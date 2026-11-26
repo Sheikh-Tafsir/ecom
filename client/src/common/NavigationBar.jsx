@@ -42,20 +42,20 @@ export default function Navbar() {
         return [
             ...BASE_MENU,
 
-            // Products — visible to all; super admin gets Add Product + Sales
-            {
-                name: "Products",
-                href: "/products",
-                submenu: [
-                    {name: "Product List", href: "/products"},
-                    ...(isSuperAdmin
-                        ? [
+            // Products — visible to all; super admin gets dropdown with Add Product + Sales
+            ...(isSuperAdmin
+                ? [
+                    {
+                        name: "Products",
+                        href: "/products",
+                        submenu: [
+                            {name: "Product List", href: "/products"},
                             {name: "Add Product", href: "/products/create"},
                             {name: "Sales", href: "/sales"},
-                          ]
-                        : []),
-                ],
-            },
+                        ],
+                    },
+                  ]
+                : [{name: "Products", href: "/products"}]),
 
             // Operations — Orders + Stock grouped for admins; Orders standalone for regular users
             ...(isAdmin

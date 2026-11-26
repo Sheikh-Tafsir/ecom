@@ -1,19 +1,17 @@
-import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import DOMPurify from 'dompurify';
 import { PublicAxios } from "@/services/http/Axios";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, User, Calendar } from "lucide-react";
-import { formatDate } from '@/utils/DateUtils';
+import { ArrowLeft } from "lucide-react";
 import NotFound from '@/features/NotFound';
 import {BLOG_STATUS} from "@/constants/blog.constants";
 import StatusBadge from '@/components/common/StatusBadge';
 import SEO from "@/common/SEO";
+import BlogArticleContent from './BlogArticleContent';
 
 const getBlogByTitle = async (title) => {
-    const response = await PublicAxios.get(`/blogs/${title}`);
+    const response = await PublicAxios.get(`/blogs/${encodeURIComponent(title)}`);
     return response.data.data;
 };
 
@@ -88,44 +86,14 @@ const BlogDetails = () => {
                         </StatusBadge>
                     )}
                 </div>
-                
-                <div className="flex flex-wrap items-center gap-6 text-sm font-bold text-slate-400 uppercase tracking-widest">
-                    <div className="flex items-center gap-2">
-                        <User className="w-4 h-4 text-blue-600" />
-                        {post.author || 'Admin'}
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-blue-600" />
-                        {formatDate(post.publishedAt || post.createdAt)}
-                    </div>
-                </div>
             </header>
 
-            {post.imageUrl && (
-                <div className="mb-10 rounded-2xl overflow-hidden shadow-2xl shadow-slate-200">
-                    <img 
-                        src={post.imageUrl} 
-                        alt={post.title} 
-                        className="w-full h-auto object-cover max-h-[500px]"
-                    />
-                </div>
-            )}
-
-            <div 
-                className="prose prose-slate max-w-none 
-                prose-headings:font-bold prose-headings:tracking-tight prose-a:text-blue-600 
-                font-medium text-slate-700 leading-relaxed text-lg
-                [&_ul]:list-disc [&_ul]:ml-6 [&_ul]:mb-4 [&_ul]:space-y-2
-                [&_ol]:list-decimal [&_ol]:ml-6 [&_ol]:mb-4 [&_ol]:space-y-2
-                [&_li]:pl-1
-                [&_h2]:text-2xl [&_h2]:mt-8 [&_h2]:mb-4
-                [&_h3]:text-xl [&_h3]:mt-6 [&_h3]:mb-3
-                [&_p]:mb-4"
-                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content, {
-                    FORCE_BODY: true,          // always parse in body context; prevents fragment edge-cases
-                    RETURN_DOM_FRAGMENT: false, // return a plain string for dangerouslySetInnerHTML
-                    USE_PROFILES: { html: true } // explicit safe-list: standard HTML elements only
-                }) }}
+            <BlogArticleContent
+                post={post}
+                metaClassName="gap-6 mb-10"
+                imageWrapperClassName="mb-10 rounded-2xl overflow-hidden shadow-2xl shadow-slate-200"
+                imageClassName="w-full h-auto object-cover max-h-[500px]"
+                proseClassName="text-lg"
             />
         </article>
     );

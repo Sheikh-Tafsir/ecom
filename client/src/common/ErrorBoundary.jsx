@@ -17,8 +17,19 @@ class ErrorBoundary extends React.Component {
         console.error("Uncaught error:", error, errorInfo);
     }
 
+    componentDidUpdate(prevProps) {
+        // Reset error state when the route (resetKey) changes
+        if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+            this.setState({ hasError: false, error: null });
+        }
+    }
+
     handleRefresh = () => {
         window.location.reload();
+    };
+
+    handleRetry = () => {
+        this.setState({ hasError: false, error: null });
     };
 
     render() {
@@ -32,18 +43,27 @@ class ErrorBoundary extends React.Component {
                             </div>
                             <CardTitle className="text-2xl font-bold text-gray-900">Something went wrong</CardTitle>
                         </CardHeader>
-                        <CardContent className="text-center space-y-6">
+                        <CardContent className="text-center space-y-4">
                             <p className="text-gray-600">
                                 An unexpected error occurred. We apologize for the inconvenience. 
                                 Please try refreshing the page.
                             </p>
-                            <Button 
-                                onClick={this.handleRefresh} 
-                                className="w-full flex items-center justify-center gap-2"
-                            >
-                                <RefreshCw className="h-4 w-4" />
-                                Refresh Page
-                            </Button>
+                            <div className="flex gap-3">
+                                <Button 
+                                    variant="outline"
+                                    onClick={this.handleRetry} 
+                                    className="flex-1 flex items-center justify-center gap-2"
+                                >
+                                    Try Again
+                                </Button>
+                                <Button 
+                                    onClick={this.handleRefresh} 
+                                    className="flex-1 flex items-center justify-center gap-2"
+                                >
+                                    <RefreshCw className="h-4 w-4" />
+                                    Refresh Page
+                                </Button>
+                            </div>
                         </CardContent>
                     </Card>
                 </div>

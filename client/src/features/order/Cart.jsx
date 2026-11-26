@@ -1,5 +1,5 @@
-import { Link } from "react-router-dom"
-import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, ShieldCheck } from "lucide-react"
+import { Link, useLocation } from "react-router-dom"
+import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, ShieldCheck, LogIn } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { useUserStore } from '@/store/useUserStore';
@@ -8,6 +8,7 @@ import { price, num, img } from "@/utils/DisplayUtils";
 
 export default function Cart() {
   const { user } = useUserStore();
+  const location = useLocation();
   const { cart, removeFromCart, updateQuantity, clearCart, getCartTotal } = useCartStore();
   const cartTotal = getCartTotal();
 
@@ -21,7 +22,7 @@ export default function Cart() {
             </div>
         </div>
         <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Your cart is empty</h1>
-        <p className="text-slate-500 max-w-[320px] mb-8 font-medium">Looks like you haven't added anything to your cart yet. Let's find some great products for you!</p>
+        <p className="text-slate-500 max-w-[320px] mb-8 font-medium">Looks like you haven&apos;t added anything to your cart yet. Let&apos;s find some great products for you!</p>
         <Link to="/products">
           <Button className="h-12 px-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-200 transition-all hover:scale-105 active:scale-95">
             Start Shopping
@@ -145,11 +146,18 @@ export default function Cart() {
                 </div>
               </div>
 
-              {user?.id && (
+              {user?.id ? (
                 <Link to="/orders/create">
                   <Button className="w-full h-14 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-xl shadow-blue-600/20 transition-all hover:scale-[1.02] active:scale-95 group mb-4">
                     Checkout Now
                     <ArrowRight className="h-5 w-5 ml-2 group-hover:translate-x-1 transition-transform" />
+                  </Button>
+                </Link>
+              ) : (
+                <Link to="/auth/login" state={{ from: location }}>
+                  <Button className="w-full h-14 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg shadow-xl shadow-blue-600/20 transition-all hover:scale-[1.02] active:scale-95 group mb-4">
+                    <LogIn className="h-5 w-5 mr-2" />
+                    Login to Checkout
                   </Button>
                 </Link>
               )}

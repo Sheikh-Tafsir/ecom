@@ -1,4 +1,4 @@
-import {Routes, Route, BrowserRouter} from "react-router-dom";
+import {Routes, Route, BrowserRouter, useLocation} from "react-router-dom";
 import {useEffect, lazy, Suspense} from 'react';
 import './App.css'
 import {Bounce, ToastContainer} from "react-toastify";
@@ -78,6 +78,7 @@ const InnerApp = () => {
     const isLoading = useUserStore((state) => state.isLoading);
     const setSocket = useUserStore((state) => state.setSocket);
     const socket = useUserStore((state) => state.socket);
+    const location = useLocation();
 
     useEffect(() => {
         initUser();
@@ -115,7 +116,7 @@ const InnerApp = () => {
     }
 
     return (
-        <ErrorBoundary>
+        <ErrorBoundary resetKey={`${location.pathname}${location.search}`}>
             <Suspense fallback={<div style={{
                 display: 'flex',
                 justifyContent: 'center',
@@ -134,6 +135,8 @@ const InnerApp = () => {
 
                         <Route path="/products" element={<Products/>}/>
                         <Route path="/products/:id" element={<ProductDetails/>}/>
+
+                        <Route path="/cart" element={<Cart/>}/>
                     </Route>
 
                     <Route element={<AuthRoute/>}>
@@ -149,7 +152,6 @@ const InnerApp = () => {
                         <Route path='/profile/edit' element={<Profile/>}/>
                         <Route path='/profile/change-password' element={<ChangePassword/>}/>
 
-                        <Route path="/cart" element={<Cart/>}/>
                         <Route path="/orders" element={<Orders/>}/>
                         <Route path="/orders/:id" element={<OrderDetails/>}/>
                         <Route path="/orders/create" element={<OrderCreate/>}/>

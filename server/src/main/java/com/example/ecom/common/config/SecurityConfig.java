@@ -98,7 +98,7 @@ public class SecurityConfig {
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/internal/**").permitAll()
 
-                        .requestMatchers(HttpMethod.GET, "/products", "/products/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/products", "/products/*", "/products/*/reviews").permitAll()
                         .requestMatchers(HttpMethod.GET, "/categories", "/categories/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/banners", "/banners/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/blogs", "/blogs/**").permitAll()

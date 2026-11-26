@@ -100,7 +100,7 @@ public class SecurityConfig {
                         })
                         .pathMatchers(PUBLIC_URLS.toArray(new String[0])).permitAll()
                         .pathMatchers("/api/auth/**").permitAll()
-                        .pathMatchers(HttpMethod.GET, "/api/products", "/api/products/*").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/products/*/reviews").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/categories", "/api/categories/*").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/banners", "/api/banners/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/blogs", "/api/blogs/**").permitAll()

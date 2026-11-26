@@ -1,3 +1,4 @@
+import {useState} from "react";
 import {useSearchParams, useNavigate} from "react-router-dom";
 import {XCircle, RefreshCw, Eye, AlertCircle, ShoppingCart} from "lucide-react";
 
@@ -5,16 +6,16 @@ import {Button} from "@/components/ui/button";
 import {useUserStore} from "@/store/useUserStore";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {AuthenticatedAxios} from "@/services/http/Axios";
-import {createPayment} from "@/features/order/OrderCreate";
+import {createPayment} from "@/features/order/orderApi";
 import {toastify} from "@/common/toastify.js";
 import {Card, CardContent, CardHeader, CardTitle, CardDescription} from "@/components/ui/card";
 
-const tryAgain = async (orderId, userId, navigate) => {
+const tryAgain = async (orderId, userId, setIsRetrying) => {
+    setIsRetrying(true);
     try {
         const response = await AuthenticatedAxios.get(`/orders/${orderId}`);
         const order = response.data?.data;
 
-        // Notify user that payment is being initiated
         toastify(TOAST_TYPE.SUCCESS, "Initiating payment retry...");
 
         const paymentUrl = await createPayment(order, userId);
@@ -24,15 +25,17 @@ const tryAgain = async (orderId, userId, navigate) => {
         } else {
             toastify(TOAST_TYPE.ERROR, "Failed to get payment URL.");
         }
-
     } catch (error) {
         toastify(TOAST_TYPE.ERROR, "Failed to initiate payment. Please try again later.");
+    } finally {
+        setIsRetrying(false);
     }
 };
 
 export default function PaymentFail() {
     const navigate = useNavigate();
     const {user} = useUserStore();
+    const [isRetrying, setIsRetrying] = useState(false);
 
     const [params] = useSearchParams();
     const reason = params.get("reason") || "Payment was not completed.";
@@ -50,7 +53,7 @@ export default function PaymentFail() {
                     </div>
                     <CardTitle className="text-2xl font-bold text-slate-800 tracking-tight">Payment Failed</CardTitle>
                     <CardDescription className="text-rose-700 font-medium mt-1">
-                        We couldn't process your payment.
+                        We couldn&apos;t process your payment.
                     </CardDescription>
                 </CardHeader>
 
@@ -69,7 +72,7 @@ export default function PaymentFail() {
 
                     <div className="text-center space-y-2">
                         <p className="text-sm text-slate-500 font-medium">
-                            Don't worry, your order has been placed as <b>Pending</b>. You can try paying again or pay
+                            Don&apos;t worry, your order has been placed as <b>Pending</b>. You can try paying again or pay
                             via Cash on Delivery.
                         </p>
                     </div>
@@ -78,12 +81,13 @@ export default function PaymentFail() {
                         {orderId && (
                             <>
                                 <Button
-                                    onClick={() => tryAgain(orderId, user?.id, navigate)}
+                                    onClick={() => tryAgain(orderId, user?.id, setIsRetrying)}
+                                    disabled={isRetrying}
                                     className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-600/20 transition-all hover:scale-[1.02] active:scale-95 group"
                                 >
                                     <RefreshCw
-                                        className="h-4 w-4 mr-2 group-hover:rotate-180 transition-transform duration-500"/>
-                                    Try Paying Again
+                                        className={`h-4 w-4 mr-2 transition-transform duration-500 ${isRetrying ? "animate-spin" : "group-hover:rotate-180"}`}/>
+                                    {isRetrying ? "Initiating Payment..." : "Try Paying Again"}
                                 </Button>
 
                                 <Button

@@ -19,7 +19,13 @@ import InputError from "@/components/common/InputError.jsx"
 import FormField from "@/components/common/FormField"
 import {PAYMENT_METHOD} from "@/constants/order.constants";
 import {TOAST_TYPE} from "@/constants/app.constants";
-import {getIdempotencyKey, IDEMPOTENCY_HEADER, removeIdempotencyKey} from "@/utils/idempotencyUtil.js"
+import {
+    getOrderIdempotencyKey,
+    IDEMPOTENCY_HEADER,
+    removeAllIdempotencyKeys,
+    removeOrderIdempotencyKey,
+} from "@/utils/idempotencyUtil.js"
+import {createPayment} from "@/features/order/orderApi"
 import {toastify} from "@/common/toastify.js"
 import {cn} from "@/lib/utils"
 import {queryKeys} from "@/services/reactQuery/queryKeys"
@@ -53,22 +59,6 @@ const createOrder = async (items, name, data, idempotencyKey) => {
     }
 };
 
-export const createPayment = async (order, userId) => {
-    try {
-        const response = await AuthenticatedAxios.post("/payment", {
-            userId: userId,
-            orderId: order?.id,
-            amount: order?.totalPrice,
-            payerReference: order?.phone,
-        });
-
-        return response.data.data;
-    } catch (error) {
-        toastify(TOAST_TYPE.ERROR, "Payment Failed!");
-        throw error;
-    }
-};
-
 export default function OrderCreate() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -93,40 +83,55 @@ export default function OrderCreate() {
         },
     });
 
-    const cleanupAfterOrder = () => {
+    const cleanupAfterOrder = (preservePaymentKey = false) => {
         clearCart();
         reset();
-        removeIdempotencyKey();
+        if (preservePaymentKey) {
+            removeOrderIdempotencyKey();
+        } else {
+            removeAllIdempotencyKeys();
+        }
     };
 
     const checkoutMutation = useMutation({
         mutationFn: async (data) => {
-            const idempotencyKey = getIdempotencyKey();
+            const idempotencyKey = getOrderIdempotencyKey();
             const order = await createOrder(cart, user?.name, data, idempotencyKey)
 
             if (data.paymentMethod == PAYMENT_METHOD.CASH_ON_DELIVERY) {
                 return {order, isCod: true};
             }
 
-            const paymentUrl = await createPayment(order, user?.id);
-            return {order, isCod: false, paymentUrl};
+            try {
+                const paymentUrl = await createPayment(order, user?.id);
+                return {order, isCod: false, paymentUrl};
+            } catch (paymentError) {
+                return {
+                    order,
+                    isCod: false,
+                    paymentFailed: true,
+                    preservePaymentKey: !paymentError?.response,
+                };
+            }
         },
         onSuccess: async (result) => {
-            cleanupAfterOrder();
+            cleanupAfterOrder(result.preservePaymentKey);
             await queryClient.invalidateQueries({queryKey: queryKeys.orders.all});
 
-            if (result.isCod) {
+            if (result.paymentFailed) {
+                navigate(`/payment-failed?orderId=${result.order.id}`);
+            } else if (result.isCod) {
                 toastify(TOAST_TYPE.SUCCESS, "Order placed successfully!");
                 navigate(`/orders/${result.order.id}`);
             } else {
-                toastify(TOAST_TYPE.SUCCESS, "Order placed and payment completed successfully!");
+                toastify(TOAST_TYPE.SUCCESS, "Order placed! Redirecting to payment...");
                 window.location.assign(result.paymentUrl);
             }
         },
         onError: (error) => {
             handleErrors(error, setError);
             if (error.response) {
-                removeIdempotencyKey()
+                removeOrderIdempotencyKey()
             }
         }
     });

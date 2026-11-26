@@ -22,9 +22,9 @@ import { TOAST_TYPE } from "@/constants/app.constants";
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
 import InputError from "@/components/common/InputError.jsx";
 import {
-    getIdempotencyKey,
+    getStockIdempotencyKey,
     IDEMPOTENCY_HEADER,
-    removeIdempotencyKey
+    removeStockIdempotencyKey
 } from "@/utils/idempotencyUtil.js";
 import { toastify } from '@/common/toastify.js';
 import {queryKeys} from "@/services/reactQuery/queryKeys";
@@ -75,7 +75,6 @@ const StockCreate = () => {
         control,
         handleSubmit,
         watch,
-        setValue,
         setError,
         formState: {errors},
     } = useForm({
@@ -138,11 +137,11 @@ const StockCreate = () => {
 
     const stockMutation = useMutation({
         mutationFn: (data) => {
-            const idempotencyKey = getIdempotencyKey();
+            const idempotencyKey = getStockIdempotencyKey();
             return createStockService(data.items, idempotencyKey);
         },
         onSuccess: (stockId) => {
-            removeIdempotencyKey();
+            removeStockIdempotencyKey();
             toastify(TOAST_TYPE.SUCCESS, "Successfully created stock");
             queryClient.invalidateQueries({queryKey: queryKeys.stock.all});
             queryClient.invalidateQueries({queryKey: queryKeys.products.all}); // Stock change affects products
@@ -151,7 +150,7 @@ const StockCreate = () => {
         onError: (error) => {
             handleErrors(error, setError);
             if (error.response) {
-                removeIdempotencyKey();
+                removeStockIdempotencyKey();
             }
         }
     });

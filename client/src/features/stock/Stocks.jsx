@@ -27,9 +27,7 @@ import {formatDateAndTime} from '@/utils/DateUtils';
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
 import {FIRST_PAGE, getQueryString} from '@/utils/PaginationUtils';
 import {Button} from '@/components/ui/button.jsx';
-import {TOAST_TYPE} from "@/constants/app.constants";
 import InputError from "@/components/common/InputError";
-import {toastify} from '@/common/toastify.js';
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
 import {createListFetcher} from "@/services/api";
@@ -186,9 +184,6 @@ const Stocks = () => {
                                     <TableRow
                                         className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Stock
-                                            ID</TableHead>
-                                        <TableHead
                                             className="text-md font-semibold uppercase tracking-widest px-6 py-4">Total
                                             Cost</TableHead>
                                         <TableHead
@@ -204,15 +199,6 @@ const Stocks = () => {
                                             <TableRow key={stock.id}
                                                       className="group hover:bg-slate-50/50 border-b border-slate-50 transition-colors cursor-pointer"
                                                       onClick={() => navigate(`/stocks/${stock.id}`)}>
-                                                <TableCell className="px-6 py-4">
-                                                    <div className="flex items-center gap-3">
-                                                        <div
-                                                            className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-[10px] font-black text-blue-600">
-                                                            #{stock.id}
-                                                        </div>
-                                                        <span className="font-bold text-slate-700">Stock Purchase</span>
-                                                    </div>
-                                                </TableCell>
                                                 <TableCell className="px-6 py-4">
                                                     <span
                                                         className="font-semibold text-slate-900">{price(stock.totalCost)}</span>
@@ -234,7 +220,7 @@ const Stocks = () => {
                                         ))
                                         :
                                         <TableRow>
-                                            <TableCell colSpan={4} className="py-20 text-center">
+                                            <TableCell colSpan={3} className="py-20 text-center">
                                                 <div className="flex flex-col items-center gap-2 opacity-40">
                                                     <div
                                                         className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-2">

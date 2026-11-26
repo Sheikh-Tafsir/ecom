@@ -1,5 +1,5 @@
 export const PAYMENT_METHOD = Object.freeze({
-    CASH_ON_DELIVERY: "Cash on Delivery",
+    CASH_ON_DELIVERY: "Cash On Delivery",
     BKASH: "Bkash"
 });
 
