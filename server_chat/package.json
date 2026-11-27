@@ -8,7 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "swagger": "node swagger.js",
-    "lint:security": "eslint src/ --ext .js"
+    "lint:security": "eslint src/ --ext .js --max-warnings 0"
   },
   "keywords": [],
   "author": "",

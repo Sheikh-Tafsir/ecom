@@ -61,9 +61,9 @@ testConnection();
 
 // Add global hook for trimming input strings
 sequelize.addHook('beforeValidate', (instance) => {
-  for (const key in instance.dataValues) {
-    if (typeof instance.dataValues[key] === 'string') {
-      instance.dataValues[key] = instance.dataValues[key].trim();
+  for (const [key, value] of Object.entries(instance.dataValues)) {
+    if (typeof value === 'string') {
+      instance.setDataValue(key, value.trim());
     }
   }
 });

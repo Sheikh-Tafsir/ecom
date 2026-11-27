@@ -43,7 +43,11 @@ const initDb = async () => {
             }
 
             logger.info(`Applying migration: ${file}...`);
-            const filePath = path.join(migrationsDir, file);
+            const filePath = path.resolve(migrationsDir, file);
+            if (!filePath.startsWith(migrationsDir + path.sep)) {
+                throw new Error(`Unsafe migration path: ${file}`);
+            }
+            // eslint-disable-next-line security/detect-non-literal-fs-filename -- file is listed from migrationsDir and verified within it
             const sql = fs.readFileSync(filePath, 'utf8');
 
             await sequelize.transaction(async (t) => {

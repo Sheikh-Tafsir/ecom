@@ -10,21 +10,20 @@ const sanitize = (obj, depth = 0) => {
     if (!obj || typeof obj !== 'object' || depth > 10) return obj;
 
     if (Array.isArray(obj)) {
-        for (let i = 0; i < obj.length; i++) {
-            const item = obj[i];
+        obj.forEach((item, i) => {
             if (typeof item === 'string') {
                 const trimmed = item.trim();
-                obj[i] = trimmed.length > 0 ? trimmed : null;
+                Reflect.set(obj, i, trimmed.length > 0 ? trimmed : null);
             } else if (item && typeof item === 'object') {
                 sanitize(item, depth + 1);
             }
-        }
+        });
     } else {
-        for (const key of Object.keys(obj)) {
-            const value = obj[key];
+        for (const [key, value] of Object.entries(obj)) {
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
             if (typeof value === 'string') {
                 const trimmed = value.trim();
-                obj[key] = trimmed.length > 0 ? trimmed : null;
+                Reflect.set(obj, key, trimmed.length > 0 ? trimmed : null);
             } else if (value && typeof value === 'object') {
                 sanitize(value, depth + 1);
             }

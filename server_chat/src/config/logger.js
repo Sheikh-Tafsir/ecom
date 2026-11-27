@@ -4,10 +4,12 @@ const util = require("util");
 const { Writable } = require("stream");
 const pino = require("pino");
 
-const LOG_DIR = process.env.LOG_DIR || path.join(process.cwd(), "logs/chat-server");
+const LOG_DIR = path.resolve(process.env.LOG_DIR || path.join(process.cwd(), "logs/chat-server"));
 
 try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- LOG_DIR is resolved from process.env.LOG_DIR or cwd logs/chat-server
     if (!fs.existsSync(LOG_DIR)) {
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- LOG_DIR is resolved from process.env.LOG_DIR or cwd logs/chat-server
         fs.mkdirSync(LOG_DIR, { recursive: true });
     }
 } catch (err) {
@@ -22,7 +24,9 @@ let serverFileStream = null;
 let startupFileStream = null;
 
 try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- serverLogFile is inside resolved LOG_DIR
     serverFileStream = fs.createWriteStream(serverLogFile, { flags: "a" });
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- startupLogFile is inside resolved LOG_DIR
     startupFileStream = fs.createWriteStream(startupLogFile, { flags: "a" });
 } catch (e) {
     // Fail-safe: continue without file streams if permission error
@@ -46,14 +50,14 @@ if (startupFileStream) {
     streams.push({ stream: startupStreamWrapper });
 }
 
-const levelMap = {
-    trace: 10000,
-    debug: 10000,
-    info: 20000,
-    warn: 30000,
-    error: 40000,
-    fatal: 50000,
-};
+const levelMap = new Map([
+    ["trace", 10000],
+    ["debug", 10000],
+    ["info", 20000],
+    ["warn", 30000],
+    ["error", 40000],
+    ["fatal", 50000],
+]);
 
 const baseLogger = pino(
     {
@@ -63,7 +67,7 @@ const baseLogger = pino(
             level(label) {
                 return {
                     level: label.toUpperCase(),
-                    level_value: levelMap[label] || 20000,
+                    level_value: levelMap.get(label) || 20000,
                 };
             },
             bindings() {
@@ -79,6 +83,24 @@ const baseLogger = pino(
     pino.multistream(streams)
 );
 
+function logAtLevel(level, ...logArgs) {
+    switch (level) {
+        case "warn":
+            baseLogger.warn(...logArgs);
+            break;
+        case "error":
+            baseLogger.error(...logArgs);
+            break;
+        case "debug":
+            baseLogger.debug(...logArgs);
+            break;
+        case "info":
+        default:
+            baseLogger.info(...logArgs);
+            break;
+    }
+}
+
 function dispatchLog(level, ...args) {
     if (args.length === 0) return;
     if (
@@ -88,9 +110,9 @@ function dispatchLog(level, ...args) {
         args.length === 2 &&
         typeof args[1] === "string"
     ) {
-        baseLogger[level](args[0], args[1]);
+        logAtLevel(level, args[0], args[1]);
     } else {
-        baseLogger[level](util.format(...args));
+        logAtLevel(level, util.format(...args));
     }
 }
 

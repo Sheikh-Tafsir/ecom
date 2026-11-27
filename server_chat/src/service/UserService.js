@@ -15,7 +15,7 @@ const getUsersBatch = async (userIds = [], token) => {
     }
 
     const uniqueIds = Array.from(new Set(userIds.filter(Boolean).map(id => String(id))));
-    const userMap = {};
+    const userMap = new Map();
     const missingIds = [];
 
     // 1. Check cache for each user
@@ -23,7 +23,7 @@ const getUsersBatch = async (userIds = [], token) => {
         const cached = await CacheService.get(`${USER_CACHE_PREFIX}${id}`);
         if (cached) {
             try {
-                userMap[id] = JSON.parse(cached);
+                userMap.set(id, JSON.parse(cached));
             } catch {
                 missingIds.push(id);
             }
@@ -43,7 +43,7 @@ const getUsersBatch = async (userIds = [], token) => {
                     image: user.image || null,
                     email: user.email || null,
                 };
-                userMap[user.id] = profile;
+                userMap.set(String(user.id), profile);
 
                 // Cache user profile
                 await CacheService.set(
@@ -57,23 +57,24 @@ const getUsersBatch = async (userIds = [], token) => {
 
     // 3. Ensure fallback default for any user not resolved (negative caching)
     for (const id of uniqueIds) {
-        if (!userMap[id]) {
-            userMap[id] = {
+        if (!userMap.has(id)) {
+            const fallback = {
                 id,
                 name: "User",
                 image: null,
                 email: null,
             };
+            userMap.set(id, fallback);
 
             await CacheService.set(
                 `${USER_CACHE_PREFIX}${id}`,
-                JSON.stringify(userMap[id]),
+                JSON.stringify(fallback),
                 USER_CACHE_NEGATIVE_TTL
             );
         }
     }
 
-    return userMap;
+    return Object.fromEntries(userMap);
 };
 
 /**
@@ -84,8 +85,9 @@ const getUsersBatch = async (userIds = [], token) => {
  */
 const getUserById = async (userId, token) => {
     if (!userId) return null;
-    const users = await getUsersBatch([userId], token);
-    return users[userId] || { id: userId, name: "User", image: null, email: null };
+    const key = String(userId);
+    const users = await getUsersBatch([key], token);
+    return Object.hasOwn(users, key) ? Reflect.get(users, key) : { id: userId, name: "User", image: null, email: null };
 };
 
 module.exports = {

@@ -78,22 +78,25 @@ class PresenceService {
             }
 
             const results = await pipeline.exec();
-            const presenceMap = {};
+            const presenceEntries = [];
 
-            for (let i = 0; i < userIds.length; i++) {
+            for (const [i, uid] of userIds.entries()) {
                 const countResult = results[i * 2];
                 const lastSeenResult = results[i * 2 + 1];
 
                 const count = (countResult && countResult[1]) || 0;
                 const lastSeen = (lastSeenResult && lastSeenResult[1]) || null;
 
-                presenceMap[userIds[i]] = {
-                    online: count > 0,
-                    lastSeen,
-                };
+                presenceEntries.push([
+                    uid,
+                    {
+                        online: count > 0,
+                        lastSeen,
+                    },
+                ]);
             }
 
-            return presenceMap;
+            return Object.fromEntries(presenceEntries);
         } catch (err) {
             logger.error('PresenceService.getUsersPresence failed:', err.message);
             return {};
