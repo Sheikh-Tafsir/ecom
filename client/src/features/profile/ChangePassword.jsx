@@ -1,4 +1,3 @@
-import React from 'react';
 import {useNavigate} from 'react-router-dom';
 import {useForm} from 'react-hook-form';
 import z from 'zod';
@@ -63,9 +62,9 @@ const ChangePassword = () => {
     }
 
     return (
-        <div className='lg:flex h-[100vh]  overflow-hidden'>
-            <div className='flex w-full lg:w-[50%] bg-gray-100 h-full'>
-                <Card className="mx-auto my-auto w-[420px]">
+        <div className='lg:flex min-h-[calc(100vh-5rem)]'>
+            <div className='flex w-full lg:w-[50%] bg-slate-50 items-center justify-center p-4 sm:p-8'>
+                <Card className="w-full max-w-[420px]">
                     <form onSubmit={handleSubmit(handleChangePassword)}>
                         <CardHeader>
                             <CardTitle>Change Password</CardTitle>
@@ -124,9 +123,9 @@ const ChangePassword = () => {
                 </Card>
             </div>
 
-            <div className='lg:w-[50%]'>
+            <div className='hidden lg:block lg:w-[50%]'>
                 <img src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSni4W_ssx3U1KqS7a7wY_Q4NVU2hW3CP-1jA&s'
-                     className='cover h-full w-full' alt="change password visual"/>
+                     className='object-cover h-full w-full' alt="change password visual"/>
             </div>
         </div>
     )

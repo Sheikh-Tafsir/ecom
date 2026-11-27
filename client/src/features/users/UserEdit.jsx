@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import {useEffect} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import {useForm, Controller} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -67,7 +67,7 @@ const UserEdit = () => {
         control,
         reset,
         setError,
-        formState: {errors, isSubmitting}
+        formState: {errors}
     }
         = useForm({
         resolver: zodResolver(UserSchema),
@@ -124,7 +124,7 @@ const UserEdit = () => {
             ]);
             navigate("/users", {replace: true});
         },
-        onError: (error) => {
+        onError: () => {
             toastify(TOAST_TYPE.ERROR, "Failed to delete user")
         },
     });
@@ -138,9 +138,9 @@ const UserEdit = () => {
     }
 
     return (
-        <div className="min-h-[90vh] flex items-center justify-center">
+        <div className="min-h-[85vh] flex items-center justify-center px-4 py-8">
             {isPageLoading && <PageLoadingOverlay/>}
-            <Card className="mx-auto my-auto w-[450px]">
+            <Card className="w-full max-w-[450px]">
                 <form onSubmit={handleSubmit(onSubmit)}>
                     <fieldset disabled={!isEditable}>
                         <CardHeader>

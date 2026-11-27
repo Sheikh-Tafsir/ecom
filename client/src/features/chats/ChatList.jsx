@@ -111,7 +111,7 @@ const ChatList = ({chats, handleUserSelectorDialogOpen, isOnline}) => {
 
                                             {chat.unreadMessage > 0 && chat.lastSenderId != user?.id && (
                                                 <span
-                                                    className="flex items-center justify-center bg-blue-600 text-white text-[10px] font-bold h-4 w-4 rounded-full">
+                                                    className="flex items-center justify-center bg-blue-600 text-white text-[10px] font-bold h-4 min-w-4 px-1 shrink-0 rounded-full">
                           {chat.unreadMessage}
                         </span>
                                             )}
@@ -122,7 +122,7 @@ const ChatList = ({chats, handleUserSelectorDialogOpen, isOnline}) => {
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <Button variant="ghost" size="icon"
-                                                className="h-8 w-8 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                                className="h-8 w-8 rounded-full opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200">
                                             <EllipsisVertical className="h-4 w-4 text-slate-400"/>
                                         </Button>
                                     </DropdownMenuTrigger>

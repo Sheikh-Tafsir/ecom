@@ -104,7 +104,7 @@ const InnerApp = () => {
             disconnectSocket();
             setSocket(null);
         };
-    }, [user?.id, setSocket, isLoading]);
+    }, [user?.id, user?.email, setSocket, isLoading]);
 
     useEffect(() => {
         if (!socket) return;

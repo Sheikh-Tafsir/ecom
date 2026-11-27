@@ -1,22 +1,12 @@
-import {useEffect, useState} from "react"
+import {useEffect} from "react"
 import {useParams} from "react-router-dom"
-import {Package, CheckCircle2, Truck, Home, Clock, AlertCircle} from "lucide-react"
+import {CheckCircle2, Truck, Home, Clock, AlertCircle} from "lucide-react"
 
 import {Button} from "@/components/ui/button"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog"
 import {Label} from "@/components/ui/label"
 import {Separator} from "@/components/ui/separator"
-import StaredLabel from "@/components/common/StaredLabel"
 import {useUserStore} from "@/store/useUserStore"
-import InputReadOnly from "@/components/common/InputReadOnly"
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay"
 import {AuthenticatedAxios} from "@/services/http/Axios"
 import {ORDER_STATUS} from "@/constants/order.constants";
@@ -80,7 +70,7 @@ export default function OrderDetails() {
         <>
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="container py-10 min-h-screen bg-slate-50/30">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
                 <BackButton url="/orders"/>
 
                 <div className="max-w-5xl mx-auto mt-6 space-y-8">
@@ -190,7 +180,7 @@ export default function OrderDetails() {
 
                     <div className="grid gap-8 lg:grid-cols-5">
                         {/* Details Area */}
-                        <div className="lg:col-span-3 space-y-8">
+                        <div className="lg:col-span-3 min-w-0 space-y-8">
                             <Card
                                 className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white">
                                 <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
@@ -201,7 +191,7 @@ export default function OrderDetails() {
                                         <div>
                                             <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">Delivery
                                                 Information</CardTitle>
-                                            <CardDescription className="text-slate-500 font-medium mt-1">Where we're
+                                            <CardDescription className="text-slate-500 font-medium mt-1">Where we&apos;re
                                                 delivering your order</CardDescription>
                                         </div>
                                     </div>
@@ -213,7 +203,7 @@ export default function OrderDetails() {
                                                 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Recipient
                                                 Name</Label>
                                             <div
-                                                className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm">
+                                                className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm break-words">
                                                 {user?.name}
                                             </div>
                                         </div>
@@ -223,7 +213,7 @@ export default function OrderDetails() {
                                                 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Phone
                                                 Number</Label>
                                             <div
-                                                className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm">
+                                                className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm break-words">
                                                 {order?.phone}
                                             </div>
                                         </div>
@@ -233,7 +223,7 @@ export default function OrderDetails() {
                                                 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Shipping
                                                 Address</Label>
                                             <div
-                                                className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm">
+                                                className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm break-words">
                                                 {order?.address}
                                             </div>
                                         </div>
@@ -253,7 +243,7 @@ export default function OrderDetails() {
                                     <div className="space-y-4">
                                         {order?.items?.map((item) => (
                                             <div key={item.id}
-                                                 className="flex items-center gap-6 p-4 rounded-xl bg-slate-50 border border-slate-100 group">
+                                                 className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 p-4 rounded-xl bg-slate-50 border border-slate-100 group">
                                                 <div
                                                     className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-slate-200 shadow-sm">
                                                     <img
@@ -266,7 +256,7 @@ export default function OrderDetails() {
                                                     <h4 className="text-lg font-bold text-slate-800 truncate">{item.productName}</h4>
                                                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Quantity: {item.quantity}</p>
                                                 </div>
-                                                <div className="text-right">
+                                                <div className="sm:text-right shrink-0">
                                                     <p className="text-xl font-black text-slate-900 tracking-tighter">{price(num(item.productPrice) * num(item.quantity))}</p>
                                                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{price(item.productPrice)} each</p>
                                                 </div>
@@ -278,9 +268,9 @@ export default function OrderDetails() {
                         </div>
 
                         {/* Summary Sidebar */}
-                        <div className="lg:col-span-2 space-y-8">
+                        <div className="lg:col-span-2 min-w-0 space-y-8">
                             <Card
-                                className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white sticky top-24">
+                                className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white lg:sticky lg:top-24">
                                 <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
                                     <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">Payment
                                         Summary</CardTitle>

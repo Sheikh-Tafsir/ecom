@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Input } from "@/components/ui/input.jsx"
 import { Facebook, Instagram, Twitter, Youtube } from "lucide-react"
 import { Link } from "react-router-dom"

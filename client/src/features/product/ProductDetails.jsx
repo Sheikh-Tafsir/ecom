@@ -106,7 +106,7 @@ export default function ProductDetails() {
             <div className="container mx-auto px-4 py-8 bg-gradient-to-br from-blue-50 to-indigo-100 ">
                 <div className="text-center">
                     <h1 className="text-2xl font-bold mb-4">Product Not Found</h1>
-                    <p className="text-gray-600">The product you`&apos`re looking for doesn`&apos`t exist.</p>
+                    <p className="text-gray-600">The product you&apos;re looking for doesn&apos;t exist.</p>
                 </div>
             </div>
         )
@@ -164,9 +164,9 @@ export default function ProductDetails() {
                                 </CarouselContent>
                                 <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2">
                                     <CarouselPrevious
-                                        className="relative left-0 translate-x-0 h-10 w-10 border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white"/>
+                                        className="relative left-0 top-auto translate-x-0 translate-y-0 h-10 w-10 border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white"/>
                                     <CarouselNext
-                                        className="relative right-0 translate-x-0 h-10 w-10 border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white"/>
+                                        className="relative right-0 top-auto translate-x-0 translate-y-0 h-10 w-10 border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white"/>
                                 </div>
                             </Carousel>
                         </div>
@@ -175,7 +175,7 @@ export default function ProductDetails() {
                     {/* Right: Product Info */}
                     <div className="flex flex-col animate-in fade-in slide-in-from-right duration-700">
                         <div className="mb-8">
-                            <div className="flex items-center gap-3 mb-6">
+                            <div className="flex flex-wrap items-center gap-3 mb-6">
                                 {product?.categories?.map((category) => (
                                     <StatusBadge key={category.id} variant="blueSoft" className="hover:bg-blue-100">
                                         {category.name}
@@ -188,7 +188,7 @@ export default function ProductDetails() {
                                 )}
                             </div>
 
-                            <h1 className="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tight leading-tight">{product?.name}</h1>
+                            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tight leading-tight break-words">{product?.name}</h1>
 
                             <div className="flex items-center gap-4 mb-8">
                                 <div
@@ -211,7 +211,7 @@ export default function ProductDetails() {
                                 </span>
                             </div>
 
-                            <div className="items-right flex gap-1 ml-auto">
+                            <div className="flex items-baseline gap-1 mb-6">
                                     <span className="text-3xl font-black text-slate-900 tracking-tighter">
                                         {product?.price}
                                     </span>
@@ -307,7 +307,7 @@ export default function ProductDetails() {
                         <div className="h-px flex-1 bg-slate-100 mx-6"/>
                     </div>
                     <div className="grid lg:grid-cols-5 gap-12">
-                        <div className="lg:col-span-3">
+                        <div className="lg:col-span-3 min-w-0">
                             <div className="space-y-6">
                                 {reviews?.length > 0 ? (
                                     reviews.map((review) => (
@@ -328,7 +328,7 @@ export default function ProductDetails() {
                             </div>
                         </div>
 
-                        <div className="lg:col-span-2 space-y-8">
+                        <div className="lg:col-span-2 min-w-0 space-y-8">
                             {user?.id ? (
                                 <ReviewSave/>
                             ) : (

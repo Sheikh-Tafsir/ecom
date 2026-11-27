@@ -137,11 +137,11 @@ const MultiImageInput = ({
             </Button>
 
             {(existingImages.length > 0 || images.length > 0) && (
-                <div className="flex gap-3 overflow-x-auto">
+                <div className="flex gap-3 overflow-x-auto pt-2 pr-2">
                     {existingImages.map((img) => (
                         <div
                             key={img.id}
-                            className="relative"
+                            className="relative shrink-0"
                         >
                             <img
                                 src={img.image}
@@ -165,7 +165,7 @@ const MultiImageInput = ({
                     {images.map((img, index) => (
                         <div
                             key={createKey(img.file)}
-                            className="relative space-y-1"
+                            className="relative shrink-0 space-y-1"
                         >
                             <img
                                 src={img.previewUrl}

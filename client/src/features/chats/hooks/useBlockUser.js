@@ -72,7 +72,7 @@ export const useBlockUser = (chat, userId) => {
 
         socket.on(USER_BLOCKED_EVENT, handleBlockEvent);
         return () => socket.off(USER_BLOCKED_EVENT, handleBlockEvent);
-    }, [socket, otherUserId]);
+    }, [socket, otherUserId, userId]);
 
     const toggleBlock = useCallback(async () => {
         if (!otherUserId || isLoading) return;

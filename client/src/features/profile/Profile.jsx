@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
@@ -14,7 +14,6 @@ import {AuthenticatedAxios} from "@/services/http/Axios";
 import {AlertAction} from "@/components/common/AlertAction";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import ImageInput from "@/components/common/ImageInput";
-import InputViewMode from "@/components/common/InputViewMode";
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
 import StatusBadge from "@/components/common/StatusBadge";
 import FormField from "@/components/common/FormField";
@@ -78,7 +77,7 @@ const Profile = () => {
         watch,
         reset,
         setError,
-        formState: {errors, isSubmitting},
+        formState: {errors},
     } = useForm({
         resolver: zodResolver(ProfileSchema),
         defaultValues: { name: "", email: "", roles: "" },
@@ -184,9 +183,9 @@ const Profile = () => {
                 <Card
                     className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-[2.5rem] overflow-hidden bg-white animate-in fade-in slide-in-from-bottom-8 duration-700">
                     <form onSubmit={handleSubmit(onSubmit)}>
-                        <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8 md:p-120">
+                        <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8 md:p-12">
                             <div className="flex flex-col md:flex-row items-center gap-8">
-                                <div className="relative group w-[60%]">
+                                <div className="relative group">
                                     <div
                                         className="absolute -inset-1 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-full blur opacity-25 group-hover:opacity-40 transition duration-500 "/>
                                     <div className="relative">
@@ -217,7 +216,7 @@ const Profile = () => {
                         </CardHeader>
 
                         <CardContent className="p-8 md:p-12">
-                            <fieldset disabled={!isEditable} className="grid md:grid-cols-2 gap-8 md:gap-12">
+                            <fieldset disabled={!isEditable} className="grid md:grid-cols-2 gap-8 md:gap-12 min-w-0">
                                 <div className="space-y-8">
                                     <div>
                                         <h3 className="text-sm font-bold text-slate-800 uppercase tracking-widest mb-6 flex items-center gap-2">
@@ -244,8 +243,8 @@ const Profile = () => {
                                                     className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Email
                                                     Address</Label>
                                                 <div
-                                                    className="h-12 rounded-xl bg-slate-50 border border-transparent px-4 flex items-center text-slate-500 font-medium text-sm overflow-hidden">
-                                                    {text(watch("email"), "")}
+                                                    className="h-12 rounded-xl bg-slate-50 border border-transparent px-4 flex items-center text-slate-500 font-medium text-sm min-w-0">
+                                                    <span className="truncate">{text(watch("email"), "")}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -265,8 +264,8 @@ const Profile = () => {
                                                     className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Current
                                                     Role</Label>
                                                 <div
-                                                    className="h-12 rounded-xl bg-slate-50 border border-transparent px-4 flex items-center text-slate-500 font-bold text-xs uppercase tracking-widest overflow-hidden">
-                                                    {Array.isArray(watch("roles")) ? watch("roles").join(", ") : text(watch("roles"), "Standard User")}
+                                                    className="h-12 rounded-xl bg-slate-50 border border-transparent px-4 flex items-center text-slate-500 font-bold text-xs uppercase tracking-widest min-w-0">
+                                                    <span className="truncate">{Array.isArray(watch("roles")) ? watch("roles").join(", ") : text(watch("roles"), "Standard User")}</span>
                                                 </div>
                                             </div>
 

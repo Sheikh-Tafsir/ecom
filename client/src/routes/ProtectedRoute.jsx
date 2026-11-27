@@ -38,13 +38,13 @@ const ProtectedRoute = ({allowedPermissions}) => {
         location.pathname.startsWith("/chats/");
 
     return (
-        <>
+        <div className="min-h-screen flex flex-col bg-slate-50">
             <NavigationBar/>
-                <main className="bg-slate-50 from-blue-50 to-indigo-100 pb-8">
+                <main className="flex-1 pb-8">
                     <Outlet/>
                 </main>
             {!hideFooter && <Footer />}
-        </>
+        </div>
     )
 }
 

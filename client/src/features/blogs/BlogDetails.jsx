@@ -76,8 +76,8 @@ const BlogDetails = () => {
             </Button>
 
             <header className="mb-10">
-                <div className="flex items-center gap-3 mb-4">
-                    <h1 className="text-4xl md:text-5xl font-bold text-slate-900 tracking-tighter leading-tight">
+                <div className="flex flex-wrap items-center gap-3 mb-4">
+                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-slate-900 tracking-tighter leading-tight break-words min-w-0">
                         {post.title}
                     </h1>
                     {post.status === BLOG_STATUS.DRAFT && (

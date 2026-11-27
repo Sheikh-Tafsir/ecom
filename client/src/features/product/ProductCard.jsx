@@ -41,7 +41,7 @@ const ProductCard = ({product}) => {
     return (
         <Link to={`/products/${product.id}`} className="group h-full">
             <Card
-                className="h-[500px] bg-white border-slate-100 shadow-sm hover:shadow-xl hover:shadow-slate-200/50  overflow-hidden transition-all duration-500 cursor-pointer flex flex-col">
+                className="h-full bg-white border-slate-100 shadow-sm hover:shadow-xl hover:shadow-slate-200/50 overflow-hidden transition-all duration-500 cursor-pointer flex flex-col">
                 <div className="relative aspect-[4/5] overflow-hidden bg-slate-50">
                     <img
                         src={img(product.image)}
@@ -51,7 +51,7 @@ const ProductCard = ({product}) => {
                     />
 
                     <div
-                        className="absolute top-4 right-4 flex flex-col gap-2 translate-x-12 group-hover:translate-x-0 transition-transform duration-500">
+                        className="absolute top-4 right-4 flex flex-col gap-2 lg:translate-x-12 lg:opacity-0 lg:group-hover:translate-x-0 lg:group-hover:opacity-100 transition-all duration-300">
                         {product.quantity > 0 ? (
                             <button
                                 onClick={handleAddToCart}
@@ -101,16 +101,16 @@ const ProductCard = ({product}) => {
                         {text(product.name, "Unnamed Product")}
                     </h3>
 
-                    <div className="flex items-end justify-between gap-4">
+                    <div className="flex items-end justify-between gap-4 mt-auto">
                         <div className="flex items-baseline gap-1">
                             <span className="text-sm font-bold text-slate-400">$</span>
                             <span className="text-2xl font-bold text-slate-900 tracking-tighter">{num(product.price)}</span>
                         </div>
 
-                        <div className="flex flex-wrap justify-end gap-1 max-w-[50%]">
+                        <div className="flex flex-wrap justify-end gap-1 max-w-[50%] min-w-0">
                             {product.categories?.slice(0, 1).map((category) => (
                                 <Badge key={category}
-                                       className="bg-blue-50 text-blue-700 hover:bg-blue-100 border-none px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest whitespace-nowrap">
+                                       className="bg-blue-50 text-blue-700 hover:bg-blue-100 border-none px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest truncate max-w-full">
                                     {category}
                                 </Badge>
                             ))}

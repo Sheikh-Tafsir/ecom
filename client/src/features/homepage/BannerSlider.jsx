@@ -1,4 +1,3 @@
-import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PublicAxios } from "@/services/http/Axios";
 import {
@@ -35,15 +34,15 @@ const BannerSlider = () => {
                 <CarouselContent>
                     {banners.map((banner) => (
                         <CarouselItem key={banner.id}>
-                            <div className="relative h-[300px] md:h-[450px] w-full overflow-hidden rounded-xl">
+                            <div className="relative min-h-[300px] h-[320px] md:h-[450px] w-full overflow-hidden rounded-xl">
                                 <img
                                     src={banner.imageUrl}
                                     alt={banner.title}
                                     className="h-full w-full object-cover"
                                 />
-                                <div className="absolute inset-0 bg-black/40 flex flex-col justify-center px-10 text-white">
-                                    <h2 className="text-3xl md:text-5xl font-bold mb-4">{banner.title}</h2>
-                                    {banner.subtitle && <p className="text-xl md:text-2xl mb-8">{banner.subtitle}</p>}
+                                <div className="absolute inset-0 bg-black/40 flex flex-col justify-center px-14 md:px-16 text-white">
+                                    <h2 className="text-2xl sm:text-3xl md:text-5xl font-bold mb-3 md:mb-4">{banner.title}</h2>
+                                    {banner.subtitle && <p className="text-base sm:text-xl md:text-2xl mb-6 md:mb-8">{banner.subtitle}</p>}
                                     {banner.linkUrl && (
                                         <a
                                             href={banner.linkUrl}

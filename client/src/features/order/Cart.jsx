@@ -67,9 +67,9 @@ export default function Cart() {
                     />
                   </div>
 
-                  <div className="flex-1 min-w-0 text-center sm:text-left">
+                  <div className="flex-1 min-w-0 w-full text-center sm:text-left">
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-2">
-                      <Link to={`/products/${item.productId}`}>
+                      <Link to={`/products/${item.productId}`} className="block min-w-0">
                         <h3 className="text-lg font-bold text-slate-900 hover:text-blue-600 transition-colors truncate">
                           {item.name}
                         </h3>
@@ -119,7 +119,7 @@ export default function Cart() {
 
           {/* Order Summary */}
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg border border-slate-100 p-8 shadow-xl shadow-slate-200/50 sticky top-24">
+            <div className="bg-white rounded-lg border border-slate-100 p-8 shadow-xl shadow-slate-200/50 lg:sticky lg:top-24">
               <h2 className="text-2xl font-bold text-slate-900 mb-8 tracking-tight">Order Summary</h2>
               
               <div className="space-y-4 mb-8">

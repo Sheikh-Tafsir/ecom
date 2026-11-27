@@ -92,7 +92,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
                 joinedChatRef.current = null;
             }
         };
-    }, [socket, id]);
+    }, [socket, id, onPresenceReceived]);
 
     // Listen for full messages (active chat room) and sidebar updates (personal room)
     useEffect(() => {
@@ -261,7 +261,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
         return () => {
             socket.off('connect', handleConnect);
         };
-    }, [socket, id, queryClient]);
+    }, [socket, id, queryClient, onPresenceReceived]);
 
     useEffect(() => {
         if (!id || !userId) return;

@@ -60,9 +60,9 @@ export default function PaymentFail() {
                 <CardContent className="p-8 space-y-6">
                     <div className="p-4 rounded-xl bg-rose-50 border border-rose-100 flex items-start gap-3">
                         <AlertCircle className="h-5 w-5 text-rose-500 mt-0.5 flex-shrink-0"/>
-                        <div className="space-y-1">
+                        <div className="space-y-1 min-w-0 flex-1">
                             <p className="text-[10px] font-bold text-rose-800 uppercase tracking-widest leading-none">Reason</p>
-                            <p className="text-sm font-semibold text-rose-900 leading-tight">
+                            <p className="text-sm font-semibold text-rose-900 leading-tight break-words">
                                 {reason === "out_of_stock"
                                     ? "One or more items in your order are no longer available in stock."
                                     : reason}

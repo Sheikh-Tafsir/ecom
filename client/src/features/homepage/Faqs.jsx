@@ -1,4 +1,3 @@
-import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PublicAxios } from "@/services/http/Axios";
 import {
@@ -23,7 +22,7 @@ const Faqs = () => {
 
     if (isLoading) {
         return (
-            <div className="mx-auto py-10 px-4">
+            <div className="container mx-auto py-10 px-4 max-w-4xl">
                 <Skeleton className="h-10 w-48 mb-8" />
                 <div className="space-y-4">
                     {[1, 2, 3, 4, 5].map((i) => (
@@ -36,9 +35,9 @@ const Faqs = () => {
 
     return (
         <div className="container mx-auto py-10 px-4 max-w-4xl">
-            <h1 className="text-4xl font-bold text-slate-900 mb-10 text-center uppercase tracking-tighter">
+            <h2 className="text-3xl md:text-4xl font-bold text-slate-900 mb-10 text-center uppercase tracking-tighter">
                 Frequently Asked Questions
-            </h1>
+            </h2>
 
             {faqs?.length === 0 ? (
                 <div className="text-center py-20 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">

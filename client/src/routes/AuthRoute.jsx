@@ -14,7 +14,7 @@ const AuthRoute = () => {
     return (
         !isAuthenticated ?
             <>
-                <nav className='absolute w-[100%]'>
+                <nav className='absolute w-full z-20'>
                     <div className='flex py-3 font-semibold w-[80%] mx-auto'>
                         <Link to="/" className="text-xl font-bold ">
                             <div className='flex'>

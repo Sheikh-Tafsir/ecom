@@ -162,7 +162,7 @@ const ChatMessages = ({
                     )}
 
                     <div className={cn(
-                        "max-w-[70%] flex flex-col",
+                        "max-w-[70%] min-w-0 flex flex-col",
                         isMe ? "items-end" : "items-start"
                     )}>
                         {isFirstInGroup && !isMe && chat?.type == CHAT_TYPE.GROUP && (
@@ -172,7 +172,7 @@ const ChatMessages = ({
                         )}
 
                         <div className={cn(
-                            "relative px-4 pt-2 pb-1 text-sm shadow-sm",
+                            "relative max-w-full px-4 pt-2 pb-1 text-sm shadow-sm",
                             isMe
                                 ? "bg-blue-600 text-white rounded-2xl rounded-br-none"
                                 : "bg-white text-slate-800 border border-slate-100 rounded-2xl rounded-bl-none"
@@ -214,20 +214,20 @@ const ChatMessages = ({
 
     return (
         <div
-            className="h-[calc(90vh-2.5rem)] flex bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            className="h-full flex bg-slate-50 overflow-hidden">
             <div className="flex-1 flex flex-col min-w-0">
                 {!isEmpty ? (
                     <>
                         <div
                             className="flex items-center justify-between px-4 md:px-6 py-4 bg-white border-b border-slate-100 z-10">
-                            <div className="flex items-center gap-2 md:gap-4">
+                            <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
                                 {isMobileView && (
                                     <Link to="/chats"
                                           className="md:hidden p-1 mr-1 text-slate-500 hover:text-blue-600 transition-colors">
                                         <ChevronLeft className="h-6 w-6"/>
                                     </Link>
                                 )}
-                                <div className="relative">
+                                <div className="relative shrink-0">
                                     <Avatar className="h-10 w-10 border-2 border-slate-50 shadow-sm">
                                         <AvatarImage src={chat?.image} alt={chat?.name}/>
                                         <AvatarFallback
@@ -238,8 +238,8 @@ const ChatMessages = ({
                                             className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"/>
                                     )}
                                 </div>
-                                <div>
-                                    <h2 className="text-sm font-bold text-slate-900">{chat?.name}</h2>
+                                <div className="min-w-0 flex-1">
+                                    <h2 className="text-sm font-bold text-slate-900 truncate">{chat?.name}</h2>
                                     <div className="flex items-center gap-1.5">
                                         {chat?.type === CHAT_TYPE.DIRECT ? (
                                             otherUserId && isOnline?.(otherUserId) ? (
@@ -268,8 +268,8 @@ const ChatMessages = ({
                             </div>
                         </div>
 
-                        <ScrollArea className="flex-1 p-6" ref={scrollAreaRef}>
-                            <div className="flex flex-col">
+                        <ScrollArea className="flex-1 min-h-0" ref={scrollAreaRef}>
+                            <div className="flex flex-col p-6">
                                 {/* Top Sentinel for Infinite Scroll */}
                                 <div ref={topSentinelRef} className="h-1"/>
 
@@ -345,7 +345,7 @@ const ChatMessages = ({
                                             handleSendMessage(e);
                                         }
                                     }}
-                                    className="flex-1 max-h-32 min-h-[40px] bg-transparent border-none focus:ring-0 text-sm resize-none px-1 text-slate-700 "
+                                    className="flex-1 max-h-32 min-h-[40px] bg-transparent border-none focus:ring-0 focus:outline-none text-sm resize-none px-1 text-slate-700"
                                 />
                                 <Button
                                     type="submit"
@@ -390,7 +390,7 @@ const ChatMessages = ({
             </div>
 
             {/* Side Chat Info - Shown on desktop screens */}
-            <div className='hidden xl:block xl:w-[350px] 2xl:w-[400px] border-l border-slate-100 bg-white'>
+            <div className='hidden xl:block xl:w-[350px] 2xl:w-[400px] flex-shrink-0 h-full overflow-hidden border-l border-slate-100 bg-white'>
                 {!isEmpty && chat?.name && (
                     <ChatInfo
                         name={chat?.name}

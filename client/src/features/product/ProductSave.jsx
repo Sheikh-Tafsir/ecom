@@ -214,8 +214,8 @@ const ProductSave = () => {
         <>
             {(isCategoriesLoading || isProductLoading) && <PageLoadingOverlay/>}
 
-            <div className="container lg:flex min-h-screen">
-                <Card className="mx-auto my-auto w-[450px] lg:w-[550px]">
+            <div className="min-h-screen flex items-center justify-center px-4 py-8">
+                <Card className="w-full max-w-[550px]">
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <CardHeader>
                             <CardTitle>

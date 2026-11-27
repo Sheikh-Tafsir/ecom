@@ -1,5 +1,5 @@
 import {useQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {Pencil, Plus, Trash2, Shield, ShieldCheck, ArrowRight} from "lucide-react";
+import {Pencil, Plus, Shield, ShieldCheck} from "lucide-react";
 import {useNavigate} from "react-router-dom";
 
 import {
@@ -17,7 +17,6 @@ import {ROLE_PREFIX} from "@/constants/auth.constants";
 import {TOAST_TYPE, ALERT_TYPE} from "@/constants/app.constants";
 import {toastify} from "@/common/toastify.js";
 import {AlertAction} from "@/components/common/AlertAction";
-import {cn} from "@/lib/utils";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 
 const fetchRoles = async () => {
@@ -73,12 +72,12 @@ const Roles = () => {
                         <TableHeader>
                             <TableRow
                                 className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
-                                <TableHead className="text-md font-semibold uppercase tracking-widest px-6 py-4">Role
+                                <TableHead className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Role
                                     Name</TableHead>
                                 <TableHead
-                                    className="text-md font-semibold uppercase tracking-widest px-6 py-4">Permissions</TableHead>
+                                    className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Permissions</TableHead>
                                 <TableHead
-                                    className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
+                                    className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -88,7 +87,7 @@ const Roles = () => {
                                     <TableCell className="px-6 py-4">
                                         <div className="flex items-center gap-3">
                                             <div
-                                                className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
+                                                className="w-10 h-10 shrink-0 rounded-lg bg-blue-50 flex items-center justify-center">
                                                 <Shield className="w-5 h-5 text-blue-600"/>
                                             </div>
                                             <span className="font-bold text-slate-700">

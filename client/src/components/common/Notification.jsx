@@ -41,14 +41,14 @@ export function Notification({notification, onClose}) {
                     transition={{duration: 0.2}}
                 >
                     <Alert
-                        className={cn("w-[250px] text-white flex justify-between px-4 rounded-lg shadow-md", colorStyle)}>
-                        <div className="my-auto">
-                            <AlertDescription>{notification.message}</AlertDescription>
+                        className={cn("w-[250px] max-w-[calc(100vw-2rem)] text-white flex items-center justify-between gap-2 px-4 rounded-lg shadow-md", colorStyle)}>
+                        <div className="my-auto min-w-0 flex-1">
+                            <AlertDescription className="break-words">{notification.message}</AlertDescription>
                         </div>
                         <Button
                             size="icon"
                             variant="outline"
-                            className="my-auto w-6 h-6"
+                            className="my-auto w-6 h-6 shrink-0"
                             onClick={() => {
                                 setIsOpen(false);
                                 onClose();

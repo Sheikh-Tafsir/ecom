@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import {useEffect} from 'react';
 import {useLocation, useNavigate, useParams} from 'react-router-dom';
 import {useForm, Controller} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -19,7 +19,6 @@ import {TOAST_TYPE} from "@/constants/app.constants";
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
 import InputError from "@/components/common/InputError.jsx";
 import {toastify} from '@/common/toastify.js';
-import {Label} from "@/components/ui/label";
 import {MultiSelect} from '@/components/common/MultiSelect';
 import FormField from "@/components/common/FormField";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
@@ -93,7 +92,7 @@ const RoleSave = () => {
         mutation.mutate(data);
     };
 
-    return (<div className="min-h-[85vh] flex items-center justify-center">
+    return (<div className="min-h-[85vh] flex items-center justify-center px-4 py-8">
         {isPageLoading && <PageLoadingOverlay/>}
 
         <Card className="w-full max-w-lg border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden">
@@ -111,9 +110,9 @@ const RoleSave = () => {
                     <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                     <div className="space-y-3">
-                        <Label className="text-sm font-bold uppercase tracking-widest text-slate-600">
+                        <div className="text-sm font-bold uppercase tracking-widest text-slate-600">
                             <StaredLabel label="Role Name"/>
-                        </Label>
+                        </div>
                         <div className="flex items-center gap-2">
                                 <span
                                     className="bg-slate-100 px-3 h-11 flex items-center rounded-lg font-bold text-slate-400 border border-slate-200">ROLE_</span>

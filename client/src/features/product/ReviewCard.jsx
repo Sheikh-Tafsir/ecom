@@ -10,13 +10,13 @@ const ReviewCard = ({review}) => {
     <Card className="w-full mb-4">
       <CardHeader className="pb-3 ">
         <div className="flex items-center gap-4">
-          <Avatar className="h-10 w-10">
+          <Avatar className="h-10 w-10 shrink-0">
             <AvatarImage src={review?.userImage || "/placeholder.svg"} alt={review?.userName} />
             <AvatarFallback>
               {review?.userName}
             </AvatarFallback>
           </Avatar>
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <h3 className="font-semibold text-sm">{review?.userName}</h3>
             <div className="flex items-center gap-1 mt-1">
               {[...Array(5)].map((_, i) => (
@@ -33,7 +33,7 @@ const ReviewCard = ({review}) => {
         </div>
       </CardHeader>
       <CardContent className="pt-0">
-        <p className="text-muted-foreground leading-relaxed">{review?.comment}</p>
+        <p className="text-muted-foreground leading-relaxed break-words">{review?.comment}</p>
       </CardContent>
     </Card>
   )

@@ -146,11 +146,11 @@ const FaqManager = () => {
                 }}>
                     <DialogTrigger asChild>
                         <Button
-                            className="bg-indigo-600 hover:bg-indigo-700 font-bold px-6 py-6 rounded-xl shadow-lg shadow-indigo-200">
+                            className="bg-indigo-600 hover:bg-indigo-700 font-bold px-6 h-12 rounded-xl shadow-lg shadow-indigo-200">
                             <Plus className="w-5 h-5 mr-2"/> Add New FAQ
                         </Button>
                     </DialogTrigger>
-                    <DialogContent className="sm:max-w-[600px]">
+                    <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
                             <DialogTitle className="text-2xl font-bold uppercase tracking-tighter">
                                 {editingFaq ? 'Edit FAQ' : 'Create New FAQ'}

@@ -1,5 +1,4 @@
-import React, {useState, useEffect} from 'react';
-import {useNavigate} from 'react-router-dom';
+import {useState, useEffect} from 'react';
 import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -25,7 +24,7 @@ import {toastify} from '@/common/toastify';
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {BLOG_STATUS} from "@/constants/blog.constants";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
-import {FileText, Plus, ArrowLeft, SortAsc} from 'lucide-react';
+import {FileText, Plus, SortAsc} from 'lucide-react';
 import {handleErrors} from "@/utils/ErrorUtils";
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
 import BlogForm from './BlogForm';
@@ -67,7 +66,6 @@ const BLOG_SORTBY = [
 ];
 
 const BlogManager = () => {
-    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingPost, setEditingPost] = useState(null);
@@ -180,7 +178,7 @@ const BlogManager = () => {
                         placeholder="Search blogs..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="max-w-sm font-bold"
+                        className="w-full md:w-64 font-bold"
                     />
 
                     <Select value={sortBy} onValueChange={setSortBy}>
@@ -207,12 +205,12 @@ const BlogManager = () => {
                     }}>
                         <DialogTrigger asChild>
                             <Button
-                                className="bg-blue-600 hover:bg-blue-700 font-bold px-6 py-6 rounded-xl shadow-lg shadow-blue-200">
+                                className="bg-blue-600 hover:bg-blue-700 font-bold px-6 h-12 rounded-xl shadow-lg shadow-blue-200">
                                 <Plus className="w-5 h-5 mr-2"/> Write New Post
                             </Button>
                         </DialogTrigger>
                         <DialogContent
-                            className="sm:max-w-[800px] lg:max-w-[1300px] max-w-[2000px] max-h-[96vh] overflow-y-auto">
+                            className="w-[calc(100%-2rem)] sm:max-w-[800px] lg:max-w-[1100px] max-h-[92vh] overflow-y-auto">
                             <DialogHeader>
                                 <DialogTitle className="text-2xl font-bold uppercase tracking-tighter">
                                     {editingPost ? 'Edit Blog Post' : 'Create New Blog Post'}

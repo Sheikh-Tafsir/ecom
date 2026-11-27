@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import {useState, useEffect} from 'react';
 import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
 import {useForm} from 'react-hook-form';
 import {zodResolver} from '@hookform/resolvers/zod';
@@ -158,11 +158,11 @@ const BannerManager = () => {
                 }}>
                     <DialogTrigger asChild>
                         <Button
-                            className="bg-blue-600 hover:bg-blue-700 font-bold px-6 py-6 rounded-xl shadow-lg shadow-blue-200">
+                            className="bg-blue-600 hover:bg-blue-700 font-bold px-6 h-12 rounded-xl shadow-lg shadow-blue-200">
                             <Plus className="w-5 h-5 mr-2"/> Add New Banner
                         </Button>
                     </DialogTrigger>
-                    <DialogContent className="sm:max-w-[500px]">
+                    <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
                             <DialogTitle className="text-2xl font-bold uppercase tracking-tighter">
                                 {editingBanner ? 'Edit Banner' : 'Create New Banner'}

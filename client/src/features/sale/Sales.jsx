@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useCallback} from "react";
+import {useEffect, useMemo, useCallback} from "react";
 import {Filter, TrendingUp, DollarSign, Package, BarChart3, PieChart} from "lucide-react";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
@@ -246,7 +246,7 @@ export default function Sales() {
                 <div className="grid lg:grid-cols-4 gap-10 items-start">
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-[1rem] overflow-hidden sticky top-24 animate-in slide-in-from-left duration-700'>
+                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-[1rem] overflow-hidden lg:sticky lg:top-24 animate-in slide-in-from-left duration-700'>
                         <form onSubmit={handleSubmit(handleFilter)}>
                             <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4 pt-6 px-8">
                                 <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-3">
@@ -298,7 +298,7 @@ export default function Sales() {
                         </form>
                     </Card>
 
-                    <div className="lg:col-span-3 space-y-10">
+                    <div className="lg:col-span-3 min-w-0 space-y-10">
                         {/* Profit Visualization Chart */}
                         {stats && stats.chartData.length > 0 && (
                             <Card
@@ -391,7 +391,7 @@ export default function Sales() {
                                                     </TableCell>
                                                     <TableCell className="px-10 py-6 text-center">
                                                         <span
-                                                            className="inline-flex items-center px-4 py-1.5 rounded-ml text-[11px] font-black uppercase tracking-widest bg-slate-100 text-slate-700">
+                                                            className="inline-flex items-center px-4 py-1.5 rounded-md text-[11px] font-black uppercase tracking-widest bg-slate-100 text-slate-700">
                                                             {num(item.quantity)} units
                                                         </span>
                                                     </TableCell>

@@ -1,6 +1,6 @@
-import {useMemo, useState} from "react";
+import {useState} from "react";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
-import {Pencil, User as UserIcon, Shield, Filter} from "lucide-react";
+import {Pencil, User as UserIcon, Filter} from "lucide-react";
 
 import {
     Table,
@@ -21,7 +21,6 @@ import {
 import {
     Card,
     CardContent,
-    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
@@ -130,7 +129,7 @@ const Users = () => {
                 <div className='grid lg:grid-cols-4 gap-10 items-start'>
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden sticky top-24'>
+                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
                         <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
                             <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
                                 <span className="p-1.5 bg-blue-600 rounded-lg text-white">
@@ -187,23 +186,23 @@ const Users = () => {
                         </CardContent>
                     </Card>
 
-                    <div className='lg:col-span-3 space-y-6'>
+                    <div className='lg:col-span-3 min-w-0 space-y-6'>
                         <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
                                     <TableRow
                                         className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">User</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">User</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Roles</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Roles</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Joined
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Joined
                                             At</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-center">Status</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Status</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -215,14 +214,14 @@ const Users = () => {
                                                 <TableCell className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
                                                         <div
-                                                            className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-xs font-black text-blue-600">
+                                                            className="w-10 h-10 shrink-0 rounded-full bg-blue-100 flex items-center justify-center text-xs font-black text-blue-600">
                                                             {user.name?.slice(0, 1)}
                                                         </div>
-                                                        <div className="flex flex-col">
+                                                        <div className="flex flex-col min-w-0">
                                                             <span
-                                                                className="font-bold text-slate-700">{text(user.name)}</span>
+                                                                className="font-bold text-slate-700 truncate">{text(user.name)}</span>
                                                             <span
-                                                                className="text-xs text-slate-400 font-medium">{text(user.email)}</span>
+                                                                className="text-xs text-slate-400 font-medium truncate">{text(user.email)}</span>
                                                         </div>
                                                     </div>
                                                 </TableCell>

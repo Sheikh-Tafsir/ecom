@@ -52,7 +52,7 @@ const PaginationSearch = ({ moduleName = "items" }) => {
             <Input
                 type="text"
                 placeholder={`Search ${moduleName}...`}
-                className="px-4 py-2 border border-gray-300 -md w-full"
+                className="px-4 py-2 border border-gray-300 rounded-md rounded-r-none w-full min-w-0"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
             />

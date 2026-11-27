@@ -37,14 +37,14 @@ export default function PaymentSuccess() {
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Transaction Details</span>
                         </div>
                         
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-slate-500 font-medium">Payment ID</span>
-                            <span className="text-slate-900 font-bold font-mono">{text(paymentID)}</span>
+                        <div className="flex justify-between items-center gap-4 text-sm">
+                            <span className="text-slate-500 font-medium shrink-0">Payment ID</span>
+                            <span className="text-slate-900 font-bold font-mono truncate min-w-0">{text(paymentID)}</span>
                         </div>
                         
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-slate-500 font-medium">Transaction ID</span>
-                            <span className="text-slate-900 font-bold font-mono">{text(trxID)}</span>
+                        <div className="flex justify-between items-center gap-4 text-sm">
+                            <span className="text-slate-500 font-medium shrink-0">Transaction ID</span>
+                            <span className="text-slate-900 font-bold font-mono truncate min-w-0">{text(trxID)}</span>
                         </div>
                         
                         <Separator className="opacity-50" />

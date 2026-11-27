@@ -58,7 +58,6 @@ export default function Products() {
         filters,
         query: {isPending: isProductsLoading},
         updateQuery,
-        navigate,
     } = useListPage({
         queryKey: (f) => queryKeys.products.list(f),
         queryFn: fetchProducts,
@@ -70,7 +69,7 @@ export default function Products() {
         errorMessage: "Failed to show products",
     });
 
-    const {page, sort, search, category} = filters;
+    const {sort, search, category} = filters;
 
     const {
         register,
@@ -259,7 +258,7 @@ export default function Products() {
                         </div>
                         <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">No products found</h3>
                         <p className="text-slate-500 max-w-[320px] font-medium leading-relaxed mb-8">
-                            We couldn't find anything matching "{watchedSearch}". Try using more general keywords or
+                            We couldn&apos;t find anything matching &ldquo;{watchedSearch}&rdquo;. Try using more general keywords or
                             clearing your filters.
                         </p>
                         <Button

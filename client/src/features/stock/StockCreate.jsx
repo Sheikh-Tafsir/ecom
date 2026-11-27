@@ -169,8 +169,8 @@ const StockCreate = () => {
 
     return (
         <>
-            <div className="container py-10 min-h-[100vh]">
-                <div className="max-w-4xl mx-auto space-y-6">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
+                <div className="space-y-6">
                     <div className="flex justify-between items-center">
                         <h1 className="text-3xl font-bold">New Stock Purchase</h1>
                         <Link to="/stocks" className='text-sm text-blue-600 hover:underline'>Back to stock list</Link>
@@ -202,19 +202,19 @@ const StockCreate = () => {
 
                                 {searchResults.length > 0 && (
                                     <div
-                                        className="absolute z-50 w-[50%] mt-1 bg-white border rounded-md shadow-lg max-h-60 overflow-auto">
+                                        className="absolute z-50 w-full mt-1 bg-white border rounded-md shadow-lg max-h-60 overflow-auto">
                                         {searchResults.map((product) => (
                                             <div
                                                 key={product.id}
                                                 className="p-3 hover:bg-blue-50 cursor-pointer flex justify-between items-center border-b last:border-b-0"
                                                 onClick={() => addProductToItems(product)}
                                             >
-                                                <div className="flex">
-                                                    <div className='w-[20%] mr-4'>
-                                                        <img src={img(product.image)} alt={""}/>
+                                                <div className="flex items-center min-w-0 flex-1">
+                                                    <div className='w-12 h-12 shrink-0 rounded overflow-hidden mr-3 bg-slate-100'>
+                                                        <img src={img(product.image)} alt={""} className="w-full h-full object-cover"/>
                                                     </div>
-                                                    <div>
-                                                        <p className="font-medium mb-1">{product.name}</p>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="font-medium mb-1 truncate">{product.name}</p>
                                                         <p className="text-xs text-gray-500">Price: ${product.price} |
                                                             Stock: {product.quantity}</p>
                                                     </div>
@@ -251,15 +251,15 @@ const StockCreate = () => {
                                         {fields.map((field, index) => (
                                             <div key={field.id}
                                                  className="flex flex-col md:flex-row md:items-center gap-4 p-4 border rounded-lg bg-gray-50 relative group">
-                                                <div className='w-[15%] mr-4'>
-                                                    <img src={img(items[index]?.image)} alt={""}/>
+                                                <div className='w-16 h-16 shrink-0 rounded overflow-hidden bg-white border'>
+                                                    <img src={img(items[index]?.image)} alt={""} className="w-full h-full object-cover"/>
                                                 </div>
-                                                <div className="flex-grow">
-                                                    <p className="font-semibold text-lg">{items[index]?.name}</p>
-                                                    <p className="text-xs text-gray-500">ID: {items[index]?.productId}</p>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="font-semibold text-lg break-words">{items[index]?.name}</p>
+                                                    <p className="text-xs text-gray-500 break-all">ID: {items[index]?.productId}</p>
                                                 </div>
 
-                                                <div className="flex items-center gap-6">
+                                                <div className="flex flex-wrap items-end justify-between gap-4">
                                                     <div className="space-y-1">
                                                         <label
                                                             className="text-xs font-medium uppercase text-gray-500">Quantity</label>
@@ -287,7 +287,7 @@ const StockCreate = () => {
                                                                 type="button"
                                                                 variant="ghost"
                                                                 size="sm"
-                                                                className="h-8 w-8 p-0 border-1 border-gray-300"
+                                                                className="h-8 w-8 p-0 border border-gray-300"
                                                                 onClick={() => {
                                                                     const currentQty = parseInt(items[index].quantity) || 0;
                                                                     update(index, {...items[index], quantity: currentQty + 1});
@@ -334,7 +334,7 @@ const StockCreate = () => {
                                             </div>
                                         ))}
 
-                                        <div className="mt-6 p-4 border-t flex justify-between">
+                                        <div className="mt-6 p-4 border-t flex flex-wrap justify-between gap-2">
                                             <p className="text-xl text-gray-600 font-medium">
                                                 Total
                                                 Items: {calculateTotalItems()}

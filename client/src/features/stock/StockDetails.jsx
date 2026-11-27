@@ -59,7 +59,7 @@ const StockDetails = () => {
                         <BackButton url="/stocks"/>
 
                         <div>
-                            <h1 className="text-4xl font-bold text-slate-900 tracking-tight leading-tight flex items-center gap-4">
+                            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-tight flex flex-wrap items-center gap-3 sm:gap-4">
                                 Stock Receipt
                                 <Badge
                                     className="bg-blue-100 text-blue-700 border-none px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest">
@@ -142,22 +142,22 @@ const StockDetails = () => {
                                         </div>
                                     </TableHead>
                                     <TableHead
-                                        className="text-md font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5">Product
+                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5">Product
                                         Name</TableHead>
                                     <TableHead
-                                        className="text-md font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Initial
+                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Initial
                                         Qty</TableHead>
                                     <TableHead
-                                        className="text-md font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Remaining</TableHead>
+                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Remaining</TableHead>
                                     <TableHead
-                                        className="text-md font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5">Unit
+                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5">Unit
                                         Price</TableHead>
                                     <TableHead
-                                        className="text-md font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-right">Subtotal</TableHead>
+                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-right">Subtotal</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {stock?.items?.map((item, index) => (
+                                {stock?.items?.map((item) => (
                                     <TableRow key={item.id}
                                               className="group border-b border-slate-50/50 hover:bg-slate-50/30 transition-colors">
                                         <TableCell className="px-10 py-6">

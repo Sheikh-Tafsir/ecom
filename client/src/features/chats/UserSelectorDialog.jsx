@@ -50,7 +50,7 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
             user?.id && preSelecteedUserIds.includes(user.id) && !avoidUserIds?.includes(user.id)
         );
         setSelectedUsers(usersToPreselect);
-    }, [preSelecteedUserIds, users]);
+    }, [preSelecteedUserIds, users, avoidUserIds]);
 
     const clearValues = () => {
         setOpen(false);
@@ -135,7 +135,7 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="max-w-md">
+            <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Select Users</DialogTitle>
                     <DialogDescription>Search and select users from the list below.</DialogDescription>
@@ -166,10 +166,10 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                                     Clear all
                                 </Button>
                             </div>
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
                                 {selectedUsers.map((user) => (
-                                    <Badge key={user.id} variant="secondary" className="gap-1">
-                                        {user.name}
+                                    <Badge key={user.id} variant="secondary" className="gap-1 max-w-full">
+                                        <span className="truncate">{user.name}</span>
                                         <X
                                             className="h-3 w-3 cursor-pointer hover:text-destructive"
                                             onClick={() => removeSelectedUser(user.id)}
@@ -213,7 +213,7 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                     </div>
                 </div>
 
-                <DialogFooter>
+                <DialogFooter className="gap-2">
                     <Button variant="outline" onClick={() => handleCancel()}>
                         Cancel
                     </Button>

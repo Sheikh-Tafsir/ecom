@@ -21,7 +21,6 @@ import {Label} from "@/components/ui/label";
 import {ButtonLoading} from '@/components/common/ButtonLoading';
 import {PublicAxios} from '@/services/http/Axios';
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
-import {APP_NAME} from '@/utils/Utils';
 import {useUserStore} from '@/store/useUserStore.js';
 import InputError from "@/components/common/InputError.jsx";
 import FormField from "@/components/common/FormField";
@@ -196,7 +195,7 @@ const Login = () => {
 
                     {/* Signup redirect */}
                     <p className="mt-8 text-center text-sm font-medium text-slate-500">
-                        Don't have an account?{" "}
+                        Don&apos;t have an account?{" "}
                         <Link to="/auth/signup" className="text-blue-600 font-bold hover:underline decoration-2 underline-offset-4">
                             Create an account
                         </Link>
@@ -215,9 +214,9 @@ const Login = () => {
                         className='w-full h-auto drop-shadow-2xl rounded-3xl'
                         alt="Login illustration"
                     />
-                    <div className="absolute -bottom-6 -right-6 bg-white p-6 rounded-3xl shadow-xl max-w-[240px] animate-bounce duration-&lsqb;3000ms&rsqb;">
+                    <div className="absolute -bottom-6 -right-6 bg-white p-6 rounded-3xl shadow-xl max-w-[240px] animate-bounce [animation-duration:3000ms]">
                         <p className="text-sm font-bold text-slate-800 leading-tight">
-                            "The best investment you can make is in yourself."
+                            &ldquo;The best investment you can make is in yourself.&rdquo;
                         </p>
                         <p className="text-[10px] font-bold text-blue-600 mt-2 uppercase tracking-widest">— Learning Portal</p>
                     </div>

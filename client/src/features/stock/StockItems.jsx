@@ -27,9 +27,7 @@ import PageLoadingOverlay from '@/components/common/pageLoadingOverlay/PageLoadi
 import {formatDate} from '@/utils/DateUtils';
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
 import {FIRST_PAGE, getQueryString} from '@/utils/PaginationUtils';
-import {TOAST_TYPE} from "@/constants/app.constants";
 import InputError from "@/components/common/InputError";
-import {toastify} from '@/common/toastify.js';
 import {cn} from "@/lib/utils";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
@@ -129,7 +127,7 @@ const StockItems = () => {
                 <div className='grid lg:grid-cols-4 gap-10 items-start'>
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden sticky top-24'>
+                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
                         <form onSubmit={handleSubmit(handleFilter)}>
                             <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
                                 <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
@@ -182,21 +180,21 @@ const StockItems = () => {
                         </form>
                     </Card>
 
-                    <div className='lg:col-span-3 space-y-6'>
+                    <div className='lg:col-span-3 min-w-0 space-y-6'>
                         <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
                                     <TableRow
                                         className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Item
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Item
                                             Details</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Financials</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Financials</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Inventory</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Inventory</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-right">Date</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Date</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>

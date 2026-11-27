@@ -124,7 +124,7 @@ const Stocks = () => {
                 <div className='grid lg:grid-cols-4 gap-10 items-start'>
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden sticky top-24'>
+                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
                         <form onSubmit={handleSubmit(handleFilter)}>
                             <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
                                 <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
@@ -177,20 +177,20 @@ const Stocks = () => {
                         </form>
                     </Card>
 
-                    <div className='lg:col-span-3 space-y-6'>
+                    <div className='lg:col-span-3 min-w-0 space-y-6'>
                         <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
                                     <TableRow
                                         className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Total
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Total
                                             Cost</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Date &
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Date &
                                             Time</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>

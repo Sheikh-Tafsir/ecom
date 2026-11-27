@@ -1,4 +1,4 @@
-import React, {useEffect, useCallback} from "react";
+import {useEffect, useCallback} from "react";
 import {useForm, Controller} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -125,7 +125,7 @@ const Orders = () => {
         onError: (error) => handleErrors(error, setError),
     });
 
-    const {page, productName, fromDate, toDate, status} = filters;
+    const {productName, fromDate, toDate, status} = filters;
 
     useEffect(() => {
         reset({
@@ -195,7 +195,7 @@ const Orders = () => {
                 <div className='grid lg:grid-cols-4 gap-10 items-start'>
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden sticky top-24'>
+                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
                         <form onSubmit={handleSubmit(handleFilter)}>
                             <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
                                 <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
@@ -277,29 +277,29 @@ const Orders = () => {
                         </form>
                     </Card>
 
-                    <div className='lg:col-span-3 space-y-6'>
+                    <div className='lg:col-span-3 min-w-0 space-y-6'>
                         <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
                                     <TableRow
                                         className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Customer</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Customer</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Total
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Total
                                             Amount</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4">Date &
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Date &
                                             Time</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-center">Payment
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Payment
                                             Method</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-center">Paid</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Paid</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-center">Status</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Status</TableHead>
                                         <TableHead
-                                            className="text-md font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
+                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -325,11 +325,11 @@ const Orders = () => {
                                                     <span
                                                         className="text-xs font-semibold text-slate-500">{formatDateAndTime(item.createdAt)}</span>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4">
+                                                <TableCell className="px-6 py-4 text-center">
                                                     <span
                                                         className="text-xs font-semibold text-slate-500">{text(item.paymentMethod)}</span>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4">
+                                                <TableCell className="px-6 py-4 text-center">
                                                     <span
                                                         className="text-xs font-semibold text-slate-500">{item.paid ? 'Yes' : 'No'}</span>
                                                 </TableCell>
@@ -449,7 +449,7 @@ const Orders = () => {
                                         ))
                                         :
                                         <TableRow>
-                                            <TableCell colSpan={5} className="py-20 text-center">
+                                            <TableCell colSpan={7} className="py-20 text-center">
                                                 <div className="flex flex-col items-center gap-2 opacity-40">
                                                     <div
                                                         className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-2">

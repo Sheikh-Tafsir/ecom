@@ -136,7 +136,7 @@ export default function Navbar() {
                             </Link>
                         </div>
 
-                        <div className="hidden sm:ml-6 sm:flex sm:space-x-1 lg:space-x-4 h-full items-center">
+                        <div className="hidden lg:ml-6 lg:flex lg:space-x-1 xl:space-x-4 h-full items-center">
                             {finalMenuItems.map((item, index) => (
                                 <div
                                     key={index}
@@ -236,7 +236,7 @@ export default function Navbar() {
                         </div>
                     </div>
 
-                    <div className="-mr-2 flex items-center sm:hidden">
+                    <div className="-mr-2 flex items-center lg:hidden">
                         <Button
                             variant="ghost"
                             size="icon"
@@ -255,8 +255,8 @@ export default function Navbar() {
 
             {/* Mobile menu */}
             <div className={cn(
-                "sm:hidden bg-white border-t border-slate-100 transition-all duration-300 overflow-hidden",
-                isMobileMenuOpen ? "max-h-[80vh] opacity-100" : "max-h-0 opacity-0"
+                "lg:hidden bg-white border-t border-slate-100 transition-all duration-300",
+                isMobileMenuOpen ? "max-h-[80vh] opacity-100 overflow-y-auto" : "max-h-0 opacity-0 overflow-hidden"
             )}>
                 <div className="space-y-1 p-4">
                     {finalMenuItems.map((item, index) => (
@@ -314,7 +314,7 @@ export default function Navbar() {
                                 </Link>
                                 <Button
                                     variant="ghost"
-                                    className="w-full py-6 rounded-xl text-red-600 font-bold hover:bg-red-50 hover:text-red-700"
+                                    className="w-full h-auto py-3 rounded-xl text-red-600 font-bold hover:bg-red-50 hover:text-red-700"
                                     onClick={() => {
                                         logout();
                                         setIsMobileMenuOpen(false);

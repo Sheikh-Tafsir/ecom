@@ -50,7 +50,7 @@ const BlogArticleContent = ({
         )}
 
         <div
-            className={`prose prose-slate max-w-none
+            className={`prose prose-slate max-w-none break-words overflow-x-auto
             prose-headings:font-bold prose-headings:tracking-tight prose-a:text-blue-600
             font-medium text-slate-700 leading-relaxed
             [&_ul]:list-disc [&_ul]:ml-6 [&_ul]:mb-4 [&_ul]:space-y-2

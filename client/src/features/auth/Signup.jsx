@@ -69,17 +69,17 @@ const Signup = () => {
     };
 
     return (
-        <div className="lg:flex h-[100vh]">
-            <div className="lg:w-[50%]">
+        <div className="lg:flex min-h-screen pt-16 lg:pt-0">
+            <div className="hidden lg:block lg:w-[50%]">
                 <img
                     src="https://static.vecteezy.com/system/resources/thumbnails/005/879/539/small_2x/cloud-computing-modern-flat-concept-for-web-banner-design-man-enters-password-and-login-to-access-cloud-storage-for-uploading-and-processing-files-illustration-with-isolated-people-scene-free-vector.jpg"
                     alt="Signup visual"
-                    className="cover h-full w-full"
+                    className="object-cover h-full w-full"
                 />
             </div>
 
-            <div className="flex w-full lg:w-[50%] h-full">
-                <Card className="mx-auto my-auto w-[450px]">
+            <div className="flex w-full lg:w-[50%] min-h-[calc(100vh-4rem)] lg:min-h-screen items-center justify-center p-4 sm:p-6">
+                <Card className="w-full max-w-[450px]">
                     <form onSubmit={handleSubmit(handleSignup)}>
                         <CardHeader>
                             <CardTitle>Signup</CardTitle>
@@ -119,9 +119,9 @@ const Signup = () => {
                                         onClick={() => setShowPassword(!showPassword)}
                                     >
                                         {showPassword ? (
-                                            <Eye className=''/>
+                                            <Eye className='h-4 w-4'/>
                                         ) : (
-                                            <EyeOff className=''/>
+                                            <EyeOff className='h-4 w-4'/>
                                         )}
                                     </Button>
                                 </div>
@@ -148,9 +148,9 @@ const Signup = () => {
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                                     >
                                         {showConfirmPassword ? (
-                                            <Eye className=''/>
+                                            <Eye className='h-4 w-4'/>
                                         ) : (
-                                            <EyeOff className=''/>
+                                            <EyeOff className='h-4 w-4'/>
                                         )}
                                     </Button>
                                 </div>

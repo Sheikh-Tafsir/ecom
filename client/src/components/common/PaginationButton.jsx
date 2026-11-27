@@ -60,7 +60,7 @@ const PaginationButton = ({ totalPages = 0 }) => {
     );
 
     return (
-        <div className="flex mt-6 justify-center space-x-1">
+        <div className="flex flex-wrap mt-6 justify-center gap-1">
             {/* Prev */}
             <Button
                 variant="outline"

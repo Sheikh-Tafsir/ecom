@@ -152,7 +152,7 @@ export default function OrderCreate() {
 
                 <div className="grid lg:grid-cols-5 gap-10 items-start">
                     {/* Main Form Area */}
-                    <div className="lg:col-span-3 space-y-8 animate-in fade-in slide-in-from-left duration-700">
+                    <div className="lg:col-span-3 min-w-0 space-y-8 animate-in fade-in slide-in-from-left duration-700">
                         <Card
                             className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white">
                             <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
@@ -247,9 +247,9 @@ export default function OrderCreate() {
                     </div>
 
                     {/* Right: Order Summary Sidebar */}
-                    <div className="lg:col-span-2 space-y-8 animate-in fade-in slide-in-from-right duration-700">
+                    <div className="lg:col-span-2 min-w-0 space-y-8 animate-in fade-in slide-in-from-right duration-700">
                         <Card
-                            className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white sticky top-24">
+                            className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white lg:sticky lg:top-24">
                             <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
                                 <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">Order
                                     Summary</CardTitle>
@@ -257,7 +257,7 @@ export default function OrderCreate() {
                                     placing the order</CardDescription>
                             </CardHeader>
                             <CardContent className="p-8 space-y-6">
-                                <div className="max-h-[300px] overflow-y-auto pr-2 space-y-4 custom-scrollbar">
+                                <div className="max-h-[300px] overflow-y-auto pr-2 space-y-4">
                                     {cart?.map((item) => (
                                         <div key={item.productId}
                                              className="flex items-center gap-4 p-3 rounded-lg bg-slate-50 border border-slate-100 group">

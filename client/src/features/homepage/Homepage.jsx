@@ -30,15 +30,16 @@ const Homepage = () => {
         <BannerSlider />
       </div>
 
-      <div className="relative h-[600px] w-full overflow-hidden flex items-center bg-slate-900 rounded-3xl mt-10 mx-auto max-w-7xl shadow-2xl">
+      <div className="container mx-auto px-4 mt-4">
+      <div className="relative min-h-[460px] md:h-[600px] w-full overflow-hidden flex items-center bg-slate-900 rounded-3xl shadow-2xl">
         <div className="absolute inset-0 bg-cover bg-center opacity-40"
              style={{ backgroundImage: `url(https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=2071&auto=format&fit=crop)` }}
         />
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/60 to-transparent" />
 
-        <div className="relative max-w-7xl mx-auto px-10 w-full z-10">
+        <div className="relative max-w-7xl mx-auto px-6 sm:px-10 py-12 w-full z-10">
           <div className="max-w-2xl">
-            <h1 className="text-5xl md:text-7xl font-bold text-white leading-[1.1] tracking-tight mb-6">
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold text-white leading-[1.1] tracking-tight mb-6">
               Welcome to <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-300">E-Commerce</span>
             </h1>
             <p className="text-lg text-slate-200 mb-10 leading-relaxed max-w-xl">
@@ -50,6 +51,7 @@ const Homepage = () => {
             </Button>
           </div>
         </div>
+      </div>
       </div>
 
         <Faqs />

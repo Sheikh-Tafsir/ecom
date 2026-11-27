@@ -100,11 +100,11 @@ const ImageInput = ({
                 </Button>
             }
             {!image && existingImage &&
-                <div className="relative">
+                <div className="relative inline-block">
                     <img
                         src={DOMPurify.sanitize(existingImage)}
                         alt=""
-                        className="w-[60%] object-cover rounded-md border"
+                        className="w-[120px] h-[120px] object-cover rounded-md border"
                     />
 
                     {!disabled &&

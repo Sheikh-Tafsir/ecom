@@ -1,4 +1,3 @@
-import React from 'react';
 import SEO from '@/common/SEO';
 
 const AboutUs = () => {
@@ -13,7 +12,7 @@ const AboutUs = () => {
             <h1 className="text-4xl font-bold text-slate-900 mb-10 tracking-tighter uppercase">
                 About Us
             </h1>
-            <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-blue-600 font-medium text-slate-700 leading-relaxed">
+            <div className="max-w-none font-medium text-slate-700 leading-relaxed [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:tracking-tight [&_h2]:mt-8 [&_h2]:mb-3 [&_p]:mb-4 [&_a]:text-blue-600">
                 <p>Welcome to our E-Commerce platform. We are dedicated to providing the best shopping experience for our customers.</p>
                 <h2>Our Mission</h2>
                 <p>Our mission is to deliver high-quality products with exceptional customer service. We believe in transparency, innovation, and customer satisfaction.</p>

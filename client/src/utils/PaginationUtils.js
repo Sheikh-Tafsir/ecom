@@ -15,7 +15,7 @@ const MAX_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 export const getQueryString = (params = {}) => {
     const cleaned = Object.fromEntries(
         Object.entries(params).filter(
-            ([_, v]) => v !== undefined && v !== null && v !== ""
+            ([, v]) => v !== undefined && v !== null && v !== ""
         )
     )
 
@@ -62,7 +62,10 @@ export const normalizeQuery = (q = {}, allowedSortFields = []) => {
     const size = parseSize(q.size)
     const sort = parseSort(q.sort, allowedSortFields)
 
-    const { page: _p, size: _s, sort: _so, ...rest } = q;
+    const rest = { ...q };
+    delete rest.page;
+    delete rest.size;
+    delete rest.sort;
 
     return {
         page,

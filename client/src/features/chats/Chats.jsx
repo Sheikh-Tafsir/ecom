@@ -48,7 +48,7 @@ const Chat = () => {
     } = useChatData(id);
 
     const {presenceMap, isOnline, lastSeenAt, mergePresence} = usePresence(socket, chats);
-    const {typingUsers, emitTyping, clearTypingUser, getTypingUsers} = useTypingIndicator(socket);
+    const {emitTyping, getTypingUsers} = useTypingIndicator(socket);
 
     const {updateChatOnMessage} = useChatSync(id, user?.id, mergePresence);
 
@@ -126,7 +126,7 @@ const Chat = () => {
 
     return (
         <div
-            className="h-[calc(100vh-120px)] min-h-[600px] flex bg-white rounded-3xl overflow-hidden border border-slate-200 shadow-sm mx-4 my-2 relative">
+            className="h-[calc(100vh-5.5rem)] min-h-[480px] flex bg-white rounded-3xl overflow-hidden border border-slate-200 shadow-sm mx-4 my-2 relative">
             {(isChatsLoading || isSelectedChatLoading || !user?.id) && <PageLoadingOverlay/>}
 
             {/* Sidebar - Hidden on mobile when a chat is selected */}

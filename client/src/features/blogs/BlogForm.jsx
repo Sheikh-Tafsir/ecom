@@ -1,4 +1,3 @@
-import React from 'react';
 import { Controller } from 'react-hook-form';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
@@ -41,7 +40,7 @@ const BlogForm = ({ register, control, errors, isPending, editingPost, onSubmit 
 
             <div className="space-y-2">
                 <Label className="font-bold uppercase tracking-widest text-xs mb-2 block">Content (Visual Editor)</Label>
-                <div className="rounded-xl overflow-hidden border border-slate-200">
+                <div className="rounded-xl border border-slate-200 bg-white pb-14 sm:pb-11">
                     <Controller
                         name="content"
                         control={control}
@@ -53,7 +52,7 @@ const BlogForm = ({ register, control, errors, isPending, editingPost, onSubmit 
                                 modules={modules}
                                 className="bg-white"
                                 placeholder="Write your article here..."
-                                style={{ height: '350px', marginBottom: '45px' }}
+                                style={{ height: '350px' }}
                             />
                         )}
                     />
@@ -96,7 +95,7 @@ const BlogForm = ({ register, control, errors, isPending, editingPost, onSubmit 
             <DialogFooter>
                 <Button 
                     type="submit" 
-                    className="w-full bg-blue-600 font-bold uppercase tracking-widest py-6"
+                    className="w-full bg-blue-600 hover:bg-blue-700 font-bold uppercase tracking-widest h-12"
                     disabled={isPending}
                 >
                     {editingPost ? 'Update Post' : 'Publish Post'}

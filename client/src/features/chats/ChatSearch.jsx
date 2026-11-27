@@ -76,12 +76,12 @@ const ChatSearch = ({ setSearchedUser }) => {
                                         }}
                                         className="flex items-center gap-3 p-3 mx-1 my-1 rounded-xl cursor-pointer hover:bg-slate-50 aria-selected:bg-blue-50 transition-colors"
                                     >
-                                        <Avatar className="h-9 w-9 border border-slate-100">
+                                        <Avatar className="h-9 w-9 shrink-0 border border-slate-100">
                                             <AvatarImage src={user.image} alt={user.name} />
                                             <AvatarFallback className="bg-slate-100 text-slate-600 text-xs">{user.name?.slice(0, 1)}</AvatarFallback>
                                         </Avatar>
-                                        <div className="flex flex-col">
-                                            <span className="text-sm font-semibold text-slate-900">{user.name}</span>
+                                        <div className="flex flex-col min-w-0 flex-1">
+                                            <span className="text-sm font-semibold text-slate-900 truncate">{user.name}</span>
                                             <span className="text-[10px] text-slate-500">Click to start chatting</span>
                                         </div>
                                     </CommandItem>
