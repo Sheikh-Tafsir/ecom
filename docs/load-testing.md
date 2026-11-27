@@ -209,7 +209,7 @@ scenarios:
     flow:
       - emit: ["join-chat", { "chatId": "CHAT_ID" }]
       - think: 2
-      - emit: ["send-message", { "chatId": "CHAT_ID", "content": "load test", "contentType": "text", "tempId": "temp-1" }]
+      - emit: ["typing", { "chatId": "CHAT_ID" }]
       - think: 3
 ```
 

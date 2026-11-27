@@ -6,8 +6,6 @@ const { logger } = require('../config/logger');
 const RealtimeService = require('../service/RealtimeService');
 const socketAuthMiddleware = require('./socketAuthMiddleware');
 const socketConnectionHandler = require('./socketConnectionHandler');
-const socketMessageHandlers = require('./socketMessageHandlers');
-const socketGroupHandlers = require('./socketGroupHandlers');
 const socketChatRoomHandlers = require('./socketChatRoomHandlers');
 const {setupPresenceHandler, startPresenceHeartbeat} = require('./socketPresenceHandler');
 const setupTypingHandler = require('./socketTypingHandler');
@@ -43,12 +41,6 @@ module.exports = (server) => {
         try {
             // Connection handling
             await socketConnectionHandler(io, socket);
-
-            // Message handlers
-            socketMessageHandlers(io, socket);
-
-            // Group handlers
-            socketGroupHandlers(io, socket);
 
             // Chat room handlers (join/leave active conversations)
             socketChatRoomHandlers(io, socket);

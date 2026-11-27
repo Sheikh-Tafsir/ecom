@@ -136,19 +136,16 @@ Notifications are pushed over the authenticated Socket.IO connection. The Main S
 
 | Event | Payload | Description |
 | :--- | :--- | :--- |
-| `send-message` | `{ chatId?, receiverId?, content, contentType, tempId }` | Send message (WebSocket fallback; HTTP REST preferred) |
 | `join-chat` | `{ chatId }` | Join active room `chat_${chatId}` (ack returns `{ success, presence }`) |
 | `leave-chat` | `{ chatId }` | Leave active room `chat_${chatId}` |
 | `typing` | `{ chatId }` | Emit typing indicator (throttled to 1 event / 2s) |
 | `presence-query` | `{ userIds: [...] }` | Bulk query presence for specific users |
-| `group-create-request` | `{ users, chatId }` | Create a new group chat (WebSocket fallback; HTTP REST preferred) |
-| `group-update-request` | `{ users, chatId }` | Add participants to group (WebSocket fallback; HTTP REST preferred) |
 
 ### Server ➜ Client
 
 | Event | Payload | Room / Scope | Description |
 | :--- | :--- | :--- | :--- |
-| `message-receive` | `{ data: { id, content, chatId, senderId, ... } }` | `chat_${chatId}` | Full message broadcast to active chat viewers |
+| `receive-message` | `{ data: { id, content, chatId, senderId, ... } }` | `chat_${chatId}` | Full message broadcast to active chat viewers |
 | `chat-updated` | `{ data: { chatId, lastMessage, lastSenderId, ... } }` | `user_${participantId}` | Lightweight sidebar preview & unread badge bump |
 | `messages-seen` | `{ data: { chatId, userId, lastSeen } }` | `chat_${chatId}` | Real-time seen receipt broadcast |
 | `user-presence` | `{ userId, online, lastSeen }` | `user_${contactId}` | Real-time online/offline presence change |
@@ -158,7 +155,7 @@ Notifications are pushed over the authenticated Socket.IO connection. The Main S
 | `group-update-response` | `{ data: chatId }` | `user_${participantId}` | Signal to refresh sidebar chat list |
 
 - Event names use `kebab-case` strings.
-- Rate limited to **20 messages per 10 seconds** per user with in-memory 5 msg/s fallback per socket.
+- Message sends over HTTP REST are rate limited via Redis to **20 messages per 10 seconds** per user (in-memory 5 msg/s fallback in `RateLimiterService`).
 
 ---
 
