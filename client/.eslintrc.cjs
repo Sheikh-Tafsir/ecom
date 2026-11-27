@@ -21,7 +21,11 @@ module.exports = {
   },
   overrides: [
     {
-      files: ['vite.config.js', 'tailwind.config.js', 'postcss.config.js'],
+      files: ['vite.config.js', 'vitest.config.js', 'tailwind.config.js', 'postcss.config.js'],
+      env: { node: true },
+    },
+    {
+      files: ['src/test/**/*.{js,jsx}', 'src/**/*.{test,spec}.{js,jsx}'],
       env: { node: true },
     },
   ],

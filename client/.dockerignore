@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+.git
+*.log
+vitest.config.js
+src/test
+src/**/*.test.js
+src/**/*.test.jsx
+src/**/*.spec.js
+src/**/*.spec.jsx
