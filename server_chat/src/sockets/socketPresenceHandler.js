@@ -42,20 +42,22 @@ const trackDisconnect = async (io, socket) => {
  * Client sends an array of userIds, server responds with bulk presence.
  */
 const setupPresenceHandler = (io, socket) => {
-    socket.on(PRESENCE_QUERY_EVENT, async (data = {}, ack) => {
+    socket.on(PRESENCE_QUERY_EVENT, async (data, ack) => {
+        const safeAck = typeof ack === 'function' ? ack : () => {};
         try {
-            const { userIds } = data;
+            const payload = data && typeof data === 'object' ? data : {};
+            const { userIds } = payload;
             if (!Array.isArray(userIds) || userIds.length === 0) {
-                return ack?.({});
+                return safeAck({});
             }
 
             // Cap at 500 to prevent abuse
             const capped = userIds.slice(0, 500);
             const presenceMap = await PresenceService.getUsersPresence(capped);
-            ack?.(presenceMap);
+            safeAck(presenceMap);
         } catch (err) {
             logger.error(`Presence query failed for ${socket.user?.id}:`, err.message);
-            ack?.({});
+            safeAck({});
         }
     });
 };

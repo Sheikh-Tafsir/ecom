@@ -1,6 +1,7 @@
 const express = require('express');
 const AsyncHandler = require('../middleware/AsyncHandler');
 const AuthenticationMiddleware = require('../middleware/AuthenticationMiddleware');
+const { userApiLimiter } = require('../middleware/RateLimitMiddleware');
 const UploadMiddleware = require('../middleware/UploadMiddleware');
 const StorageService = require('../service/StorageService');
 const RuntimeError = require('../common/RuntimeError');
@@ -8,6 +9,7 @@ const { ok } = require('../utils/ResponseUtils');
 const { FOUND } = require('../utils/Messages');
 
 const router = express.Router();
+router.use(AuthenticationMiddleware, userApiLimiter);
 
 /**
  * @swagger
@@ -37,7 +39,7 @@ const router = express.Router();
  *                 url:
  *                   type: string
  */
-router.post("", AuthenticationMiddleware, UploadMiddleware, AsyncHandler(async (req, res) => {
+router.post("", UploadMiddleware, AsyncHandler(async (req, res) => {
     if (!req.file) {
         throw new RuntimeError(400, "Image not uploaded");
     }
@@ -67,7 +69,7 @@ router.post("", AuthenticationMiddleware, UploadMiddleware, AsyncHandler(async (
  *       200:
  *         description: Upload signature generated
  */
-router.post("/signature", AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.post("/signature", AsyncHandler(async (req, res) => {
     const folder = req.body?.folder || 'chat-images';
     const signatureData = StorageService.generateUploadSignature(folder);
 

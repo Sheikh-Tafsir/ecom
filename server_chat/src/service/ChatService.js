@@ -83,11 +83,12 @@ const findOrCreateDirectChat = async (user1, user2, transaction) => {
     return chat;
 };
 
-const findChatParticipantsByChatId = async (chatId) => {
+const findChatParticipantsByChatId = async (chatId, transaction = null) => {
     return await ChatParticipant.findAll({
         where: { chatId },
         attributes: ['userId'],
         raw: true,
+        ...(transaction ? { transaction } : {}),
     });
 };
 

@@ -15,9 +15,10 @@ const setupTypingHandler = (io, socket) => {
     }
     const user = socket.user;
 
-    socket.on(TYPING_EVENT, async (data = {}) => {
+    socket.on(TYPING_EVENT, async (data) => {
         try {
-            const {chatId} = data;
+            const payload = data && typeof data === 'object' ? data : {};
+            const { chatId } = payload;
             if (!chatId) return;
 
             // Auth check: only broadcast if the user has joined this chat room (zero DB cost)

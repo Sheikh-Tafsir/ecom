@@ -1,6 +1,9 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert');
-const { sendMessage } = require('../../src/service/MessageService');
+const { sendMessage, processAndSendMessage } = require('../../src/service/MessageService');
+const RateLimiterService = require('../../src/service/RateLimiterService');
+const BlockService = require('../../src/service/BlockService');
+const RealtimeService = require('../../src/service/RealtimeService');
 const sequelize = require('../../src/config/SequelizeConfig');
 const { ChatParticipant, Chat, Message, MessageReceipt } = require('../../src/model');
 
@@ -93,5 +96,91 @@ describe('MessageService Authorization', () => {
         const result = await sendMessage(validUserId, body);
         assert.strictEqual(result.message.chatId, testChat.id);
         assert.strictEqual(result.message.senderId, validUserId);
+    });
+
+    it('passes transaction to participant lookup inside sendMessage (F-14)', async () => {
+        const origTransaction = sequelize.transaction;
+        const origChatFindByPk = Chat.findByPk;
+        const origPartFindOne = ChatParticipant.findOne;
+        const origPartFindAll = ChatParticipant.findAll;
+        const origPartIncrement = ChatParticipant.increment;
+        const origMessageCreate = Message.create;
+        const origBulkCreate = MessageReceipt.bulkCreate;
+
+        const fakeTx = { commit: async () => {}, rollback: async () => {} };
+        let capturedFindAllOptions = null;
+
+        try {
+            sequelize.transaction = async () => fakeTx;
+            ChatParticipant.findOne = async () => ({ role: 'member' });
+            Chat.findByPk = async () => ({ id: testChat.id, update: async () => {} });
+            Message.create = async (data) => data;
+            ChatParticipant.increment = async () => [1];
+            ChatParticipant.findAll = async (opts) => {
+                capturedFindAllOptions = opts;
+                return [{ userId: validUserId }, { userId: maliciousUserId }];
+            };
+            MessageReceipt.bulkCreate = async (rows) => rows;
+
+            await sendMessage(validUserId, {
+                chatId: testChat.id,
+                content: 'Transaction check',
+                contentType: 'text',
+            });
+
+            assert.strictEqual(capturedFindAllOptions?.transaction, fakeTx);
+        } finally {
+            sequelize.transaction = origTransaction;
+            Chat.findByPk = origChatFindByPk;
+            ChatParticipant.findOne = origPartFindOne;
+            ChatParticipant.findAll = origPartFindAll;
+            ChatParticipant.increment = origPartIncrement;
+            Message.create = origMessageCreate;
+            MessageReceipt.bulkCreate = origBulkCreate;
+        }
+    });
+
+    it('enforces chatId block check even when an unblocked receiverId is supplied (F-28)', async () => {
+        const origIsRateLimited = RateLimiterService.isMessageRateLimited;
+        const origIsBlocked = BlockService.isBlocked;
+        const origChatFindByPk = Chat.findByPk;
+        const origPartFindAll = ChatParticipant.findAll;
+        const origNotify = RealtimeService.notifyMessageSent;
+
+        const blockedOtherId = '018f4a3e-62b1-7890-a234-56789abcdef9';
+        const unblockedDecoyId = '018f4a3e-62b1-7890-a234-56789abcdef8';
+        const checkedPairs = [];
+
+        try {
+            RateLimiterService.isMessageRateLimited = async () => false;
+            Chat.findByPk = async () => ({ id: testChat.id, type: 'direct', update: async () => {} });
+            ChatParticipant.findAll = async () => [{ userId: validUserId }, { userId: blockedOtherId }];
+            BlockService.isBlocked = async (u1, u2) => {
+                checkedPairs.push([u1, u2]);
+                return u2 === blockedOtherId;
+            };
+            RealtimeService.notifyMessageSent = () => {};
+
+            await assert.rejects(
+                () => processAndSendMessage(
+                    { id: validUserId, name: 'Valid' },
+                    {
+                        chatId: testChat.id,
+                        receiverId: unblockedDecoyId,
+                        content: 'Bypass attempt',
+                        contentType: 'text',
+                    }
+                ),
+                /user is blocked/
+            );
+
+            assert.deepStrictEqual(checkedPairs, [[validUserId, blockedOtherId]]);
+        } finally {
+            RateLimiterService.isMessageRateLimited = origIsRateLimited;
+            BlockService.isBlocked = origIsBlocked;
+            Chat.findByPk = origChatFindByPk;
+            ChatParticipant.findAll = origPartFindAll;
+            RealtimeService.notifyMessageSent = origNotify;
+        }
     });
 });

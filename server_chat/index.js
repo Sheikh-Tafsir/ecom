@@ -2,12 +2,12 @@ const express = require("express");
 const cookieParser = require('cookie-parser');
 const http = require('http');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
 
 require("dotenv").config();
 const { logger, endStartupPhase } = require("./src/config/logger"); 
 
 const TrimInput = require("./src/middleware/TrimInput");
+const { publicIpLimiter } = require("./src/middleware/RateLimitMiddleware");
 const NotFoundHandler = require("./src/middleware/NotFoundHandler");
 const ErrorHandler = require("./src/middleware/ErrorHandler");
 
@@ -20,26 +20,20 @@ const { specs, swaggerUi } = require("./src/config/swagger");
 
 const app = express();
 
-app.use(helmet());
+// Trust private Docker/localhost reverse proxies (nginx -> gateway) so req.ip is client IP
+app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
-const apiLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    max: 100,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: { global: 'Too many requests, please try again later.' } }
-});
+app.use(helmet());
 
 app.use(
     express.json({limit: '1mb'}),
     cookieParser(),
-    TrimInput,
-    apiLimiter
+    TrimInput
 );
 
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
+app.use('/api-docs', publicIpLimiter, swaggerUi.serve, swaggerUi.setup(specs));
 
-app.get(["/", "/health"], async (req, res) => {
+app.get(["/", "/health"], publicIpLimiter, async (req, res) => {
     const health = {
         status: "UP",
         timestamp: new Date(),
@@ -69,7 +63,7 @@ app.get(["/", "/health"], async (req, res) => {
     res.status(statusCode).json(health);
 });
 
-app.get('/chats/v3/api-docs', (req, res) => {
+app.get('/chats/v3/api-docs', publicIpLimiter, (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.send(specs);
 });
@@ -126,6 +120,10 @@ const gracefulShutdown = (signal) => {
         process.exit(1);
     }, 15000);
 };
+
+process.on('unhandledRejection', (reason) => {
+    logger.error('Unhandled Promise Rejection:', reason);
+});
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));

@@ -40,23 +40,27 @@ module.exports = (server) => {
     io.use(socketAuthMiddleware);
 
     io.on('connection', async (socket) => {
-        // Connection handling
-        await socketConnectionHandler(io, socket);
+        try {
+            // Connection handling
+            await socketConnectionHandler(io, socket);
 
-        // Message handlers
-        socketMessageHandlers(io, socket);
+            // Message handlers
+            socketMessageHandlers(io, socket);
 
-        // Group handlers
-        socketGroupHandlers(io, socket);
+            // Group handlers
+            socketGroupHandlers(io, socket);
 
-        // Chat room handlers (join/leave active conversations)
-        socketChatRoomHandlers(io, socket);
+            // Chat room handlers (join/leave active conversations)
+            socketChatRoomHandlers(io, socket);
 
-        // Presence query handler
-        setupPresenceHandler(io, socket);
+            // Presence query handler
+            setupPresenceHandler(io, socket);
 
-        // Typing handler
-        setupTypingHandler(io, socket);
+            // Typing handler
+            setupTypingHandler(io, socket);
+        } catch (err) {
+            logger.error(`Socket connection setup failed for ${socket?.id}:`, err.message);
+        }
     });
 
     return io;

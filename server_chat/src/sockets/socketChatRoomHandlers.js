@@ -16,10 +16,14 @@ const setupChatRoomHandlers = (io, socket) => {
      * Client emits 'join-chat' when opening a conversation.
      * Server verifies the user is a participant before joining the room.
      */
-    socket.on(JOIN_CHAT_EVENT, async ({chatId} = {}, ack) => {
+    socket.on(JOIN_CHAT_EVENT, async (data, ack) => {
+        const safeAck = typeof ack === 'function' ? ack : () => {};
+        const payload = data && typeof data === 'object' ? data : {};
+        const { chatId } = payload;
+
         try {
             if (!chatId || !isValidUuid(chatId)) {
-                return ack?.(buildErrorResponse('Invalid chat ID'));
+                return safeAck(buildErrorResponse('Invalid chat ID'));
             }
 
             // Verify user is authorized to access this chat
@@ -32,10 +36,10 @@ const setupChatRoomHandlers = (io, socket) => {
             const participants = await ChatService.findChatParticipantsByChatId(chatId);
             const participantUserIds = participants.map(p => p.userId).filter(uid => uid !== user.id);
             const presence = await PresenceService.getUsersPresence(participantUserIds);
-            ack?.({success: true, presence});
+            safeAck({success: true, presence});
         } catch (err) {
             logger.warn(`${user.name} failed to join chat ${chatId}: ${err.message}`);
-            ack?.(buildErrorResponse(err.message));
+            safeAck(buildErrorResponse(err.message));
         }
     });
 
@@ -43,19 +47,23 @@ const setupChatRoomHandlers = (io, socket) => {
      * Client emits 'leave-chat' when switching away from or closing a conversation.
      * No authorization check needed — leaving a room you're not in is a no-op.
      */
-    socket.on(LEAVE_CHAT_EVENT, ({chatId} = {}, ack) => {
+    socket.on(LEAVE_CHAT_EVENT, (data, ack) => {
+        const safeAck = typeof ack === 'function' ? ack : () => {};
+        const payload = data && typeof data === 'object' ? data : {};
+        const { chatId } = payload;
+
         try {
             if (!chatId) {
-                return ack?.(buildErrorResponse('Chat ID required'));
+                return safeAck(buildErrorResponse('Chat ID required'));
             }
 
             RealtimeService.leaveChatRoom(socket, chatId);
             logger.info(`${user.name} left chat ${chatId}`);
 
-            ack?.({success: true});
+            safeAck({success: true});
         } catch (err) {
             logger.warn(`${user.name} failed to leave chat ${chatId}: ${err.message}`);
-            ack?.(buildErrorResponse(err.message));
+            safeAck(buildErrorResponse(err.message));
         }
     });
 };

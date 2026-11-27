@@ -2,6 +2,7 @@ const express = require('express');
 const AsyncHandler = require('../middleware/AsyncHandler');
 
 const AuthenticationMiddleware = require('../middleware/AuthenticationMiddleware');
+const { userApiLimiter } = require('../middleware/RateLimitMiddleware');
 const ValidateUuidParams = require('../middleware/ValidateUuidParams');
 
 const ChatService = require('../service/ChatService');
@@ -13,6 +14,7 @@ const {FOUND, SENT} = require("../utils/Messages");
 const {ok, created} = require("../utils/ResponseUtils");
 
 const router = express.Router();
+router.use(AuthenticationMiddleware, userApiLimiter);
 
 /**
  * @swagger
@@ -138,7 +140,7 @@ const router = express.Router();
  *                     pagination:
  *                       $ref: '#/components/schemas/Pagination'
  */
-router.get("", AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.get("", AsyncHandler(async (req, res) => {
     const data = await ChatService.findAllChatsByUserId(req?.query, req.user?.id, req.headers.authorization);
     ok(res, {message: FOUND, data})
 }));
@@ -209,7 +211,7 @@ router.get("", AuthenticationMiddleware, AsyncHandler(async (req, res) => {
  *       404:
  *         description: Chat not found or user is not a participant
  */
-router.get("/:id", ValidateUuidParams('id'), AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.get("/:id", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
     const data = await ChatService.findDetailsChatById(req.params?.id, req?.query, req.user?.id, req.headers.authorization);
     ok(res, {message: FOUND, data})
 }));
@@ -247,7 +249,7 @@ router.get("/:id", ValidateUuidParams('id'), AuthenticationMiddleware, AsyncHand
  *       403:
  *         description: Not a participant of the chat
  */
-router.post("/:id/view", ValidateUuidParams('id'), AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.post("/:id/view", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
     const chatId = req.params?.id;
     const userId = req.user?.id;
     await ChatService.seenChatMessage(chatId, req.body, userId);
@@ -302,10 +304,13 @@ router.post("/:id/view", ValidateUuidParams('id'), AuthenticationMiddleware, Asy
  *       429:
  *         description: Rate limit exceeded
  */
-router.post("/:id/messages", ValidateUuidParams('id'), AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.post("/:id/messages", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
+    const payload = { ...req.body, chatId: req.params.id };
+    delete payload.receiverId;
+
     const messageData = await MessageService.processAndSendMessage(
         req.user,
-        { ...req.body, chatId: req.params.id }
+        payload
     );
     created(res, { message: SENT, data: messageData });
 }));
@@ -351,7 +356,7 @@ router.post("/:id/messages", ValidateUuidParams('id'), AuthenticationMiddleware,
  *       429:
  *         description: Rate limit exceeded
  */
-router.post("/messages", AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.post("/messages", AsyncHandler(async (req, res) => {
     // Validate UUID format for optional body IDs
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (req.body.chatId && !uuidRegex.test(req.body.chatId)) {
@@ -360,9 +365,15 @@ router.post("/messages", AuthenticationMiddleware, AsyncHandler(async (req, res)
     if (req.body.receiverId && !uuidRegex.test(req.body.receiverId)) {
         throw new RuntimeError(400, 'Invalid receiverId format');
     }
+
+    const payload = { ...req.body };
+    if (payload.chatId) {
+        delete payload.receiverId;
+    }
+
     const messageData = await MessageService.processAndSendMessage(
         req.user,
-        req.body
+        payload
     );
     created(res, { message: SENT, data: messageData });
 }));
@@ -403,7 +414,7 @@ router.post("/messages", AuthenticationMiddleware, AsyncHandler(async (req, res)
  *       403:
  *         description: Cannot create group with a blocked user
  */
-router.post("/groups", AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.post("/groups", AsyncHandler(async (req, res) => {
     const response = await ChatService.createGroup(req.body, req.user);
     const { ChatParticipant } = require('../model');
     const participants = await ChatParticipant.findAll({
@@ -451,7 +462,7 @@ router.post("/groups", AuthenticationMiddleware, AsyncHandler(async (req, res) =
  *       403:
  *         description: Not an admin or blocked user included
  */
-router.post("/groups/:id/participants", ValidateUuidParams('id'), AuthenticationMiddleware, AsyncHandler(async (req, res) => {
+router.post("/groups/:id/participants", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
     const response = await ChatService.updateGroup({ ...req.body, chatId: req.params.id }, req.user);
     const { ChatParticipant } = require('../model');
     const participants = await ChatParticipant.findAll({
@@ -487,7 +498,6 @@ router.post("/groups/:id/participants", ValidateUuidParams('id'), Authentication
  *         description: User blocked
  */
 router.post('/users/:userId/block',
-    AuthenticationMiddleware,
     ValidateUuidParams('userId'),
     AsyncHandler(async (req, res) => {
         await BlockService.blockUser(req.user.id, req.params.userId);
@@ -519,7 +529,6 @@ router.post('/users/:userId/block',
  *         description: User unblocked
  */
 router.delete('/users/:userId/block',
-    AuthenticationMiddleware,
     ValidateUuidParams('userId'),
     AsyncHandler(async (req, res) => {
         await BlockService.unblockUser(req.user.id, req.params.userId);
@@ -551,7 +560,6 @@ router.delete('/users/:userId/block',
  *         description: Block status
  */
 router.get('/users/:userId/block-status',
-    AuthenticationMiddleware,
     ValidateUuidParams('userId'),
     AsyncHandler(async (req, res) => {
         const status = await BlockService.getBlockStatus(req.user.id, req.params.userId);

@@ -63,7 +63,7 @@ const sendMessage = async (senderId, body, prefetchedParticipants = null) => {
         );
 
         // Create delivery receipts in the same transaction
-        const participants = prefetchedParticipants || await findChatParticipantsByChatId(chat.id);
+        const participants = prefetchedParticipants || await findChatParticipantsByChatId(chat.id, t);
         const now = new Date();
         const receipts = participants
             .filter(p => String(p.userId) !== String(senderId))
@@ -133,13 +133,9 @@ const processAndSendMessage = async (user, body, io = null) => {
         throw new RuntimeError(400, "Invalid content type.");
     }
 
-    // 3. Block checks
+    // 3. Block checks — derive target from chatId when present to prevent receiverId bypass (F-28)
     let prefetchedParticipants = null;
-    if (receiverId) {
-        if (await BlockService.isBlocked(userId, receiverId)) {
-            throw new RuntimeError(403, "Cannot send message — user is blocked.");
-        }
-    } else if (chatId) {
+    if (chatId) {
         const chatType = await getChatType(chatId);
         if (chatType === CHAT_TYPE.DIRECT) {
             prefetchedParticipants = await findChatParticipantsByChatId(chatId);
@@ -148,12 +144,16 @@ const processAndSendMessage = async (user, body, io = null) => {
                 throw new RuntimeError(403, "Cannot send message — user is blocked.");
             }
         }
+    } else if (receiverId) {
+        if (await BlockService.isBlocked(userId, receiverId)) {
+            throw new RuntimeError(403, "Cannot send message — user is blocked.");
+        }
     }
 
     // 4. Atomic persistence in PostgreSQL
     const { message, participants } = await sendMessage(userId, {
         chatId,
-        receiverId,
+        receiverId: chatId ? undefined : receiverId,
         content: content.trim(),
         contentType,
         tempId,
