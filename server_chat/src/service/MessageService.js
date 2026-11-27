@@ -4,7 +4,7 @@ const sequelize = require('../config/SequelizeConfig');
 const {ChatParticipant, Message, MessageReceipt} = require('../model');
 const RuntimeError = require('../common/RuntimeError');
 const ApiResponse = require('../common/ApiResponse');
-const { generateUuidV7 } = require('../utils/UuidUtils');
+const { generateUuidV7, isValidUuid } = require('../utils/UuidUtils');
 const {
     findChatByChatIdAndUserId,
     findOrCreateDirectChat,
@@ -18,14 +18,25 @@ const { MAX_MESSAGE_LENGTH } = require('../constants/chat.constants');
 const { CHAT_TYPE } = require('../utils/Enum');
 const { logger } = require('../config/logger');
 
+const isUniqueConstraintError = (err) =>
+    err?.name === 'SequelizeUniqueConstraintError' || err?.original?.code === '23505';
+
+const resolveClientId = (clientId, tempId) => {
+    if (isValidUuid(clientId)) return clientId;
+    if (isValidUuid(tempId)) return tempId;
+    return null;
+};
+
 const sendMessage = async (senderId, body, prefetchedParticipants = null) => {
-    const {chatId, receiverId, content, contentType, tempId} = body;
+    const {chatId, receiverId, content, contentType, tempId, clientId} = body;
 
     if (!content) {
         throw new RuntimeError(400, "Message content cannot be empty.");
     }
 
+    const resolvedClientId = resolveClientId(clientId, tempId);
     const t = await sequelize.transaction();
+    let rolledBack = false;
 
     try {
         const chat = chatId
@@ -34,16 +45,36 @@ const sendMessage = async (senderId, body, prefetchedParticipants = null) => {
 
         const sanitizedContent = xss(content);
 
-        const message = await Message.create(
-            {
-                id: generateUuidV7(),
-                chatId: chat.id,
-                senderId,
-                content: sanitizedContent,
-                contentType,
-            },
-            {transaction: t}
-        );
+        let message;
+        try {
+            message = await Message.create(
+                {
+                    id: generateUuidV7(),
+                    chatId: chat.id,
+                    senderId,
+                    content: sanitizedContent,
+                    contentType,
+                    clientId: resolvedClientId,
+                },
+                {transaction: t}
+            );
+        } catch (err) {
+            if (resolvedClientId && isUniqueConstraintError(err)) {
+                await t.rollback();
+                rolledBack = true;
+
+                const existing = await Message.findOne({
+                    where: { senderId, clientId: resolvedClientId },
+                });
+                if (existing) {
+                    if (String(existing.chatId) !== String(chat.id)) {
+                        throw new RuntimeError(422, 'Idempotency-Key already used for another conversation.');
+                    }
+                    return { message: existing, participants: [], duplicate: true };
+                }
+            }
+            throw err;
+        }
 
         // Store sanitized preview to prevent stored XSS in chat list previews
         await chat.update(
@@ -84,10 +115,12 @@ const sendMessage = async (senderId, body, prefetchedParticipants = null) => {
 
         await t.commit();
 
-        return { message, participants };
+        return { message, participants, duplicate: false };
 
     } catch (err) {
-        await t.rollback();
+        if (!rolledBack) {
+            await t.rollback();
+        }
         throw err;
     }
 };
@@ -114,6 +147,7 @@ const processAndSendMessage = async (user, body, io = null) => {
     const content = body?.content;
     const contentType = body?.contentType || 'text';
     const tempId = body?.tempId;
+    const clientId = body?.clientId;
 
     if (!chatId && !receiverId) {
         throw new RuntimeError(400, "Either chatId or receiverId must be provided.");
@@ -151,17 +185,27 @@ const processAndSendMessage = async (user, body, io = null) => {
     }
 
     // 4. Atomic persistence in PostgreSQL
-    const { message, participants } = await sendMessage(userId, {
+    const { message, participants, duplicate } = await sendMessage(userId, {
         chatId,
         receiverId: chatId ? undefined : receiverId,
         content: content.trim(),
         contentType,
         tempId,
+        clientId,
     }, prefetchedParticipants);
 
     const messageData = message.toJSON ? message.toJSON() : message;
     if (tempId) {
         messageData.tempId = tempId;
+    }
+
+    if (duplicate) {
+        Object.defineProperty(messageData, '_isDuplicate', {
+            value: true,
+            enumerable: false,
+        });
+        logger.info(`Idempotent message replay returned for user ${userId} in chat ${message.chatId}`);
+        return messageData;
     }
 
     // 5. Real-time broadcast via RealtimeService

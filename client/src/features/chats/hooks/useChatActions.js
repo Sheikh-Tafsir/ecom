@@ -1,8 +1,10 @@
 import {useState, useCallback} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
+import {v4 as uuidv4} from 'uuid';
 import {AuthenticatedAxios} from "@/services/http/Axios.js";
 import {REGULAR_ACTION, TOAST_TYPE} from "@/constants/app.constants";
 import {CONTENT_TYPE} from "@/constants/chat.constants";
+import {IDEMPOTENCY_HEADER} from "@/utils/idempotencyUtil";
 import {toastify} from '@/common/toastify.js';
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 
@@ -70,7 +72,7 @@ export const useChatActions = (id, userId, updateChatOnMessage, onNewChat) => {
         const trimmed = (finalContent || '').trim();
         if (!trimmed) return;
 
-        const tempId = Date.now().toString() + Math.random().toString(36).slice(2);
+        const tempId = uuidv4();
         updateChatLocally(trimmed, contentType, tempId);
 
         setIsSending(true);
@@ -83,7 +85,9 @@ export const useChatActions = (id, userId, updateChatOnMessage, onNewChat) => {
                 ...(searchedUser?.id ? {receiverId: searchedUser.id} : {chatId: id}),
             };
 
-            const response = await AuthenticatedAxios.post(endpoint, payload);
+            const response = await AuthenticatedAxios.post(endpoint, payload, {
+                headers: {[IDEMPOTENCY_HEADER]: tempId},
+            });
             const sentMessage = response.data?.data;
 
             if (sentMessage) {

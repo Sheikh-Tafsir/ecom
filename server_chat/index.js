@@ -1,78 +1,13 @@
-const express = require("express");
-const cookieParser = require('cookie-parser');
 const http = require('http');
-const helmet = require('helmet');
 
 require("dotenv").config();
-const { logger, endStartupPhase } = require("./src/config/logger"); 
+const { logger, endStartupPhase } = require("./src/config/logger");
+const { createApp } = require("./src/app");
 
-const TrimInput = require("./src/middleware/TrimInput");
-const { publicIpLimiter } = require("./src/middleware/RateLimitMiddleware");
-const NotFoundHandler = require("./src/middleware/NotFoundHandler");
-const ErrorHandler = require("./src/middleware/ErrorHandler");
-
-const SocketHandler = require("./src/sockets/socketHandlers")
+const SocketHandler = require("./src/sockets/socketHandlers");
 const RealtimeService = require("./src/service/RealtimeService");
 
-const ChatController = require("./src/controller/ChatController");
-const UploadController = require("./src/controller/UploadController");
-const { specs, swaggerUi } = require("./src/config/swagger");
-
-const app = express();
-
-// Trust private Docker/localhost reverse proxies (nginx -> gateway) so req.ip is client IP
-app.set('trust proxy', 'loopback, linklocal, uniquelocal');
-
-app.use(helmet());
-
-app.use(
-    express.json({limit: '1mb'}),
-    cookieParser(),
-    TrimInput
-);
-
-app.use('/api-docs', publicIpLimiter, swaggerUi.serve, swaggerUi.setup(specs));
-
-app.get(["/", "/health"], publicIpLimiter, async (req, res) => {
-    const health = {
-        status: "UP",
-        timestamp: new Date(),
-        uptime: process.uptime(),
-        dependencies: {}
-    };
-
-    try {
-        const sequelize = require('./src/config/SequelizeConfig');
-        await sequelize.authenticate();
-        health.dependencies.database = "UP";
-    } catch {
-        health.status = "DEGRADED";
-        health.dependencies.database = "DOWN";
-    }
-
-    try {
-        const redis = require('./src/config/RedisConfig');
-        await redis.ping();
-        health.dependencies.redis = "UP";
-    } catch {
-        health.status = "DEGRADED";
-        health.dependencies.redis = "DOWN";
-    }
-
-    const statusCode = health.status === "UP" ? 200 : 503;
-    res.status(statusCode).json(health);
-});
-
-app.get('/chats/v3/api-docs', publicIpLimiter, (req, res) => {
-    res.setHeader('Content-Type', 'application/json');
-    res.send(specs);
-});
-
-app.use("/chats", ChatController);
-app.use("/uploads", UploadController);
-
-app.use(NotFoundHandler);
-app.use(ErrorHandler);
+const app = createApp();
 
 const server = http.createServer(app);
 const io = SocketHandler(server);

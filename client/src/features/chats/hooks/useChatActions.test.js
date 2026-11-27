@@ -48,6 +48,11 @@ describe('useChatActions', () => {
 
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(postSpy.mock.calls[0][0]).toBe('/chats/chat-2/messages');
+    const sentTempId = postSpy.mock.calls[0][1].tempId;
+    expect(sentTempId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(postSpy.mock.calls[0][2]).toMatchObject({
+      headers: { 'Idempotency-Key': sentTempId },
+    });
     expect(updateChatOnMessage).toHaveBeenCalledTimes(2);
     expect(updateChatOnMessage.mock.calls[0][0]).toMatchObject({
       content: 'Hello world',

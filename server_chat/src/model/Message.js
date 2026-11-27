@@ -42,6 +42,12 @@ module.exports = (sequelize, DataTypes) => {
                     notNull: { msg: IS_REQUIRED },
                 },
             },
+
+            clientId: {
+                type: DataTypes.UUID,
+                allowNull: true,
+                field: 'client_id',
+            },
         },
         baseOptions('messages')
     );

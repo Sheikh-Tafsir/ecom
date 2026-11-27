@@ -10,11 +10,20 @@ const BlockService = require('../service/BlockService');
 const MessageService = require('../service/MessageService');
 const RealtimeService = require('../service/RealtimeService');
 const RuntimeError = require('../common/RuntimeError');
+const { isValidUuid } = require('../utils/UuidUtils');
 const {FOUND, SENT} = require("../utils/Messages");
 const {ok, created} = require("../utils/ResponseUtils");
 
 const router = express.Router();
 router.use(AuthenticationMiddleware, userApiLimiter);
+
+const extractIdempotencyKey = (req) => {
+    const headerKey = req.header('Idempotency-Key');
+    if (headerKey && !isValidUuid(headerKey)) {
+        throw new RuntimeError(400, 'Idempotency-Key must be a valid UUID.');
+    }
+    return headerKey || undefined;
+};
 
 /**
  * @swagger
@@ -305,14 +314,19 @@ router.post("/:id/view", ValidateUuidParams('id'), AsyncHandler(async (req, res)
  *         description: Rate limit exceeded
  */
 router.post("/:id/messages", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
+    const clientId = extractIdempotencyKey(req);
     const payload = { ...req.body, chatId: req.params.id };
     delete payload.receiverId;
+    if (clientId) {
+        payload.clientId = clientId;
+    }
 
     const messageData = await MessageService.processAndSendMessage(
         req.user,
         payload
     );
-    created(res, { message: SENT, data: messageData });
+    const respond = messageData?._isDuplicate ? ok : created;
+    respond(res, { message: SENT, data: messageData });
 }));
 
 /**
@@ -347,6 +361,8 @@ router.post("/:id/messages", ValidateUuidParams('id'), AsyncHandler(async (req, 
  *               tempId:
  *                 type: string
  *     responses:
+ *       200:
+ *         description: Existing message returned for idempotent retry
  *       201:
  *         description: Message sent successfully
  *       400:
@@ -357,12 +373,11 @@ router.post("/:id/messages", ValidateUuidParams('id'), AsyncHandler(async (req, 
  *         description: Rate limit exceeded
  */
 router.post("/messages", AsyncHandler(async (req, res) => {
-    // Validate UUID format for optional body IDs
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (req.body.chatId && !uuidRegex.test(req.body.chatId)) {
+    const clientId = extractIdempotencyKey(req);
+    if (req.body.chatId && !isValidUuid(req.body.chatId)) {
         throw new RuntimeError(400, 'Invalid chatId format');
     }
-    if (req.body.receiverId && !uuidRegex.test(req.body.receiverId)) {
+    if (req.body.receiverId && !isValidUuid(req.body.receiverId)) {
         throw new RuntimeError(400, 'Invalid receiverId format');
     }
 
@@ -370,12 +385,16 @@ router.post("/messages", AsyncHandler(async (req, res) => {
     if (payload.chatId) {
         delete payload.receiverId;
     }
+    if (clientId) {
+        payload.clientId = clientId;
+    }
 
     const messageData = await MessageService.processAndSendMessage(
         req.user,
         payload
     );
-    created(res, { message: SENT, data: messageData });
+    const respond = messageData?._isDuplicate ? ok : created;
+    respond(res, { message: SENT, data: messageData });
 }));
 
 // ==================== Group Chats (HTTP) ====================
