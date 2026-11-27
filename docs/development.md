@@ -31,13 +31,20 @@ cd server && ./gradlew test
 
 # Chat Server tests
 cd server_chat && npm test
+
+# Client unit/component tests & lint
+cd client && npm test && npm run lint
+
+# Full-stack Playwright E2E tests (against running Compose stack; default https://localhost:8443)
+cd tests/e2e && npm run test:e2e
 ```
 
 | Layer        | Tooling                     | Convention                              |
 |--------------|-----------------------------|-----------------------------------------|
 | Server       | JUnit 5 + Mockito           | BDD naming: `givenX_whenY_thenZ`        |
 | Chat Server  | Node test runner (`node:test`) | `tests/` mirroring `src/` (e.g., `tests/service/MessageService.test.js`) |
-| Client       | (Vite / ESLint for now)     | Strict ESLint: hook deps, unused imports|
+| Client       | Vitest + Testing Library    | `src/**/*.{test,spec}.{js,jsx}`; strict ESLint (`--max-warnings 0`) |
+| E2E          | Playwright (`tests/e2e/`)   | Targets running Nginx/Gateway stack (`E2E_BASE_URL`, optional `E2E_USER_EMAIL` / `E2E_USER_PASSWORD`) |
 
 - **Mandatory** unit tests for all `@Service` logic in the Main Server.
 - Never skip tests when changing `@Service` or `@Repository` code.
