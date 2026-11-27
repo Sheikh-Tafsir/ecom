@@ -146,8 +146,8 @@ Object-level checks live in the services (e.g. `OrderService.findById/cancel`, `
 
 | Service | Exposed endpoints | Who can reach them |
 |---|---|---|
-| Gateway | `health` (details always), `info`, `metrics`, `prometheus`, `refresh` — no prod override | Only `/actuator/health` is routed through nginx; all other actuator paths return 404 at proxy. `POST /actuator/refresh` requires `X-Internal-Service-Key`. Prometheus metrics are accessible only from the internal Docker network. |
-| Main Server (prod profile) | `health` (no details), `prometheus` | Via gateway `/api/actuator/**` → any authenticated user |
+| Gateway | `health` (details always), `info`, `metrics`, `prometheus`, `refresh` — no prod override | Only `/actuator/health` is routed through nginx; all other actuator paths return 404 at proxy. `/api/actuator/**` is denied by Gateway `SecurityConfig` (`401`/`403`); `POST /actuator/refresh` requires `X-Internal-Service-Key`. Prometheus metrics are accessible only from the internal Docker network. |
+| Main Server (prod profile) | `health` (no details), `prometheus` | Internal Docker network only (`/api/actuator/**` is blocked at Gateway and `/actuator` is blocked at nginx proxy) |
 | Swagger / `/v3/api-docs` | Disabled in the prod profile on both Spring services; additionally blocked at nginx proxy (returns 404) | — |
 
 ---

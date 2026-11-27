@@ -331,6 +331,10 @@ jobs:
           BACKUP_ENCRYPTION_KEY=dummy
           HEALTH_CHECK_INTERVAL=30
           ALERT_WEBHOOK_URL=
+          PROMETHEUS_PORT=9090
+          GRAFANA_PORT=3000
+          GRAFANA_ADMIN_USER=admin
+          GRAFANA_ADMIN_PASSWORD=dummy
           EOF
 
       - name: Build Docker images

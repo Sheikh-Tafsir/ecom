@@ -3,6 +3,7 @@ const { createAdapter } = require('@socket.io/redis-adapter');
 const PubSubService = require('../service/PubSubService');
 
 const { logger } = require('../config/logger');
+const { websocketConnectionsActive, socketEventsTotal } = require('../config/metrics');
 const RealtimeService = require('../service/RealtimeService');
 const socketAuthMiddleware = require('./socketAuthMiddleware');
 const socketConnectionHandler = require('./socketConnectionHandler');
@@ -38,6 +39,13 @@ module.exports = (server) => {
     io.use(socketAuthMiddleware);
 
     io.on('connection', async (socket) => {
+        websocketConnectionsActive.inc();
+        socketEventsTotal.inc({ event: 'connection' });
+        socket.once('disconnect', () => {
+            websocketConnectionsActive.dec();
+            socketEventsTotal.inc({ event: 'disconnect' });
+        });
+
         try {
             // Connection handling
             await socketConnectionHandler(io, socket);

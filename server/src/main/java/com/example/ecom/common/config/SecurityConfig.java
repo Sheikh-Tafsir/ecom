@@ -47,7 +47,8 @@ public class SecurityConfig {
             "/swagger-ui.html",
             "/swagger-resources/**",
             "/webjars/**",
-            "/actuator/health"
+            "/actuator/health",
+            "/actuator/prometheus"
     );
 
     @Value("${app.standalone:false}")

@@ -10,6 +10,7 @@ const ErrorHandler = require('./middleware/ErrorHandler');
 const ChatController = require('./controller/ChatController');
 const UploadController = require('./controller/UploadController');
 const { specs, swaggerUi } = require('./config/swagger');
+const { register, httpMetricsMiddleware } = require('./config/metrics');
 
 /**
  * Create and configure the Express application without starting DB init,
@@ -23,6 +24,7 @@ function createApp() {
     app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
     app.use(helmet());
+    app.use(httpMetricsMiddleware);
     app.use(
         express.json({ limit: '1mb' }),
         cookieParser(),
@@ -59,6 +61,15 @@ function createApp() {
 
         const statusCode = health.status === 'UP' ? 200 : 503;
         res.status(statusCode).json(health);
+    });
+
+    app.get('/metrics', async (req, res, next) => {
+        try {
+            res.setHeader('Content-Type', register.contentType);
+            res.end(await register.metrics());
+        } catch (err) {
+            next(err);
+        }
     });
 
     app.get('/chats/v3/api-docs', publicIpLimiter, (req, res) => {

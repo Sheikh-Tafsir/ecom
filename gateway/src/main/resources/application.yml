@@ -123,6 +123,9 @@ management:
   metrics:
     tags:
       application: ecom-gateway
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 resilience4j:
   circuitbreaker:

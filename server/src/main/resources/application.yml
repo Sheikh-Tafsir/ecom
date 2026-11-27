@@ -168,6 +168,12 @@ management:
     metrics:
       export:
         enabled: true
+  metrics:
+    tags:
+      application: ecom-server
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 springdoc:
   api-docs.path: /v3/api-docs

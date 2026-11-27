@@ -98,6 +98,7 @@ public class SecurityConfig {
                             boolean allowed = key != null && !key.isBlank() && key.equals(internalServiceKey);
                             return reactor.core.publisher.Mono.just(new org.springframework.security.authorization.AuthorizationDecision(allowed));
                         })
+                        .pathMatchers("/api/actuator/**").denyAll()
                         .pathMatchers(PUBLIC_URLS.toArray(new String[0])).permitAll()
                         .pathMatchers("/api/auth/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/products/*/reviews").permitAll()

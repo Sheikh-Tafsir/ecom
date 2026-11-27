@@ -17,7 +17,7 @@ All services are orchestrated via `docker-compose.yml` at the repo root. The `ng
 | View running containers             | `docker compose ps`                              |
 | Resource usage                      | `docker stats`                                   |
 
-Service names: `server`, `gateway`, `chat-server`, `client`, `postgres`, `redis`, `rabbitmq`, `db-backup`, `nginx-proxy`, `smoke-test`, `health-monitor`.
+Service names: `server`, `gateway`, `chat-server`, `client`, `postgres`, `postgres-chat`, `redis`, `rabbitmq`, `db-backup`, `nginx-proxy`, `smoke-test`, `health-monitor`, `prometheus`, `grafana`.
 
 ### Service Start Order (enforced by `depends_on`)
 ```
@@ -48,6 +48,8 @@ Containers on the same Docker network reach each other by **service name** — D
 | server | `expose: "8081"` | Internal only |
 | chat-server | `expose: "${CHAT_SERVER_PORT}"` | Internal only |
 | client | `expose: "80"` | Internal only |
+| prometheus | `ports: "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"` | Localhost only — metrics UI & scraper |
+| grafana | `ports: "127.0.0.1:${GRAFANA_PORT:-3000}:3000"` | Localhost only — dashboards UI |
 | postgres, redis, rabbitmq | (none) | Internal only — `data` network |
 
 ---
