@@ -7,7 +7,7 @@
     <!-- Console Appender (Available in all profiles) -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - [Trace: %X{traceId:-}, Span: %X{spanId:-}, Req: %X{requestId:-}] - %msg%n</pattern>
         </encoder>
     </appender>
 

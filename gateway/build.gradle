@@ -50,6 +50,8 @@ dependencies {
     implementation "org.springdoc:springdoc-openapi-starter-webflux-ui:2.5.0"
     implementation 'io.micrometer:context-propagation:1.1.2'
     implementation 'io.micrometer:micrometer-registry-prometheus'
+    implementation 'io.micrometer:micrometer-tracing-bridge-otel'
+    implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
 
     // JSON Logging
     implementation 'net.logstash.logback:logstash-logback-encoder:8.0'

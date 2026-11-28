@@ -81,10 +81,13 @@ spring:
     password: ${MQ_PASSWORD}
     listener:
       simple:
+        observation-enabled: true
         retry:
           enabled: true
           initial-interval: 2000
           max-retries: 3
+    template:
+      observation-enabled: true
 
     mail:
       queue: mail.queue
@@ -114,7 +117,7 @@ logging:
     org.springframework.security: DEBUG
     org.springframework.web.multipart: DEBUG
 
-  pattern.console: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - [Req: %X{requestId}, IP: %X{clientIp}, UserId: %X{userId}] - %msg%n'
+  pattern.console: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - [Trace: %X{traceId}, Span: %X{spanId}, Req: %X{requestId}, IP: %X{clientIp}, UserId: %X{userId}] - %msg%n'
 
 jwt:
   access-token:
@@ -174,6 +177,15 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+  opentelemetry:
+    resource-attributes:
+      service.name: ecom-server
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY}
+  otlp:
+    tracing:
+      endpoint: ${OTLP_TRACING_ENDPOINT}
 
 springdoc:
   api-docs.path: /v3/api-docs

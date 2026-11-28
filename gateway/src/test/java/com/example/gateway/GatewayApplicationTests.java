@@ -20,7 +20,10 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
     "SPRING_PROFILES_ACTIVE=test",
     "TRUSTED_PROXY_IPS=",
     "REVOKED_TOKENS_PREFIX=v1:revokedAccessTokens::",
-    "INTERNAL_SERVICE_KEY=test-internal-service-key-32-chars-long"
+    "INTERNAL_SERVICE_KEY=test-internal-service-key-32-chars-long",
+    "TRACING_SAMPLING_PROBABILITY=0.0",
+    "OTLP_TRACING_ENDPOINT=http://localhost:4318/v1/traces",
+    "management.tracing.enabled=false"
 })
 class GatewayApplicationTests {
 

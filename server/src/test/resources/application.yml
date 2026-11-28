@@ -95,3 +95,7 @@ bkash:
   callback-url: http://localhost:8080/api/payments/bkash/callback
   frontend-success-url: http://localhost:5173/payment-success
   frontend-fail-url: http://localhost:5173/payment-failed
+
+management:
+  tracing:
+    enabled: false

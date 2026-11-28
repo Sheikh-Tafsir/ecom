@@ -17,7 +17,7 @@ All services are orchestrated via `docker-compose.yml` at the repo root. The `ng
 | View running containers             | `docker compose ps`                              |
 | Resource usage                      | `docker stats`                                   |
 
-Service names: `server`, `gateway`, `chat-server`, `client`, `postgres`, `postgres-chat`, `redis`, `rabbitmq`, `db-backup`, `nginx-proxy`, `smoke-test`, `health-monitor`, `prometheus`, `grafana`.
+Service names: `server`, `gateway`, `chat-server`, `client`, `postgres`, `postgres-chat`, `redis`, `rabbitmq`, `db-backup`, `nginx-proxy`, `smoke-test`, `health-monitor`, `prometheus`, `tempo`, `grafana`.
 
 ### Service Start Order (enforced by `depends_on`)
 ```
@@ -49,7 +49,8 @@ Containers on the same Docker network reach each other by **service name** — D
 | chat-server | `expose: "${CHAT_SERVER_PORT}"` | Internal only |
 | client | `expose: "80"` | Internal only |
 | prometheus | `ports: "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"` | Localhost only — metrics UI & scraper |
-| grafana | `ports: "127.0.0.1:${GRAFANA_PORT:-3000}:3000"` | Localhost only — dashboards UI |
+| tempo | `expose: "3200"` | Internal only — distributed trace store on `backend` network (viewed via Grafana Explore) |
+| grafana | `ports: "127.0.0.1:${GRAFANA_PORT:-3000}:3000"` | Localhost only — dashboards & trace explore UI |
 | postgres, redis, rabbitmq | (none) | Internal only — `data` network |
 
 ---
@@ -160,6 +161,15 @@ All env vars are in the root `.env` file and injected by Docker Compose. **No de
 | postgres-chat | `postgres_chat_data` | ✅ | ❌ (and not backed up) |
 | redis | `redis_data` | ✅ (default RDB snapshots) | ❌ |
 | rabbitmq | **none** | ❌ queues/messages lost on container recreate | ❌ |
+
+### Observability (Prometheus, Tempo & Grafana)
+| Variable | Notes |
+|---|---|
+| `PROMETHEUS_PORT` | Host port for Prometheus UI (`9090`) |
+| `GRAFANA_PORT` | Host port for Grafana UI (`3000`) |
+| `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` | Initial Grafana admin login |
+| `OTLP_TRACING_ENDPOINT` | OTLP HTTP trace receiver (`http://tempo:4318/v1/traces`) |
+| `TRACING_SAMPLING_PROBABILITY` | Sampling rate (`1.0` in dev, `0.1`–`0.2` recommended in prod) |
 
 ### Read Replicas
 

@@ -11,6 +11,9 @@ spring:
     group:
       production: prod
 
+  reactor:
+    context-propagation: auto
+
   data:
     redis:
       host: ${REDIS_HOST}
@@ -91,7 +94,7 @@ logging:
     org.springframework.cloud.gateway: INFO
     org.springframework.security.oauth2: WARN
   pattern:
-    console: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - [Req: %X{requestId}, IP: %X{clientIp}, UserId: %X{userId}] - %msg%n'
+    console: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - [Trace: %X{traceId}, Span: %X{spanId}, Req: %X{requestId}, IP: %X{clientIp}, UserId: %X{userId}] - %msg%n'
 
 springdoc:
   swagger-ui:
@@ -126,6 +129,15 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+  opentelemetry:
+    resource-attributes:
+      service.name: ecom-gateway
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY}
+  otlp:
+    tracing:
+      endpoint: ${OTLP_TRACING_ENDPOINT}
 
 resilience4j:
   circuitbreaker:

@@ -1,6 +1,7 @@
-const http = require('http');
-
 require("dotenv").config();
+const { shutdownTracing } = require("./src/config/tracing");
+
+const http = require('http');
 const { logger, endStartupPhase } = require("./src/config/logger");
 const { createApp } = require("./src/app");
 
@@ -40,7 +41,8 @@ const gracefulShutdown = (signal) => {
         const redis = require('./src/config/RedisConfig');
         Promise.all([
             sequelize.close().then(() => logger.info('Database connection closed.')),
-            redis.quit().then(() => logger.info('Redis connection closed.'))
+            redis.quit().then(() => logger.info('Redis connection closed.')),
+            shutdownTracing(),
         ]).then(() => {
             logger.info('Graceful shutdown complete.');
             process.exit(0);

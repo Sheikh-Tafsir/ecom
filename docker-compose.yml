@@ -154,6 +154,8 @@ services:
       - TRUSTED_PROXY_IPS=${TRUSTED_PROXY_IPS}
       - REVOKED_TOKENS_PREFIX=${REVOKED_TOKENS_PREFIX}
       - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY}
+      - OTLP_TRACING_ENDPOINT=http://tempo:4318/v1/traces
+      - TRACING_SAMPLING_PROBABILITY=${TRACING_SAMPLING_PROBABILITY}
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1"]
       interval: 30s
@@ -238,6 +240,8 @@ services:
       - BKASH_CALLBACK_URL=${SERVER_URL}/api/payments/bkash/callback
       - BKASH_FRONTEND_SUCCESS_URL=${CLIENT_URL}/payment-success
       - BKASH_FRONTEND_FAIL_URL=${CLIENT_URL}/payment-failed
+      - OTLP_TRACING_ENDPOINT=http://tempo:4318/v1/traces
+      - TRACING_SAMPLING_PROBABILITY=${TRACING_SAMPLING_PROBABILITY}
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8081/actuator/health || exit 1"]
       interval: 30s
@@ -296,6 +300,9 @@ services:
       - INTERNAL_SERVICE_KEY=${INTERNAL_SERVICE_KEY}
       - CORS_ALLOWED_ORIGINS=${CLIENT_URL}
       - DB_SSL=false
+      - OTLP_TRACING_ENDPOINT=http://tempo:4318/v1/traces
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=${TRACING_SAMPLING_PROBABILITY}
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3001/health || exit 1"]
       interval: 30s
@@ -472,6 +479,7 @@ services:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-remote-write-receiver"
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:9090/-/healthy || exit 1"]
       interval: 30s
@@ -490,6 +498,29 @@ services:
       - frontend
       - backend
       - data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+
+  tempo:
+    image: grafana/tempo:2.7.2
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo.yml"]
+    expose:
+      - "3200"
+    volumes:
+      - ./monitoring/tempo/tempo.yml:/etc/tempo.yml:ro
+      - tempo_data:/var/tempo
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3200/ready || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - backend
     deploy:
       resources:
         limits:
@@ -517,6 +548,8 @@ services:
     depends_on:
       prometheus:
         condition: service_healthy
+      tempo:
+        condition: service_healthy
     networks:
       - frontend
       - backend
@@ -535,6 +568,7 @@ volumes:
   chat_server_logs:
   client_logs:
   prometheus_data:
+  tempo_data:
   grafana_data:
 
 networks:

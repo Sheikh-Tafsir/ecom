@@ -3,6 +3,7 @@ const path = require("path");
 const util = require("util");
 const { Writable } = require("stream");
 const pino = require("pino");
+const { trace, isSpanContextValid } = require("@opentelemetry/api");
 
 const LOG_DIR = path.resolve(process.env.LOG_DIR || path.join(process.cwd(), "logs/chat-server"));
 
@@ -63,6 +64,16 @@ const baseLogger = pino(
     {
         level: process.env.LOG_LEVEL || "debug",
         timestamp: () => `,"@timestamp":"${new Date().toISOString()}"`,
+        mixin() {
+            const span = trace.getActiveSpan();
+            if (!span) return {};
+            const ctx = span.spanContext();
+            if (!isSpanContextValid(ctx)) return {};
+            return {
+                traceId: ctx.traceId,
+                spanId: ctx.spanId,
+            };
+        },
         formatters: {
             level(label) {
                 return {
