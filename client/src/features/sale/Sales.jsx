@@ -19,7 +19,7 @@ import PaginationButton from "@/components/common/PaginationButton";
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
 
 import {formatDate} from "@/utils/DateUtils";
-import {text, num, price} from "@/utils/DisplayUtils";
+import {CURRENCY_SYMBOL, text, num, price} from "@/utils/DisplayUtils";
 import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
 import {FIRST_PAGE, getQueryString} from "@/utils/PaginationUtils";
 
@@ -188,7 +188,7 @@ export default function Sales() {
                                 </div>
                                 <p className="text-blue-100 font-black uppercase tracking-widest text-xs mb-2">Total
                                     Profit</p>
-                                <h3 className="text-4xl font-bold tracking-tighter mb-1">TK{stats.totalProfit}</h3>
+                                <h3 className="text-4xl font-bold tracking-tighter mb-1">{price(stats.totalProfit)}</h3>
                                 <p className="text-blue-200 text-xs font-bold flex items-center gap-1">
                                     <TrendingUp className="w-3 h-3"/> Based on current page
                                 </p>
@@ -219,7 +219,7 @@ export default function Sales() {
                                 </div>
                                 <p className="text-slate-400 font-black uppercase tracking-widest text-xs mb-2">Avg.
                                     Profit</p>
-                                <h3 className="text-4xl font-bold text-slate-900 tracking-tighter mb-1">TK{stats.avgProfit}</h3>
+                                <h3 className="text-4xl font-bold text-slate-900 tracking-tighter mb-1">{price(stats.avgProfit)}</h3>
                                 <p className="text-amber-600 text-xs font-bold uppercase tracking-widest">Per sale
                                     average</p>
                             </CardContent>
@@ -331,7 +331,7 @@ export default function Sales() {
                                                 tickLine={false}
                                                 axisLine={false}
                                                 tick={{fill: '#64748b', fontWeight: 'bold', fontSize: 10}}
-                                                tickFormatter={(value) => `Tk${value}`}
+                                                tickFormatter={(value) => `${CURRENCY_SYMBOL}${value}`}
                                             />
                                             <ChartTooltip
                                                 cursor={{fill: '#f8fafc'}}
@@ -399,7 +399,7 @@ export default function Sales() {
                                                         <div
                                                             className="flex items-center justify-center gap-1 font-black text-emerald-600">
                                                             <span
-                                                                className="text-lg tracking-tighter">{price(item.profit, "TK")}</span>
+                                                                className="text-lg tracking-tighter">{price(item.profit)}</span>
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="px-10 py-6 text-right">

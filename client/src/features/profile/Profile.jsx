@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react";
-import {useLocation, useNavigate} from "react-router-dom";
+import {Link, useLocation, useNavigate} from "react-router-dom";
+import {KeyRound} from "lucide-react";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {useQuery, useMutation, useQueryClient} from "@tanstack/react-query";
@@ -310,6 +311,17 @@ const Profile = () => {
                                                       d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                                             </svg>
                                             Edit Profile
+                                        </Button>
+
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            className="w-full sm:w-auto h-14 px-6 rounded-2xl border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 transition-all"
+                                        >
+                                            <Link to="/profile/change-password">
+                                                <KeyRound className="w-4 h-4 mr-2"/>
+                                                Change Password
+                                            </Link>
                                         </Button>
 
                                         <AlertAction

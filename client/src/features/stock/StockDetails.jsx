@@ -21,7 +21,7 @@ import {TOAST_TYPE} from "@/constants/app.constants";
 import {toastify} from '@/common/toastify.js';
 import {BackButton} from '@/components/common/BackButton';
 import {queryKeys} from "@/services/reactQuery/queryKeys";
-import { text, num } from "@/utils/DisplayUtils";
+import { text, num, price } from "@/utils/DisplayUtils";
 
 const fetchStock = async (id) => {
     const response = await AuthenticatedAxios.get(`/stocks/${id}`)
@@ -84,10 +84,8 @@ const StockDetails = () => {
                         <CardContent className="pt-6 px-8 pb-8">
                             <div className="flex items-baseline gap-1">
                                 <span className="text-4xl font-bold text-slate-900 tracking-tighter">
-                                    {stock?.totalCost || '0.00'}
+                                    {price(stock?.totalCost)}
                                 </span>
-                                <span
-                                    className="text-sm font-bold text-slate-400 uppercase tracking-widest ml-1">Tk</span>
                             </div>
                         </CardContent>
                     </Card>
@@ -188,16 +186,13 @@ const StockDetails = () => {
                                         </TableCell>
                                         <TableCell className="px-10 py-6">
                                             <div className="flex items-center gap-1 font-bold text-slate-600">
-                                                <span>{num(item.purchasePrice)}</span>
-                                                <span className="text-[10px] text-slate-400">Tk</span>
+                                                <span>{price(item.purchasePrice)}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell className="px-10 py-6 text-right">
                                             <div className="flex items-center justify-end gap-1">
                                                 <span
-                                                    className="text-lg font-black text-slate-900 tracking-tighter">{num(item.subtotal)}</span>
-                                                <span
-                                                    className="text-[10px] font-bold text-slate-400 uppercase">Tk</span>
+                                                    className="text-lg font-black text-slate-900 tracking-tighter">{price(item.subtotal)}</span>
                                             </div>
                                         </TableCell>
                                     </TableRow>

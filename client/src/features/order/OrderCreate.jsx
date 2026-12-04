@@ -29,6 +29,7 @@ import {createPayment} from "@/features/order/orderApi"
 import {toastify} from "@/common/toastify.js"
 import {cn} from "@/lib/utils"
 import {queryKeys} from "@/services/reactQuery/queryKeys"
+import {price} from "@/utils/DisplayUtils"
 
 const checkoutSchema = z.object({
     phone: z.string()
@@ -274,7 +275,7 @@ export default function OrderCreate() {
                                                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Qty: {item.quantity}</p>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-sm font-bold text-slate-900">${(item.price * item.quantity).toFixed(2)}</p>
+                                                <p className="text-sm font-bold text-slate-900">{price(item.price * item.quantity)}</p>
                                             </div>
                                         </div>
                                     ))}
@@ -285,7 +286,7 @@ export default function OrderCreate() {
                                 <div className="space-y-4">
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-500 font-medium text-sm">Subtotal</span>
-                                        <span className="text-slate-900 font-bold">${cartTotal.toFixed(2)}</span>
+                                        <span className="text-slate-900 font-bold">{price(cartTotal)}</span>
                                     </div>
                                     <div className="flex justify-between items-center text-emerald-600">
                                         <span className="font-medium text-sm">Shipping</span>
@@ -295,7 +296,7 @@ export default function OrderCreate() {
                                     <div className="flex justify-between items-center pt-2">
                                         <span className="text-lg font-bold text-slate-900">Order Total</span>
                                         <span
-                                            className="text-3xl font-bold text-blue-600 tracking-tighter">${cartTotal.toFixed(2)}</span>
+                                            className="text-3xl font-bold text-blue-600 tracking-tighter">{price(cartTotal)}</span>
                                     </div>
                                 </div>
 

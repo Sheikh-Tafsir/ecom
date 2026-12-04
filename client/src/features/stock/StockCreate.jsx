@@ -28,7 +28,7 @@ import {
 } from "@/utils/idempotencyUtil.js";
 import { toastify } from '@/common/toastify.js';
 import {queryKeys} from "@/services/reactQuery/queryKeys";
-import { img } from "@/utils/DisplayUtils";
+import { CURRENCY_SYMBOL, img, price } from "@/utils/DisplayUtils";
 
 const StockItemSchema = z.object({
     productId: z.string(),
@@ -215,7 +215,7 @@ const StockCreate = () => {
                                                     </div>
                                                     <div className="min-w-0 flex-1">
                                                         <p className="font-medium mb-1 truncate">{product.name}</p>
-                                                        <p className="text-xs text-gray-500">Price: ${product.price} |
+                                                        <p className="text-xs text-gray-500">Price: {price(product.price)} |
                                                             Stock: {product.quantity}</p>
                                                     </div>
 
@@ -301,7 +301,7 @@ const StockCreate = () => {
 
                                                     <div className="space-y-1">
                                                         <label className="text-xs font-medium uppercase text-gray-500">Unit
-                                                            Price ($)</label>
+                                                            Price ({CURRENCY_SYMBOL})</label>
                                                         <Input
                                                             type="number"
                                                             step="0.01"
@@ -317,7 +317,7 @@ const StockCreate = () => {
                                                         <label
                                                             className="text-xs font-medium uppercase text-gray-500">Subtotal</label>
                                                         <p className="font-bold text-blue-600">
-                                                            ${(parseFloat(items[index].quantity || 0) * parseFloat(items[index].purchasePrice || 0)).toFixed(2)}
+                                                            {price(parseFloat(items[index].quantity || 0) * parseFloat(items[index].purchasePrice || 0))}
                                                         </p>
                                                     </div>
 
@@ -340,8 +340,7 @@ const StockCreate = () => {
                                                 Items: {calculateTotalItems()}
                                             </p>
                                             <p className="text-xl font-bold text-blue-900">
-                                                Total Cost:
-                                                ${calculateTotalCost()}
+                                                Total Cost: {price(calculateTotalCost())}
                                             </p>
                                         </div>
                                     </div>

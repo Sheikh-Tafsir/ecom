@@ -31,17 +31,19 @@ export const num = (value, fallback = 0) => {
     return value != null && !Number.isNaN(n) ? n : fallback;
 };
 
+export const CURRENCY_SYMBOL = "৳";
+
 /**
- * Safe price display — "$12.50" or "$0.00".
+ * Safe price display — "৳12.50" or "৳0.00".
  * @param {*} value
  * @param {string} currency  symbol prepended
  * @param {number} decimals  decimal places (default 2)
  * @returns {string}
  *
- * @example <span>{price(item.totalPrice)}</span>      // "$0.00"
- * @example <span>{price(item.profit, "TK")}</span>    // "TK450.00"
+ * @example <span>{price(item.totalPrice)}</span>      // "৳0.00"
+ * @example <span>{price(item.profit, "৳")}</span>     // "৳450.00"
  */
-export const price = (value, currency = "$", decimals = 2) => {
+export const price = (value, currency = CURRENCY_SYMBOL, decimals = 2) => {
     const n = Number(value);
     const safe = value != null && !Number.isNaN(n) ? n : 0;
     return `${currency}${safe.toFixed(decimals)}`;

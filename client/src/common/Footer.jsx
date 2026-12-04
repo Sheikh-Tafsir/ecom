@@ -1,18 +1,23 @@
-import { useEffect } from 'react'
-import { Input } from "@/components/ui/input.jsx"
-import { Facebook, Instagram, Twitter, Youtube } from "lucide-react"
-import { Link } from "react-router-dom"
-import { APP_NAME } from '@/utils/Utils'
+import { useEffect, useState } from 'react';
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button.jsx";
+import { Input } from "@/components/ui/input.jsx";
+import { toastify } from '@/common/toastify.js';
+import { TOAST_TYPE } from '@/constants/app.constants';
+import { APP_NAME } from '@/utils/Utils';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Footer = () => {
+  const [email, setEmail] = useState("");
 
   useEffect(() => {
     const componentSlide = () => {
-      var sectionId = window.location.hash.substring(1);
+      const sectionId = window.location.hash.substring(1);
 
       // Check if the section ID exists and corresponds to an element on the page
       if (sectionId) {
-        var targetSection = document.getElementById(sectionId);
+        const targetSection = document.getElementById(sectionId);
 
         // Scroll to the target section smoothly
         if (targetSection) {
@@ -21,85 +26,105 @@ const Footer = () => {
           });
         }
       }
-    }
+    };
 
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       componentSlide();
     }, 150);
+
+    return () => clearTimeout(timer);
   }, []);
+
+  const handleSubscribe = (e) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim();
+
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      toastify(TOAST_TYPE.ERROR, "Please enter a valid email address");
+      return;
+    }
+
+    toastify(TOAST_TYPE.SUCCESS, "Subscribed to our newsletter!");
+    setEmail("");
+  };
 
   return (
     <footer className="text-gray-300 bg-blue-900">
       <div className="max-w-6xl mx-auto px-4 py-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          <div className="mb-8 md:mb-0">
-            {/* <h2 className="text-2xl font-bold mb-4">বিশ্বনাথ পৌরসভা</h2> */}
-            <div className='flex mb-4'>
+          <div className="mb-4 md:mb-0">
+            <div className="flex items-center mb-4">
               <img src="/navbar/icon3.png" className="h-12 w-12" alt="logo" />
-              <p className='text-white my-auto ml-2 text-2xl'>{APP_NAME}</p>
+              <p className="text-white my-auto ml-2 text-2xl font-bold">{APP_NAME}</p>
             </div>
-            <p className="text-sm">
-              Empowering lives with understanding, one unique mind at a time.
+            <p className="text-sm text-blue-100 leading-relaxed">
+              Quality products, transparent pricing, and reliable doorstep delivery for your everyday shopping.
             </p>
           </div>
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-white">Pages</h3>
-            <div className="space-y-2 flex flex-col">
-              <Link to="/" className="hover:text-white">
-                Home
+            <h3 className="text-lg font-semibold mb-4 text-white">Shop &amp; Account</h3>
+            <div className="space-y-2 flex flex-col text-sm">
+              <Link to="/products" className="hover:text-white transition-colors">
+                All Products
               </Link>
-              <Link to="/about" className="hover:text-white">
-                About Us
+              <Link to="/blogs" className="hover:text-white transition-colors">
+                Blogs
               </Link>
-              <Link to="/privacy" className="hover:text-white">
-                Privacy Policy
+              <Link to="/orders" className="hover:text-white transition-colors">
+                My Orders
               </Link>
-              <Link to="/terms" className="hover:text-white">
-                Terms & Conditions
+              <Link to="/wishlist" className="hover:text-white transition-colors">
+                Wishlist
+              </Link>
+              <Link to="/chats" className="hover:text-white transition-colors">
+                Support Chat
               </Link>
             </div>
           </div>
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-white">Social Media</h3>
-            <div className="flex space-x-4">
-              <a href="#" className="hover:text-white transition-colors">
-                <Facebook size={24} />
-                <span className="sr-only">Facebook</span>
-              </a>
-              <a href="#" className="hover:text-white transition-colors">
-                <Twitter size={24} />
-                <span className="sr-only">Twitter</span>
-              </a>
-              <a href="#" className="hover:text-white transition-colors">
-                <Instagram size={24} />
-                <span className="sr-only">Instagram</span>
-              </a>
-              <a href="#" className="hover:text-white transition-colors">
-                <Youtube size={24} />
-                <span className="sr-only">YouTube</span>
-              </a>
+            <h3 className="text-lg font-semibold mb-4 text-white">Company &amp; Policies</h3>
+            <div className="space-y-2 flex flex-col text-sm">
+              <Link to="/" className="hover:text-white transition-colors">
+                Home
+              </Link>
+              <Link to="/about" className="hover:text-white transition-colors">
+                About Us
+              </Link>
+              <Link to="/privacy" className="hover:text-white transition-colors">
+                Privacy Policy
+              </Link>
+              <Link to="/terms" className="hover:text-white transition-colors">
+                Terms &amp; Conditions
+              </Link>
             </div>
           </div>
           <div>
             <h3 className="text-lg font-semibold mb-4 text-white">Newsletter</h3>
-            <p className="text-sm mb-4">For the latest news stay with us</p>
-            <form className="flex flex-col sm:flex-row gap-2">
+            <p className="text-sm mb-4 text-blue-100">Stay informed on new arrivals, curated guides, and seasonal offers.</p>
+            <form onSubmit={handleSubscribe} noValidate className="flex flex-col sm:flex-row gap-2">
               <Input
                 type="email"
-                placeholder="Your email"
-                className="text-black border-gray-700 focus:border-gray-600"
-                value="190041130tafsir@gmail.com"
-                disabled={true}
+                aria-label="Newsletter email"
+                placeholder="Enter your email"
+                className="bg-white text-slate-900 border-blue-200 focus:border-blue-400"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
+              <Button
+                type="submit"
+                className="bg-blue-600 hover:bg-blue-500 text-white font-semibold shrink-0"
+              >
+                Subscribe
+              </Button>
             </form>
           </div>
         </div>
-        <div className="border-t border-gray-800 mt-8 pt-8 text-sm text-center">
+        <div className="border-t border-blue-800 mt-8 pt-8 text-sm text-center text-blue-100">
           <p>&copy; {new Date().getFullYear()} {APP_NAME}. All rights reserved.</p>
         </div>
       </div>
     </footer>
-  )
-}
+  );
+};
 
 export default Footer;

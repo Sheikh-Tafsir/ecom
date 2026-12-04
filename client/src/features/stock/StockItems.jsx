@@ -32,7 +32,7 @@ import {cn} from "@/lib/utils";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
 import {createListFetcher} from "@/services/api";
-import { text } from "@/utils/DisplayUtils";
+import { price, text } from "@/utils/DisplayUtils";
 
 const fetchStockItems = createListFetcher("/stocks/items", {
     mapParams: (p) => ({
@@ -219,9 +219,9 @@ const StockItems = () => {
                                                 <TableCell className="px-6 py-4">
                                                     <div className="flex flex-col">
                                                         <span
-                                                            className="font-semibold text-slate-900">${stockItem.purchasePrice} / unit</span>
+                                                            className="font-semibold text-slate-900">{price(stockItem.purchasePrice)} / unit</span>
                                                         <span
-                                                            className="text-[10px] text-slate-400 font-bold uppercase">Total: ${stockItem.subtotal}</span>
+                                                            className="text-[10px] text-slate-400 font-bold uppercase">Total: {price(stockItem.subtotal)}</span>
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className="px-6 py-4">

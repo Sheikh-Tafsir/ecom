@@ -125,7 +125,7 @@ export default function Cart() {
               <div className="space-y-4 mb-8">
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium text-sm">Subtotal ({cart.reduce((sum, item) => sum + item.quantity, 0)} items)</span>
-                  <span className="text-slate-900 font-bold">${cartTotal.toFixed(2)}</span>
+                  <span className="text-slate-900 font-bold">{price(cartTotal)}</span>
                 </div>
 
                 <div className="flex justify-between items-center">
@@ -135,14 +135,14 @@ export default function Cart() {
 
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium text-sm">Tax Estimate</span>
-                  <span className="text-slate-900 font-bold">$0.00</span>
+                  <span className="text-slate-900 font-bold">{price(0)}</span>
                 </div>
 
                 <Separator className="opacity-50" />
 
                 <div className="flex justify-between items-center pt-2">
                   <span className="text-lg font-bold text-slate-900">Total</span>
-                  <span className="text-2xl font-bold text-blue-600 tracking-tight">${cartTotal.toFixed(2)}</span>
+                  <span className="text-2xl font-bold text-blue-600 tracking-tight">{price(cartTotal)}</span>
                 </div>
               </div>
 
