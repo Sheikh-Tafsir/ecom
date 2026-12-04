@@ -530,6 +530,36 @@ const getChatType = async (chatId) => {
     return chat?.type || null;
 };
 
+const leaveOrDeleteChat = async (chatId, userId) => {
+    const t = await sequelize.transaction();
+    try {
+        await checkChatParticipant(chatId, userId, t);
+
+        await ChatParticipant.destroy({
+            where: { chatId, userId },
+            transaction: t,
+        });
+
+        const remainingCount = await ChatParticipant.count({
+            where: { chatId },
+            transaction: t,
+        });
+
+        if (remainingCount === 0) {
+            await Chat.destroy({
+                where: { id: chatId },
+                transaction: t,
+            });
+        }
+
+        await t.commit();
+        return { chatId, deleted: remainingCount === 0 };
+    } catch (err) {
+        await t.rollback();
+        throw err;
+    }
+};
+
 
 module.exports = {
     // Lookups
@@ -552,5 +582,6 @@ module.exports = {
     // Management
     createGroup,
     updateGroup,
+    leaveOrDeleteChat,
     buildGroupName,
 };

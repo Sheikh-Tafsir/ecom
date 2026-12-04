@@ -1,5 +1,5 @@
 import {useState, useEffect, useCallback} from 'react';
-import {useParams, useNavigate} from "react-router-dom";
+import {useLocation, useNavigate, useParams, useSearchParams} from "react-router-dom";
 import {useQueryClient} from '@tanstack/react-query';
 
 import {Button} from "@/components/ui/button";
@@ -11,6 +11,7 @@ import UserSelectorDialog from './UserSelectorDialog';
 
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx";
 import {useUserStore} from "@/store/useUserStore.js";
+import {AuthenticatedAxios} from "@/services/http/Axios.js";
 
 import {useChatData} from './hooks/useChatData';
 import {useChatSync} from './hooks/useChatSync';
@@ -24,6 +25,8 @@ import {queryKeys} from "@/services/reactQuery/queryKeys";
 
 const Chat = () => {
     const {id} = useParams();
+    const location = useLocation();
+    const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
     const {user} = useUserStore();
     const socket = useUserStore(state => state.socket);
@@ -63,12 +66,92 @@ const Chat = () => {
         queryClient.invalidateQueries(queryKeys.chats.selected(chatId));
     }, [navigate, queryClient]);
 
+    const activeChatId = newChat ? undefined : id;
+
     const {handleSendMessage, handleGroupManagementRequest, isSending} = useChatActions(
-        id,
+        activeChatId,
         user?.id,
         updateChatOnMessage,
         handleNewChat,
     );
+
+    useEffect(() => {
+        if (id) {
+            setNewChat(null);
+            setSearchedUser(null);
+        }
+    }, [id]);
+
+    useEffect(() => {
+        const receiverId = searchParams.get('receiverId');
+        if (!receiverId || !user?.id || isChatsLoading) return;
+
+        let cancelled = false;
+
+        const clearReceiverParam = () => {
+            setSearchParams((prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete('receiverId');
+                return next;
+            }, {replace: true});
+        };
+
+        if (String(receiverId) === String(user.id)) {
+            clearReceiverParam();
+            return;
+        }
+
+        const ids = [user.id, receiverId].sort((a, b) => String(a).localeCompare(String(b)));
+        const existingChat = chatMapByParticipants.get(`${ids[0]}_${ids[1]}`);
+        if (existingChat?.id) {
+            setNewChat(null);
+            setSearchedUser(null);
+            navigate(`/chats/${existingChat.id}`, {replace: true});
+            return;
+        }
+
+        const resolveReceiver = async () => {
+            const stateReceiver = location.state?.receiver;
+            if (stateReceiver && String(stateReceiver.id) === String(receiverId)) {
+                setSearchedUser(stateReceiver);
+                clearReceiverParam();
+                return;
+            }
+
+            try {
+                const res = await AuthenticatedAxios.get('/users/support');
+                const support = res.data?.data;
+                if (!cancelled && support && String(support.id) === String(receiverId)) {
+                    setSearchedUser(support);
+                    clearReceiverParam();
+                    return;
+                }
+            } catch {
+                // Fall through to generic lookup or minimal fallback
+            }
+
+            try {
+                const res = await AuthenticatedAxios.get(`/users/${receiverId}`);
+                if (!cancelled && res.data?.data?.id) {
+                    setSearchedUser(res.data.data);
+                    clearReceiverParam();
+                    return;
+                }
+            } catch {
+                // Non-admin accounts may not have permission for GET /users/:id
+            }
+
+            if (!cancelled) {
+                setSearchedUser({id: receiverId, name: 'Support Agent', image: null});
+                clearReceiverParam();
+            }
+        };
+
+        resolveReceiver();
+        return () => {
+            cancelled = true;
+        };
+    }, [searchParams, setSearchParams, location.state, user?.id, isChatsLoading, chatMapByParticipants, navigate]);
 
     useEffect(() => {
         if (isSelectedChatError) {
@@ -132,7 +215,7 @@ const Chat = () => {
             {/* Sidebar - Hidden on mobile when a chat is selected */}
             <div className={cn(
                 "w-full md:w-[300px] xl:w-[320px] 2xl:w-[380px] flex-shrink-0 flex flex-col border-r border-slate-100 bg-slate-50/50 transition-all duration-300",
-                id ? "hidden md:flex" : "flex"
+                (id || newChat) ? "hidden md:flex" : "flex"
             )}>
                 <div className="p-6 pb-2">
                     <div className="flex items-center justify-between mb-6">

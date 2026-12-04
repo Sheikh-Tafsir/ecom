@@ -11,7 +11,7 @@ const MessageService = require('../service/MessageService');
 const RealtimeService = require('../service/RealtimeService');
 const RuntimeError = require('../common/RuntimeError');
 const { isValidUuid } = require('../utils/UuidUtils');
-const {FOUND, SENT} = require("../utils/Messages");
+const {FOUND, SENT, DELETED} = require("../utils/Messages");
 const {ok, created} = require("../utils/ResponseUtils");
 
 const router = express.Router();
@@ -583,6 +583,33 @@ router.get('/users/:userId/block-status',
     AsyncHandler(async (req, res) => {
         const status = await BlockService.getBlockStatus(req.user.id, req.params.userId);
         ok(res, {message: 'Block status retrieved', data: status});
+    })
+);
+
+/**
+ * @swagger
+ * /chats/{id}:
+ *   delete:
+ *     summary: Leave or delete a chat for the current user
+ *     tags: [Chats]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Chat removed
+ */
+router.delete('/:id',
+    ValidateUuidParams('id'),
+    AsyncHandler(async (req, res) => {
+        const data = await ChatService.leaveOrDeleteChat(req.params.id, req.user.id);
+        ok(res, {message: DELETED, data});
     })
 );
 

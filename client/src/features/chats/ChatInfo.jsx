@@ -1,12 +1,14 @@
-import {UserRoundPlus, Bell, Ban} from "lucide-react"
+import {UserRoundPlus, Bell, BellOff, Ban} from "lucide-react"
 import {Badge} from "@/components/ui/badge"
 import {CHAT_MEMBER_TYPE, CHAT_TYPE} from "@/constants/chat.constants"
 import {Button} from "@/components/ui/button"
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {cn} from "@/lib/utils"
 import {ScrollArea} from "@/components/ui/scroll-area"
+import {useMutedChat} from "./hooks/useMutedChat"
 
-const ChatInfo = ({name, image, type, participants, handleUserSelectorDialogOpen, isOnline, presenceMap, blockStatus, toggleBlock, isBlockLoading}) => {
+const ChatInfo = ({chatId, name, image, type, participants, handleUserSelectorDialogOpen, isOnline, presenceMap, blockStatus, toggleBlock, isBlockLoading}) => {
+    const {isMuted, toggleMute} = useMutedChat(chatId, name);
     return (
         <div className="flex flex-col h-full bg-white animate-in slide-in-from-right duration-300">
             <div className="p-8 flex flex-col items-center border-b border-slate-50">
@@ -86,17 +88,25 @@ const ChatInfo = ({name, image, type, participants, handleUserSelectorDialogOpen
                             <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
                                 <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3">About</h4>
                                 <p className="text-xs text-slate-600 leading-relaxed">
-                                    This is a secure direct conversation with {name}. Messages are end-to-end encrypted
-                                    and visible only to you and them.
+                                    This is a private direct conversation with {name}. Messages are delivered over
+                                    an authenticated session.
                                 </p>
                             </div>
 
                             <div className="space-y-2">
                                 <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1">Settings</h4>
-                                <Button variant="ghost"
+                                <Button
+                                        type="button"
+                                        variant="ghost"
+                                        disabled={!chatId}
+                                        onClick={toggleMute}
                                         className="w-full justify-start text-xs font-medium text-slate-700 hover:bg-slate-50 rounded-xl px-2 h-10">
-                                    <Bell className="w-4 h-4 mr-2 text-slate-400"/>
-                                    Mute Notifications
+                                    {isMuted ? (
+                                        <BellOff className="w-4 h-4 mr-2 text-amber-500"/>
+                                    ) : (
+                                        <Bell className="w-4 h-4 mr-2 text-slate-400"/>
+                                    )}
+                                    {isMuted ? "Notifications Muted (Unmute)" : "Mute Notifications"}
                                 </Button>
                                 <Button variant="ghost"
                                         onClick={toggleBlock}

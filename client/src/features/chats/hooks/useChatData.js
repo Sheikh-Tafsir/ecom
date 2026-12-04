@@ -1,6 +1,7 @@
 import {useMemo} from 'react';
 import {useQuery, useInfiniteQuery} from '@tanstack/react-query';
 import {AuthenticatedAxios} from "@/services/http/Axios.js";
+import {CHAT_TYPE} from "@/constants/chat.constants";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 
 export const useChatData = (id) => {
@@ -72,7 +73,7 @@ export const useChatData = (id) => {
 
         if (Array.isArray(chats)) {
             chats.forEach(chat => {
-                if (!chat?.Participants || chat.Participants.length !== 2) return;
+                if (chat?.type !== CHAT_TYPE.DIRECT || !chat?.Participants || chat.Participants.length !== 2) return;
 
                 const ids = chat.Participants.map(participant => participant.userId).sort((a, b) => String(a).localeCompare(String(b)));
                 const key = `${ids[0]}_${ids[1]}`;

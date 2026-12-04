@@ -183,4 +183,33 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             BlockService.isBlocked = originalIsBlocked;
         }
     });
+
+    it('leaveOrDeleteChat removes user membership and deletes chat if empty', async () => {
+        const origTransaction = sequelize.transaction;
+        const origDestroyParticipant = ChatParticipant.destroy;
+        const origCountParticipant = ChatParticipant.count;
+        const origDestroyChat = Chat.destroy;
+
+        let destroyedChat = false;
+        sequelize.transaction = async () => ({ commit: async () => {}, rollback: async () => {} });
+        ChatParticipant.findOne = async () => ({ role: 'member' });
+        ChatParticipant.destroy = async () => 1;
+        ChatParticipant.count = async () => 0;
+        Chat.destroy = async () => {
+            destroyedChat = true;
+            return 1;
+        };
+
+        try {
+            const result = await ChatService.leaveOrDeleteChat('chat-1', 'user-1');
+            assert.strictEqual(result.chatId, 'chat-1');
+            assert.strictEqual(result.deleted, true);
+            assert.strictEqual(destroyedChat, true);
+        } finally {
+            sequelize.transaction = origTransaction;
+            ChatParticipant.destroy = origDestroyParticipant;
+            ChatParticipant.count = origCountParticipant;
+            Chat.destroy = origDestroyChat;
+        }
+    });
 });

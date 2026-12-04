@@ -5,6 +5,16 @@ import {cn} from "@/lib/utils"
 import {Button} from "@/components/ui/button"
 import {ScrollArea} from "@/components/ui/scroll-area"
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
@@ -15,6 +25,7 @@ import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {getLastMessageTime} from '@/utils/DateUtils';
 import {CHAT_TYPE} from "@/constants/chat.constants";
 import {useUserStore} from '@/store/useUserStore';
+import {useDeleteChat} from './hooks/useDeleteChat';
 
 const BUTTON_OPTIONS = ["All", "Unread", "Group"];
 
@@ -22,6 +33,11 @@ const ChatList = ({chats, handleUserSelectorDialogOpen, isOnline}) => {
     const {id} = useParams();
     const {user} = useUserStore();
     const [selectedOption, setSelectedOption] = useState(BUTTON_OPTIONS[0]);
+    const [chatToDelete, setChatToDelete] = useState(null);
+
+    const deleteChatMutation = useDeleteChat({
+        onSuccess: () => setChatToDelete(null),
+    });
 
     const filteredChats = (Array.isArray(chats) ? chats : []).filter(chat => {
         if (selectedOption == BUTTON_OPTIONS[2]) {
@@ -134,7 +150,14 @@ const ChatList = ({chats, handleUserSelectorDialogOpen, isOnline}) => {
                                                 <span>Create group chat</span>
                                             </DropdownMenuItem>
                                         }
-                                        <DropdownMenuItem className="text-red-600">
+                                        <DropdownMenuItem
+                                            className="text-red-600 focus:text-red-600"
+                                            onSelect={() => setChatToDelete(chat)}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setChatToDelete(chat);
+                                            }}
+                                        >
                                             <Trash2 className="mr-2 h-4 w-4"/>
                                             <span>Delete chat</span>
                                         </DropdownMenuItem>
@@ -153,6 +176,27 @@ const ChatList = ({chats, handleUserSelectorDialogOpen, isOnline}) => {
                     )}
                 </div>
             </ScrollArea>
+
+            <AlertDialog open={!!chatToDelete} onOpenChange={(open) => !open && setChatToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete conversation?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will remove &ldquo;{chatToDelete?.name || 'this chat'}&rdquo; from your conversation list.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={deleteChatMutation.isPending}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="bg-red-600 hover:bg-red-700"
+                            disabled={deleteChatMutation.isPending}
+                            onClick={() => chatToDelete?.id && deleteChatMutation.mutate(chatToDelete.id)}
+                        >
+                            {deleteChatMutation.isPending ? "Removing..." : "Delete"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

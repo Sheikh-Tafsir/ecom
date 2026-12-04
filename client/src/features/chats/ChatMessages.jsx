@@ -393,7 +393,9 @@ const ChatMessages = ({
             <div className='hidden xl:block xl:w-[350px] 2xl:w-[400px] flex-shrink-0 h-full overflow-hidden border-l border-slate-100 bg-white'>
                 {!isEmpty && chat?.name && (
                     <ChatInfo
+                        chatId={chat?.id}
                         name={chat?.name}
+                        image={chat?.image}
                         type={chat.type}
                         participants={chat.participants}
                         handleUserSelectorDialogOpen={handleUserSelectorDialogOpen}

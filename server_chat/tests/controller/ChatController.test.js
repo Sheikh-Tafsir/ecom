@@ -259,4 +259,27 @@ describe('ChatController HTTP Route Integration & Real-Time Delivery', () => {
             await new Promise((resolve) => io.close(resolve));
         }
     });
+
+    it('DELETE /chats/:id removes participant and returns 200', async () => {
+        const origDestroyPart = ChatParticipant.destroy;
+        const origCountPart = ChatParticipant.count;
+        const origDestroyChat = Chat.destroy;
+
+        ChatParticipant.destroy = async () => 1;
+        ChatParticipant.count = async () => 1;
+        Chat.destroy = async () => 0;
+
+        try {
+            const res = await request(app)
+                .delete(`/chats/${chatId}`)
+                .set('Authorization', `Bearer ${senderToken}`);
+            assert.strictEqual(res.status, 200);
+            assert.strictEqual(res.body.data.chatId, chatId);
+            assert.strictEqual(res.body.data.deleted, false);
+        } finally {
+            ChatParticipant.destroy = origDestroyPart;
+            ChatParticipant.count = origCountPart;
+            Chat.destroy = origDestroyChat;
+        }
+    });
 });
