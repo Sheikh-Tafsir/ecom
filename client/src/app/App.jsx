@@ -56,6 +56,8 @@ const PrivacyPolicy = lazy(() => import("@/features/staticPages/PrivacyPolicy"))
 const TermsOfService = lazy(() => import("@/features/staticPages/TermsOfService"));
 const BannerManager = lazy(() => import("@/features/banner/BannerManager"));
 const FaqManager = lazy(() => import("@/features/faq/FaqManager"));
+const Wishlist = lazy(() => import("@/features/wishlist/Wishlist"));
+const CategoryManager = lazy(() => import("@/features/category/CategoryManager"));
 
 import {useUserStore} from "@/store/useUserStore";
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx";
@@ -151,6 +153,7 @@ const InnerApp = () => {
                         <Route path='/profile' element={<Profile/>}/>
                         <Route path='/profile/edit' element={<Profile/>}/>
                         <Route path='/profile/change-password' element={<ChangePassword/>}/>
+                        <Route path='/wishlist' element={<Wishlist/>}/>
 
                         <Route path="/orders" element={<Orders/>}/>
                         <Route path="/orders/:id" element={<OrderDetails/>}/>
@@ -174,6 +177,7 @@ const InnerApp = () => {
                         <Route path="/stocks" element={<Stocks/>}/>
                         <Route path="/stocks/items" element={<StockItems/>}/>
                         <Route path="/stocks/:id" element={<StockDetails/>}/>
+                        <Route path="/categories" element={<CategoryManager/>}/>
                     </Route>
 
                     <Route element={<ProtectedRoute allowedPermissions={[PERMISSION.SUPER_ADMIN_ACCESS]}/>}>

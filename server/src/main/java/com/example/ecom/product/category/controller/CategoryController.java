@@ -30,13 +30,13 @@ public class CategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<UUID>> create(@Valid CategorySaveRequest request) {
+    public ResponseEntity<ApiResponse<UUID>> create(@Valid @RequestBody CategorySaveRequest request) {
         UUID id = categoryService.create(request);
         return ResponseUtils.created(id, messageService.get("successfully.created", "Category"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> update(@PathVariable UUID id, @Valid CategorySaveRequest request) {
+    public ResponseEntity<ApiResponse<Void>> update(@PathVariable UUID id, @Valid @RequestBody CategorySaveRequest request) {
         categoryService.update(id, request);
         return ResponseUtils.ok(messageService.get("successfully.updated", "Category"));
     }

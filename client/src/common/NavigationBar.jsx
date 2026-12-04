@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Link} from 'react-router-dom'
-import {Menu, X, ChevronDown, ShoppingCart} from "lucide-react"
+import {Menu, X, ChevronDown, ShoppingCart, Heart, KeyRound, User as UserIcon, LogOut} from "lucide-react"
 
 import {Button} from '@/components/ui/button.jsx'
 import {
@@ -22,7 +22,9 @@ const BASE_MENU = [
 ]
 const LOGIN_MENU = [{name: 'Login', href: '/auth/login'}]
 const PROFILE_MENU = [
-    {name: 'Profile', href: '/profile'},
+    {name: 'Profile', href: '/profile', icon: UserIcon},
+    {name: 'Wishlist', href: '/wishlist', icon: Heart},
+    {name: 'Change Password', href: '/profile/change-password', icon: KeyRound},
 ]
 
 export default function Navbar() {
@@ -42,7 +44,7 @@ export default function Navbar() {
         return [
             ...BASE_MENU,
 
-            // Products — visible to all; super admin gets dropdown with Add Product + Sales
+            // Products — visible to all; super admin gets dropdown with Add Product + Categories + Sales
             ...(isSuperAdmin
                 ? [
                     {
@@ -51,6 +53,7 @@ export default function Navbar() {
                         submenu: [
                             {name: "Product List", href: "/products"},
                             {name: "Add Product", href: "/products/create"},
+                            {name: "Categories", href: "/categories"},
                             {name: "Sales", href: "/sales"},
                         ],
                     },
@@ -68,6 +71,7 @@ export default function Navbar() {
                             {name: "Stock List", href: "/stocks"},
                             {name: "Stock Items", href: "/stocks/items"},
                             {name: "Add Stock", href: "/stocks/create"},
+                            ...(!isSuperAdmin ? [{name: "Categories", href: "/categories"}] : []),
                         ],
                     },
                 ]
@@ -177,6 +181,14 @@ export default function Navbar() {
 
                             <div className="h-6 w-px bg-slate-200 mx-2"/>
 
+                            {isAuthenticated && (
+                                <Link to="/wishlist"
+                                      aria-label="Wishlist"
+                                      className="p-2.5 rounded-full text-slate-600 hover:bg-slate-50 hover:text-red-500 transition-all active:scale-90">
+                                    <Heart className="h-5 w-5"/>
+                                </Link>
+                            )}
+
                             <Link to="/cart"
                                   className="relative p-2.5 rounded-full text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-all active:scale-90 group">
                                 <ShoppingCart className="h-5 w-5"/>
@@ -204,22 +216,25 @@ export default function Navbar() {
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end"
                                                              className="w-56 rounded-2xl p-2 shadow-xl border-slate-100">
-                                            {PROFILE_MENU.map((menu, index) => (
-                                                <DropdownMenuItem asChild className="rounded-xl cursor-pointer py-2.5"
-                                                                  key={index}>
-                                                    <Link to={menu.href}
-                                                          className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-                                                        <span className="w-5 flex justify-center opacity-50">👤</span>
-                                                        {menu.name}
-                                                    </Link>
-                                                </DropdownMenuItem>
-                                            ))}
+                                            {PROFILE_MENU.map((menu) => {
+                                                const Icon = menu.icon;
+                                                return (
+                                                    <DropdownMenuItem asChild className="rounded-xl cursor-pointer py-2.5"
+                                                                      key={menu.href}>
+                                                        <Link to={menu.href}
+                                                              className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                                                            <Icon className="h-4 w-4 text-slate-400"/>
+                                                            {menu.name}
+                                                        </Link>
+                                                    </DropdownMenuItem>
+                                                );
+                                            })}
                                             <div className="my-1 border-t border-slate-50"/>
                                             <DropdownMenuItem asChild
                                                               className="rounded-xl cursor-pointer py-2.5 text-red-600 focus:text-red-600 focus:bg-red-50">
                                                 <button className="w-full flex items-center gap-2 font-semibold"
                                                         onClick={logout}>
-                                                    <span className="w-5 flex justify-center opacity-50">🚪</span>
+                                                    <LogOut className="h-4 w-4"/>
                                                     Logout
                                                 </button>
                                             </DropdownMenuItem>
@@ -306,11 +321,25 @@ export default function Navbar() {
                         {isAuthenticated ? (
                             <div className="space-y-2">
                                 <Link
+                                    to="/wishlist"
+                                    className="block w-full text-center py-3 rounded-xl border border-slate-200 font-bold text-slate-700"
+                                    onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                    My Wishlist
+                                </Link>
+                                <Link
                                     to="/profile"
                                     className="block w-full text-center py-3 rounded-xl border border-slate-200 font-bold text-slate-700"
                                     onClick={() => setIsMobileMenuOpen(false)}
                                 >
                                     My Profile
+                                </Link>
+                                <Link
+                                    to="/profile/change-password"
+                                    className="block w-full text-center py-3 rounded-xl border border-slate-200 font-bold text-slate-700"
+                                    onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                    Change Password
                                 </Link>
                                 <Button
                                     variant="ghost"

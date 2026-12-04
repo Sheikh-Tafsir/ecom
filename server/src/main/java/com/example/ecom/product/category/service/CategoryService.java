@@ -9,6 +9,7 @@ import jakarta.validation.ValidationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static com.example.ecom.common.utils.CacheConstants.CACHE_CATEGORIES;
+import static com.example.ecom.common.utils.CacheConstants.CACHE_PRODUCTS;
+import static com.example.ecom.common.utils.CacheConstants.CACHE_PRODUCTS_EDIT;
 
 @Service
 @RequiredArgsConstructor
@@ -46,7 +49,11 @@ public class CategoryService {
 
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
-    @CacheEvict(value = CACHE_CATEGORIES, allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = CACHE_CATEGORIES, allEntries = true),
+            @CacheEvict(value = CACHE_PRODUCTS, allEntries = true),
+            @CacheEvict(value = CACHE_PRODUCTS_EDIT, allEntries = true)
+    })
     @Transactional
     public void update(UUID id, CategorySaveRequest request) {
         Category category = findByIdHelper(id);
@@ -59,7 +66,11 @@ public class CategoryService {
 
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
-    @CacheEvict(value = CACHE_CATEGORIES, allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = CACHE_CATEGORIES, allEntries = true),
+            @CacheEvict(value = CACHE_PRODUCTS, allEntries = true),
+            @CacheEvict(value = CACHE_PRODUCTS_EDIT, allEntries = true)
+    })
     @Transactional
     public void delete(UUID id) {
         Category category = findByIdHelper(id);
