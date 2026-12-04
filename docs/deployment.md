@@ -132,6 +132,9 @@ All env vars are in the root `.env` file and injected by Docker Compose. **No de
 | `BKASH_APP_SECRET`      | Payment        |                                        |
 | `BKASH_USERNAME`        | Payment        |                                        |
 | `BKASH_PASSWORD`        | Payment        |                                        |
+| `GEMINI_API_KEY`        | AI Filter      | Optional Gemini API key; falls back to deterministic parser when unset |
+| `GEMINI_MODEL`          | AI Filter      | Optional, defaults to `gemini-3.5-flash-lite` |
+| `GEMINI_BASE_URL`       | AI Filter      | Optional, defaults to `https://generativelanguage.googleapis.com` |
 
 ### Backup Service
 | Variable                 | Notes                                          |
