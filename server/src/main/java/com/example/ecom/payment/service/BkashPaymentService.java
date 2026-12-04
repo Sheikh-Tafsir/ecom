@@ -5,6 +5,7 @@ import com.example.ecom.payment.enums.PaymentStatus;
 import com.example.ecom.payment.model.Payment;
 import com.example.ecom.payment.dto.CreatePaymentRequest;
 import com.example.ecom.payment.dto.CreatePaymentResponse;
+import com.example.ecom.payment.dto.PaymentSummaryResponse;
 import com.example.ecom.payment.repository.PaymentRepository;
 import com.example.ecom.order.model.Order;
 import com.example.ecom.order.model.OrderItem;
@@ -29,6 +30,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.example.ecom.common.enums.Permission.ADMIN_ACCESS;
@@ -185,6 +187,24 @@ public class BkashPaymentService implements PaymentService {
         } catch (Exception e) {
             throw new RuntimeException("Failed to parse execute payment response", e);
         }
+    }
+
+    /**
+     * Query latest payment metadata stored for an order
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<PaymentSummaryResponse> findLatestByOrderId(UUID orderId, CustomUserDetails userDetails) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new EntityNotFoundException("Order not found with id: " + orderId));
+
+        if (userDetails != null && !isOwner(order.getUser().getId(), userDetails)
+                && !hasPermission(List.of(SUPER_ADMIN_ACCESS.getValue(), ADMIN_ACCESS.getValue()), userDetails)) {
+            throwAccessException(order.getUser().getId(), userDetails.getId(), "Order", order.getId());
+        }
+
+        return paymentRepository.findTopByOrderIdOrderByCreatedAtDesc(orderId)
+                .map(PaymentSummaryResponse::new);
     }
 
     /**

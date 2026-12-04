@@ -281,4 +281,38 @@ class BkashPaymentServiceTest {
         assertEquals(PaymentStatus.FAILED, payment.getStatus());
         assertNull(payment.getTransactionId()); // should not be set because success=false
     }
+
+    @Test
+    @DisplayName("findLatestByOrderId should return latest payment summary for order owner")
+    void findLatestByOrderId_owner_returnsSummary() {
+        Payment payment = new Payment();
+        payment.setId(UUID.randomUUID());
+        payment.setOrderId(ORDER_ID);
+        payment.setPaymentIntentId("PAY-123");
+        payment.setTransactionId("TRX-999");
+        payment.setMerchantInvoiceNumber("INV-999");
+        payment.setAmount(new BigDecimal("1500.00"));
+        payment.setStatus(PaymentStatus.COMPLETED);
+
+        CustomUserDetails ownerDetails = new CustomUserDetails(USER_ID, "owner@example.com", true, List.of());
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+        when(paymentRepository.findTopByOrderIdOrderByCreatedAtDesc(ORDER_ID)).thenReturn(Optional.of(payment));
+
+        var result = bkashPaymentService.findLatestByOrderId(ORDER_ID, ownerDetails);
+
+        assertTrue(result.isPresent());
+        assertEquals("PAY-123", result.get().paymentIntentId());
+        assertEquals("TRX-999", result.get().transactionId());
+    }
+
+    @Test
+    @DisplayName("findLatestByOrderId should throw AccessDeniedException for unrelated non-admin user")
+    void findLatestByOrderId_unrelatedUser_throwsAccessDenied() {
+        CustomUserDetails otherDetails = new CustomUserDetails(OTHER_USER_ID, "other@example.com", true, List.of());
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+
+        assertThrows(AccessDeniedException.class, () -> bkashPaymentService.findLatestByOrderId(ORDER_ID, otherDetails));
+        verify(paymentRepository, never()).findTopByOrderIdOrderByCreatedAtDesc(any());
+    }
 }

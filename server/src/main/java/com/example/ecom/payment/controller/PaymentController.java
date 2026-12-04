@@ -7,7 +7,9 @@ import com.example.ecom.common.utils.ResponseUtils;
 import com.example.ecom.order.service.OrderService;
 import com.example.ecom.payment.dto.CreatePaymentRequest;
 import com.example.ecom.payment.dto.CreatePaymentResponse;
+import com.example.ecom.payment.dto.PaymentSummaryResponse;
 import com.example.ecom.payment.service.PaymentService;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -109,13 +111,23 @@ public class PaymentController {
     }
 
     /**
+     * Get latest stored payment metadata for an order
+     */
+    @GetMapping("/order/{orderId}")
+    public ResponseEntity<ApiResponse<PaymentSummaryResponse>> findByOrderId(@PathVariable UUID orderId,
+                                                                           @AuthenticationPrincipal CustomUserDetails userDetails) {
+        PaymentSummaryResponse summary = paymentService.findLatestByOrderId(orderId, userDetails).orElse(null);
+        return ResponseUtils.ok(summary, "Payment lookup completed");
+    }
+
+    /**
      * Query payment status
      */
     @GetMapping("/query/{paymentId}")
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
-    public ResponseEntity<?> findById(@PathVariable String paymentId) {
-        return ResponseEntity.ok(paymentService.findByPaymentId(paymentId));
+    public ResponseEntity<ApiResponse<JsonNode>> findById(@PathVariable String paymentId) {
+        return ResponseUtils.ok(paymentService.findByPaymentId(paymentId), "Payment queried successfully");
     }
 
     /**
@@ -124,11 +136,11 @@ public class PaymentController {
     @PostMapping("/refund")
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
-    public ResponseEntity<?> refundPayment(@RequestParam String paymentID,
-                                           @RequestParam String trxID,
-                                           @RequestParam String amount,
-                                           @RequestParam(defaultValue = "Customer request") String reason) {
+    public ResponseEntity<ApiResponse<JsonNode>> refundPayment(@RequestParam String paymentID,
+                                                                @RequestParam String trxID,
+                                                                @RequestParam String amount,
+                                                                @RequestParam(defaultValue = "Customer request") String reason) {
 
-        return ResponseEntity.ok(paymentService.refundPayment(paymentID, trxID, amount, reason));
+        return ResponseUtils.ok(paymentService.refundPayment(paymentID, trxID, amount, reason), "Refund processed");
     }
 }

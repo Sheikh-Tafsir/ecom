@@ -50,6 +50,9 @@ class OrderServiceTest {
     @Mock
     private com.example.ecom.common.service.notification.NotificationService notificationService;
 
+    @Mock
+    private com.example.ecom.common.service.mail.MailEventPublisher mailEventPublisher;
+
     @InjectMocks
     private OrderService orderService;
 
@@ -147,5 +150,75 @@ class OrderServiceTest {
         // Assert
         assertNotNull(response);
         verify(productService, times(1)).increaseQuantity(product, 3);
+    }
+
+    @Test
+    void findById_deliveryManForShippedOrder_returnsOrder() {
+        User owner = new User();
+        owner.setId(USER_ID);
+        owner.setName("Buyer");
+
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(owner);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.SHIPPED);
+
+        UUID deliveryId = UUID.randomUUID();
+        CustomUserDetails deliveryDetails = new CustomUserDetails(
+                deliveryId,
+                "delivery@example.com",
+                true,
+                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findDetailsById(ORDER_ID)).thenReturn(java.util.Optional.of(order));
+
+        var response = orderService.findById(ORDER_ID, deliveryDetails);
+
+        assertNotNull(response);
+        verify(orderRepository).findDetailsById(ORDER_ID);
+    }
+
+    @Test
+    void updateStatus_toShipped_notifiesCustomerAndSendsEmail() {
+        User owner = new User();
+        owner.setId(USER_ID);
+        owner.setName("Buyer");
+        owner.setEmail("buyer@example.com");
+
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(owner);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.ACCEPTED);
+
+        UUID adminId = UUID.randomUUID();
+        User admin = new User();
+        admin.setId(adminId);
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                adminId,
+                "admin@example.com",
+                true,
+                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(java.util.Optional.of(order));
+        when(userService.findByIdHelper(adminId)).thenReturn(admin);
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(com.example.ecom.order.enums.OrderStatus.SHIPPED, "Dispatched via courier"),
+                adminDetails
+        );
+
+        assertNotNull(response);
+        verify(notificationService).sendToUser(
+                eq(USER_ID),
+                contains("Shipped"),
+                eq(com.example.ecom.common.enums.NotificationType.INFO)
+        );
+        verify(mailEventPublisher).send(any(com.example.ecom.common.dto.MailMessageDto.class));
     }
 }

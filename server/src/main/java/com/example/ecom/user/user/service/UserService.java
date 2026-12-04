@@ -82,6 +82,19 @@ public class UserService {
                 .toList();
     }
 
+    public UserSearchResponse findSupportAgent(CustomUserDetails userDetails) {
+        List<User> agents = userRepository.findActiveUsersWithPermissions(
+                Set.of(com.example.ecom.common.enums.Permission.ADMIN_ACCESS,
+                        com.example.ecom.common.enums.Permission.SUPER_ADMIN_ACCESS)
+        );
+        return agents.stream()
+                .filter(u -> userDetails == null || !u.getId().equals(userDetails.getId()))
+                .findFirst()
+                .or(() -> agents.stream().findFirst())
+                .map(UserSearchResponse::new)
+                .orElse(null);
+    }
+
 
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")

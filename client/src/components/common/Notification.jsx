@@ -8,9 +8,13 @@ import {cn} from "@/lib/utils";
 
 export function Notification({notification, onClose}) {
     const [isOpen, setIsOpen] = useState(true);
+    const normalizedType = String(notification.type || "").toLowerCase();
+    const isPersistent = normalizedType === TOAST_TYPE.ERROR
+        || normalizedType === TOAST_TYPE.WARNING
+        || normalizedType === "warning";
 
     useEffect(() => {
-        if (notification.type === TOAST_TYPE.ERROR || notification.type === TOAST_TYPE.WARNING) {
+        if (isPersistent) {
             return;
         }
 
@@ -20,14 +24,14 @@ export function Notification({notification, onClose}) {
         }, 5000); // auto-close after 5s
 
         return () => clearTimeout(timer);
-    }, [notification.type, onClose]);
+    }, [isPersistent, onClose]);
 
     const colorStyle =
-        notification.type === TOAST_TYPE.ERROR
+        normalizedType === TOAST_TYPE.ERROR
             ? "bg-red-500"
-            : notification.type === TOAST_TYPE.WARNING
-                ? "bg-red-400"
-                : notification.type === TOAST_TYPE.SUCCESS
+            : normalizedType === TOAST_TYPE.WARNING || normalizedType === "warning"
+                ? "bg-amber-500"
+                : normalizedType === TOAST_TYPE.SUCCESS
                     ? "bg-green-500"
                     : "bg-blue-500";
 

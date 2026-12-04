@@ -20,6 +20,7 @@ export const queryKeys = {
         all: ['orders'],
         list: (filters) => ['orders', { ...filters }],
         detail: (id) => ['orders', id],
+        payment: (id) => ['orders', id, 'payment'],
     },
     products: {
         all: ['products'],
@@ -32,6 +33,12 @@ export const queryKeys = {
     },
     reviews: {
         all: (productId) => ['reviews', productId],
+        list: (productId, page) => ['reviews', productId, page],
+        mine: (productId) => ['reviews', productId, 'me'],
+    },
+    wishlists: {
+        all: ['wishlists'],
+        ids: ['wishlists', 'ids'],
     },
     roles: {
         all: ['roles'],

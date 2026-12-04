@@ -64,7 +64,37 @@ const ORDER_STATUS_VARIANT = {
     [ORDER_STATUS.SHIPPED]: "indigo",
     [ORDER_STATUS.DELIVERED]: "emeraldDark",
     [ORDER_STATUS.LOST]: "orange",
+    [ORDER_STATUS.RETURNED]: "orange",
+    [ORDER_STATUS.REFUNDED]: "slate",
     [ORDER_STATUS.COMPLETED]: "blue",
+};
+
+const ADMIN_TRANSITIONS = {
+    [ORDER_STATUS.PENDING]: [
+        {status: ORDER_STATUS.ACCEPTED, label: "Accept", className: "text-emerald-600 focus:text-emerald-600"},
+        {status: ORDER_STATUS.CANCELLED, label: "Cancel", className: "text-slate-600 focus:text-slate-600"},
+        {status: ORDER_STATUS.REJECTED, label: "Reject", className: "text-red-600 focus:text-red-600"},
+    ],
+    [ORDER_STATUS.ACCEPTED]: [
+        {status: ORDER_STATUS.SHIPPED, label: "Mark Shipped", className: "text-indigo-600 focus:text-indigo-600"},
+        {status: ORDER_STATUS.CANCELLED, label: "Cancel", className: "text-slate-600 focus:text-slate-600"},
+        {status: ORDER_STATUS.REJECTED, label: "Reject", className: "text-red-600 focus:text-red-600"},
+        {status: ORDER_STATUS.REFUNDED, label: "Mark Refunded", className: "text-amber-600 focus:text-amber-600"},
+    ],
+    [ORDER_STATUS.SHIPPED]: [
+        {status: ORDER_STATUS.DELIVERED, label: "Mark Delivered", className: "text-emerald-600 focus:text-emerald-600"},
+        {status: ORDER_STATUS.LOST, label: "Mark Lost", className: "text-orange-600 focus:text-orange-600"},
+        {status: ORDER_STATUS.RETURNED, label: "Mark Returned", className: "text-red-600 focus:text-red-600"},
+    ],
+    [ORDER_STATUS.DELIVERED]: [
+        {status: ORDER_STATUS.COMPLETED, label: "Complete", className: "text-blue-600 focus:text-blue-600"},
+    ],
+    [ORDER_STATUS.LOST]: [
+        {status: ORDER_STATUS.REFUNDED, label: "Mark Refunded", className: "text-amber-600 focus:text-amber-600"},
+    ],
+    [ORDER_STATUS.RETURNED]: [
+        {status: ORDER_STATUS.REFUNDED, label: "Mark Refunded", className: "text-amber-600 focus:text-amber-600"},
+    ],
 };
 
 const fetchOrders = createListFetcher("/orders", {
@@ -185,8 +215,20 @@ const Orders = () => {
             <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                     <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">My Orders</h1>
-                        <p className="text-slate-500 font-medium">Track and manage your recent purchases</p>
+                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">
+                            {isAdmin(user)
+                                ? "Manage Orders"
+                                : hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS)
+                                    ? "Delivery Queue"
+                                    : "My Orders"}
+                        </h1>
+                        <p className="text-slate-500 font-medium">
+                            {isAdmin(user)
+                                ? "Review, fulfill, and track customer orders"
+                                : hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS)
+                                    ? "Manage shipped deliveries and returns"
+                                    : "Track and manage your recent purchases"}
+                        </p>
                     </div>
                     {isAdmin(user)
                         && <ReportDialog module={APP_MODULE.ORDER}/>}
@@ -351,84 +393,48 @@ const Orders = () => {
 
                                                         {/* Admin Actions */}
                                                         {isAdmin(user) ? (
-                                                            <>
-                                                                {(item.status === ORDER_STATUS.PENDING || item.status === ORDER_STATUS.ACCEPTED || item.status === ORDER_STATUS.DELIVERED) && (
-                                                                    <DropdownMenu>
-                                                                        <DropdownMenuTrigger asChild>
-                                                                            <Button variant="outline" size="sm"
-                                                                                    className="h-9 px-4 rounded-lg font-bold text-xs text-slate-600 hover:bg-slate-50">
-                                                                                Actions
-                                                                            </Button>
-                                                                        </DropdownMenuTrigger>
-                                                                        <DropdownMenuContent align="end"
-                                                                                             className="w-40">
-                                                                            {item.status === ORDER_STATUS.PENDING && (
-                                                                                <>
-                                                                                    <DropdownMenuItem
-                                                                                        className="font-bold text-xs text-emerald-600 focus:text-emerald-600"
-                                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.ACCEPTED)}
-                                                                                    >
-                                                                                        Accept
-                                                                                    </DropdownMenuItem>
-                                                                                    <DropdownMenuItem
-                                                                                        className="font-bold text-xs text-red-600 focus:text-red-600"
-                                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.REJECTED)}
-                                                                                    >
-                                                                                        Reject
-                                                                                    </DropdownMenuItem>
-                                                                                </>
-                                                                            )}
-                                                                            {item.status === ORDER_STATUS.ACCEPTED && (
-                                                                                <>
-                                                                                    <DropdownMenuItem
-                                                                                        className="font-bold text-xs text-red-600 focus:text-red-600"
-                                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.REJECTED)}
-                                                                                    >
-                                                                                        Reject
-                                                                                    </DropdownMenuItem>
-                                                                                    <DropdownMenuItem
-                                                                                        className="font-bold text-xs text-indigo-600 focus:text-indigo-600"
-                                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.SHIPPED)}
-                                                                                    >
-                                                                                        Shipped
-                                                                                    </DropdownMenuItem>
-                                                                                    <DropdownMenuItem
-                                                                                        className="font-bold text-xs text-emerald-600 focus:text-emerald-600"
-                                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.DELIVERED)}
-                                                                                    >
-                                                                                        Delivered
-                                                                                    </DropdownMenuItem>
-                                                                                    <DropdownMenuItem
-                                                                                        className="font-bold text-xs text-orange-600 focus:text-orange-600"
-                                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.LOST)}
-                                                                                    >
-                                                                                        Lost
-                                                                                    </DropdownMenuItem>
-                                                                                </>
-                                                                            )}
-                                                                            {item.status === ORDER_STATUS.DELIVERED && (
-                                                                                <DropdownMenuItem
-                                                                                    className="font-bold text-xs text-blue-600 focus:text-blue-600"
-                                                                                    onClick={() => changeOrderStatus(item.id, ORDER_STATUS.COMPLETED)}
-                                                                                >
-                                                                                    Complete
-                                                                                </DropdownMenuItem>
-                                                                            )}
-                                                                        </DropdownMenuContent>
-                                                                    </DropdownMenu>
-                                                                )}
-                                                            </>
+                                                            ADMIN_TRANSITIONS[item.status]?.length > 0 && (
+                                                                <DropdownMenu>
+                                                                    <DropdownMenuTrigger asChild>
+                                                                        <Button variant="outline" size="sm"
+                                                                                className="h-9 px-4 rounded-lg font-bold text-xs text-slate-600 hover:bg-slate-50">
+                                                                            Actions
+                                                                        </Button>
+                                                                    </DropdownMenuTrigger>
+                                                                    <DropdownMenuContent align="end" className="w-44">
+                                                                        {ADMIN_TRANSITIONS[item.status].map((action) => (
+                                                                            <DropdownMenuItem
+                                                                                key={action.status}
+                                                                                className={`font-bold text-xs ${action.className}`}
+                                                                                onClick={() => changeOrderStatus(item.id, action.status)}
+                                                                            >
+                                                                                {action.label}
+                                                                            </DropdownMenuItem>
+                                                                        ))}
+                                                                    </DropdownMenuContent>
+                                                                </DropdownMenu>
+                                                            )
                                                         ) : hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS) ? (
                                                             /* Delivery Man Actions */
                                                             item.status === ORDER_STATUS.SHIPPED && (
-                                                                <Button
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    className="h-9 px-4 rounded-lg font-bold text-xs text-emerald-600 hover:bg-emerald-50"
-                                                                    onClick={() => changeOrderStatus(item.id, ORDER_STATUS.DELIVERED)}
-                                                                >
-                                                                    Deliver
-                                                                </Button>
+                                                                <div className="flex gap-2">
+                                                                    <Button
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        className="h-9 px-3 rounded-lg font-bold text-xs text-emerald-600 hover:bg-emerald-50"
+                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.DELIVERED)}
+                                                                    >
+                                                                        Deliver
+                                                                    </Button>
+                                                                    <Button
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        className="h-9 px-3 rounded-lg font-bold text-xs text-orange-600 hover:bg-orange-50"
+                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.RETURNED)}
+                                                                    >
+                                                                        Return
+                                                                    </Button>
+                                                                </div>
                                                             )
                                                         ) : (
                                                             /* Customer Actions */

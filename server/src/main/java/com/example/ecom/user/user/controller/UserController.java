@@ -50,6 +50,13 @@ public class UserController {
         return ResponseUtils.ok(users, messageService.get("successfully.found", "User search List"));
     }
 
+    @GetMapping("/support")
+    public ResponseEntity<ApiResponse<UserSearchResponse>> findSupportAgent(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UserSearchResponse support = userService.findSupportAgent(userDetails);
+        return ResponseUtils.ok(support, messageService.get("successfully.found", "Support Agent"));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<UserResponse>> findById(@PathVariable UUID id) {
         UserResponse user = userService.findById(id);

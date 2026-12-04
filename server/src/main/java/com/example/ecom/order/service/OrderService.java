@@ -2,7 +2,9 @@ package com.example.ecom.order.service;
 
 import com.example.ecom.common.dto.CustomUserDetails;
 import com.example.ecom.common.dto.DateRangeDto;
+import com.example.ecom.common.dto.MailMessageDto;
 import com.example.ecom.common.enums.NotificationType;
+import com.example.ecom.common.service.mail.MailEventPublisher;
 import com.example.ecom.order.enums.OrderStatus;
 import com.example.ecom.order.model.Order;
 import com.example.ecom.order.model.OrderItem;
@@ -27,7 +29,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -56,6 +60,8 @@ public class OrderService {
     private final UserService userService;
 
     private final NotificationService notificationService;
+
+    private final MailEventPublisher mailEventPublisher;
 
     private final OrderStatusHistoryRepository orderStatusHistoryRepository;
 
@@ -94,11 +100,16 @@ public class OrderService {
         Order order = orderRepository.findDetailsById(id)
                 .orElseThrow(() -> new EntityNotFoundException(messageService.get("error.entity.not.found", "Order", id)));
 
-        boolean isOwner = userDetails != null && order.getUser().getId().equals(userDetails.getId());
+        boolean isOwner = userDetails != null && order.getUser() != null && order.getUser().getId().equals(userDetails.getId());
         boolean isAdmin = userDetails != null && hasPermission(
                 List.of(ADMIN_ACCESS.getValue(), SUPER_ADMIN_ACCESS.getValue()), userDetails);
+        boolean isDeliveryVisible = userDetails != null
+                && hasPermission(List.of(DELIVERY_MAN_ACCESS.getValue()), userDetails)
+                && (order.getStatus() == OrderStatus.SHIPPED
+                    || order.getStatus() == OrderStatus.DELIVERED
+                    || order.getStatus() == OrderStatus.RETURNED);
 
-        if (!isOwner && !isAdmin) {
+        if (!isOwner && !isAdmin && !isDeliveryVisible) {
             throw new AccessDeniedException("Access denied");
         }
 
@@ -128,9 +139,20 @@ public class OrderService {
         Order savedOrder = orderRepository.save(order);
         recordStatusChange(savedOrder, null, OrderStatus.PENDING, user, "Order created");
 
-        CreateOrderResponse response = new CreateOrderResponse(savedOrder.getId(), savedOrder.getTotalPrice());
+        notificationService.sendToAdmins(
+                "New order #" + savedOrder.getId() + " placed (" + savedOrder.getPaymentMethod().getValue() + ")",
+                NotificationType.INFO
+        );
+        sendOrderEmail(
+                user,
+                "Order Confirmation #" + savedOrder.getId(),
+                "Thank you for your order!\n\nOrder ID: " + savedOrder.getId()
+                        + "\nTotal: " + savedOrder.getTotalPrice() + " BDT"
+                        + "\nPayment Method: " + savedOrder.getPaymentMethod().getValue()
+                        + "\nStatus: " + savedOrder.getStatus().getValue()
+        );
 
-        return response;
+        return new CreateOrderResponse(savedOrder.getId(), savedOrder.getTotalPrice());
     }
 
     @Transactional
@@ -151,7 +173,18 @@ public class OrderService {
         recordStatusChange(order, OrderStatus.PENDING, OrderStatus.CANCELLED, actor, "Order cancelled by customer");
         order.setStatus(OrderStatus.CANCELLED);
 
-        return new OrderResponse(orderRepository.save(order));
+        Order savedOrder = orderRepository.save(order);
+        notificationService.sendToAdmins(
+                "Order #" + savedOrder.getId() + " was cancelled by the customer.",
+                NotificationType.WARNING
+        );
+        sendOrderEmail(
+                savedOrder.getUser(),
+                "Order Cancelled #" + savedOrder.getId(),
+                "Your order #" + savedOrder.getId() + " has been cancelled as requested."
+        );
+
+        return new OrderResponse(savedOrder);
     }
 
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
@@ -172,14 +205,15 @@ public class OrderService {
             throw new IllegalArgumentException("Invalid order status transition");
         }
 
-        if (hasPermission(List.of(DELIVERY_MAN_ACCESS.getValue()), userDetails)) {
+        boolean isAdmin = hasPermission(List.of(ADMIN_ACCESS.getValue(), SUPER_ADMIN_ACCESS.getValue()), userDetails);
+        if (!isAdmin && hasPermission(List.of(DELIVERY_MAN_ACCESS.getValue()), userDetails)) {
             if (status != OrderStatus.DELIVERED && status != OrderStatus.RETURNED) {
                 throw new AccessDeniedException("Delivery man " + userDetails + " can't access order: " + id);
             }
+        }
 
-            if (status == OrderStatus.DELIVERED) {
-                order.setPaid(true);
-            }
+        if (status == OrderStatus.DELIVERED) {
+            order.setPaid(true);
         }
 
         if (status == OrderStatus.ACCEPTED && order.getStatus() != OrderStatus.ACCEPTED) {
@@ -190,10 +224,16 @@ public class OrderService {
         }
 
         User actor = userService.findByIdHelper(userDetails.getId());
-        recordStatusChange(order, oldStatus, status, actor, "Status updated to " + status.getValue());
+        String comment = (request.comment() != null && !request.comment().isBlank())
+                ? request.comment().trim()
+                : "Status updated to " + status.getValue();
+        recordStatusChange(order, oldStatus, status, actor, comment);
         order.setStatus(status);
 
-        return new OrderResponse(orderRepository.save(order));
+        Order savedOrder = orderRepository.save(order);
+        notifyCustomerOrderStatus(savedOrder, status, comment);
+
+        return new OrderResponse(savedOrder);
     }
 
     // -- helpers --
@@ -207,18 +247,23 @@ public class OrderService {
     public void acceptOrderForPrepayment(UUID id) {
         Order order = findByIdHelper(id);
         OrderStatus oldStatus = order.getStatus();
-        if (order.getStatus() != OrderStatus.ACCEPTED) {
+        boolean newlyAccepted = order.getStatus() != OrderStatus.ACCEPTED;
+        if (newlyAccepted) {
             consumeStockForAcceptedOrder(order);
             order.setStatus(OrderStatus.ACCEPTED);
             recordStatusChange(order, oldStatus, OrderStatus.ACCEPTED, order.getUser(), "Accepted upon payment confirmation");
         }
         order.setPaid(true);
-        orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        if (newlyAccepted) {
+            notifyCustomerOrderStatus(savedOrder, OrderStatus.ACCEPTED, "Payment received and order accepted.");
+        }
     }
 
     public void notifyAndRejectPendingOrders() {
-        java.time.Instant oneDayAgo = java.time.Instant.now().minus(1, java.time.temporal.ChronoUnit.DAYS);
-        java.time.Instant twoDaysAgo = java.time.Instant.now().minus(2, java.time.temporal.ChronoUnit.DAYS);
+        Instant oneDayAgo = Instant.now().minus(1, ChronoUnit.DAYS);
+        Instant twoDaysAgo = Instant.now().minus(2, ChronoUnit.DAYS);
 
         // 1. Notify admins about orders > 1 days old
         List<Order> ordersToNotify = orderRepository.findAllByStatusAndCreatedAtBefore(OrderStatus.PENDING, oneDayAgo);
@@ -235,13 +280,43 @@ public class OrderService {
             restoreOrderStock(order);
             recordStatusChange(order, OrderStatus.PENDING, OrderStatus.REJECTED, null, "Auto-rejected due to inactivity (>2 days)");
             order.setStatus(OrderStatus.REJECTED);
-            orderRepository.save(order);
+            Order saved = orderRepository.save(order);
+            notifyCustomerOrderStatus(saved, OrderStatus.REJECTED, "Auto-rejected after 2 days pending.");
         });
     }
 
+    private void notifyCustomerOrderStatus(Order order, OrderStatus status, String detail) {
+        if (order == null || order.getUser() == null || status == null) {
+            return;
+        }
+        NotificationType notificationType = switch (status) {
+            case ACCEPTED, DELIVERED, COMPLETED, REFUNDED -> NotificationType.SUCCESS;
+            case CANCELLED, REJECTED, RETURNED -> NotificationType.WARNING;
+            case LOST -> NotificationType.ERROR;
+            case PENDING, SHIPPED -> NotificationType.INFO;
+        };
+        String message = "Order #" + order.getId() + " is now " + status.getValue() + ".";
+        notificationService.sendToUser(order.getUser().getId(), message, notificationType);
+        sendOrderEmail(
+                order.getUser(),
+                "Order Update #" + order.getId() + " — " + status.getValue(),
+                message + (detail != null && !detail.isBlank() ? "\n\nDetails: " + detail : "")
+        );
+    }
+
+    private void sendOrderEmail(User user, String subject, String body) {
+        if (mailEventPublisher == null || user == null || user.getEmail() == null || user.getEmail().isBlank()) {
+            return;
+        }
+        try {
+            mailEventPublisher.send(new MailMessageDto(user.getEmail(), subject, body));
+        } catch (Exception e) {
+            log.warn("Failed to queue order email for user {}: {}", user.getId(), e.getMessage());
+        }
+    }
+
     private void recordStatusChange(Order order, OrderStatus fromStatus, OrderStatus toStatus, User user, String comment) {
-        com.example.ecom.order.model.OrderStatusHistory history =
-                new com.example.ecom.order.model.OrderStatusHistory(order, fromStatus, toStatus, user, comment);
+        OrderStatusHistory history = new OrderStatusHistory(order, fromStatus, toStatus, user, comment);
         orderStatusHistoryRepository.save(history);
         if (order.getStatusHistories() != null) {
             order.getStatusHistories().add(history);

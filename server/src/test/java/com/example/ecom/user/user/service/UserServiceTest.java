@@ -433,4 +433,20 @@ class UserServiceTest {
 
         verify(userRepository).deleteNotVerifiedBefore(eq(UserStatus.NOT_VERIFIED), any(java.time.Instant.class));
     }
+
+    @Test
+    @DisplayName("findSupportAgent should return first active admin excluding requester when possible")
+    void findSupportAgent_activeAdminExists_returnsAgent() {
+        UUID requesterId = UUID.randomUUID();
+        CustomUserDetails requester = new CustomUserDetails(requesterId, "cust@example.com", true, List.of());
+
+        when(userRepository.findActiveUsersWithPermissions(
+                Set.of(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS)))
+                .thenReturn(List.of(user));
+
+        UserSearchResponse result = userService.findSupportAgent(requester);
+
+        assertNotNull(result);
+        assertEquals(userId, result.getId());
+    }
 }
