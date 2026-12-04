@@ -23,6 +23,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -49,9 +50,14 @@ public class ProductController {
                                                                           @RequestParam(required = false) String category,
                                                                           @RequestParam(required = false) @PastOrPresent LocalDate fromDate,
                                                                           @RequestParam(required = false) @PastOrPresent LocalDate toDate,
+                                                                          @RequestParam(required = false) BigDecimal minPrice,
+                                                                          @RequestParam(required = false) BigDecimal maxPrice,
+                                                                          @RequestParam(required = false) BigDecimal minRating,
+                                                                          @RequestParam(required = false) Boolean inStock,
                                                                           @AuthenticationPrincipal CustomUserDetails userDetails) {
 
-        Page<ProductListResponse> products = productService.findAll(pageable, name, category, fromDate, toDate, userDetails);
+        Page<ProductListResponse> products = productService.findAll(
+                pageable, name, category, fromDate, toDate, minPrice, maxPrice, minRating, inStock, userDetails);
         return ResponseUtils.ok(products, messageService.get("successfully.found", "Product List"));
     }
 
@@ -108,6 +114,13 @@ public class ProductController {
 
         Page<ReviewResponse> reviews = reviewService.findAllByProduct(id, pageable);
         return ResponseUtils.ok(reviews, messageService.get("successfully.found", "Reviews"));
+    }
+
+    @GetMapping("/{id}/reviews/me")
+    public ResponseEntity<ApiResponse<ReviewResponse>> getMyReview(@PathVariable UUID id,
+                                                                   @AuthenticationPrincipal CustomUserDetails userDetails) {
+        ReviewResponse review = reviewService.findMyReview(id, userDetails);
+        return ResponseUtils.ok(review, messageService.get("successfully.found", "Review"));
     }
     @PostMapping("/{id}/review")
     public ResponseEntity<ApiResponse<Void>> addReview(@PathVariable UUID id,

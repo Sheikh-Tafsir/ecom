@@ -337,4 +337,26 @@ class ReviewServiceTest {
         verify(productCache).evict(PRODUCT_ID);
         verify(productEditCache).evict(PRODUCT_ID);
     }
+
+    @Test
+    @DisplayName("findMyReview should return mapped review when user has reviewed product")
+    void findMyReview_existingReview_returnsReviewResponse() {
+        when(reviewRepository.findByUser_IdAndProduct_Id(USER_ID, PRODUCT_ID)).thenReturn(Optional.of(review));
+
+        ReviewResponse result = reviewService.findMyReview(PRODUCT_ID, userDetails);
+
+        assertNotNull(result);
+        assertEquals(REVIEW_ID, result.getId());
+        assertEquals(USER_ID, result.getUserId());
+        verify(reviewRepository).findByUser_IdAndProduct_Id(USER_ID, PRODUCT_ID);
+    }
+
+    @Test
+    @DisplayName("findMyReview should return null when user is null or has no review")
+    void findMyReview_noReview_returnsNull() {
+        assertNull(reviewService.findMyReview(PRODUCT_ID, null));
+        when(reviewRepository.findByUser_IdAndProduct_Id(USER_ID, PRODUCT_ID)).thenReturn(Optional.empty());
+
+        assertNull(reviewService.findMyReview(PRODUCT_ID, userDetails));
+    }
 }

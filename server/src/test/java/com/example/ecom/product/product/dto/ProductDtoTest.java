@@ -150,6 +150,7 @@ class ProductDtoTest {
             assertEquals("Mechanical Keyboard", response.getName());
             assertEquals("Cherry MX Blue switches with RGB lighting", response.getDescription());
             assertEquals(new BigDecimal("129.99"), response.getPrice());
+            assertEquals(ProductStatus.AVAILABLE, response.getStatus());
             assertEquals(1, response.getImages().size());
             assertEquals(1, response.getCategories().size());
         }

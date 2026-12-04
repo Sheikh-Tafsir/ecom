@@ -1,10 +1,8 @@
+import {useEffect} from "react";
 import {z} from "zod";
 import {useParams} from "react-router-dom";
-import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
-
-import {AuthenticatedAxios} from "@/services/http/Axios";
 
 import {Card, CardContent, CardFooter, CardHeader, CardTitle} from "@/components/ui/card";
 import {
@@ -19,27 +17,25 @@ import FormField from "@/components/common/FormField";
 import {Textarea} from "@/components/ui/textarea";
 import {Button} from "@/components/ui/button";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
-import {toastify} from "@/common/toastify.js";
-import {TOAST_TYPE} from "@/constants/app.constants";
-import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
+import {AlertAction} from "@/components/common/AlertAction";
+import {ALERT_TYPE} from "@/constants/app.constants";
+import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
 import InputError from "@/components/common/InputError";
-import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useUserStore} from "@/store/useUserStore";
+import {useDeleteReview, useMyProductReview, useSaveReview} from "./hooks/useProductReviews";
 
 const ReviewSchema = z.object({
     rating: z.number().int().min(1).max(5),
-    comment: z.string().optional(),
+    comment: z.string().max(1023, "Comment cannot exceed 1023 characters").optional(),
 });
-
-const saveReview = async (id, data) => {
-    const response = await AuthenticatedAxios.post(`/products/${id}/review`, data);
-    return response.data.data;
-}
 
 const ReviewSave = () => {
     const {id} = useParams();
     const {user} = useUserStore();
-    const queryClient = useQueryClient();
+
+    const {data: myReview} = useMyProductReview(id, user?.id);
+
+    const isEditing = Boolean(myReview?.id);
 
     const {
         register,
@@ -47,7 +43,7 @@ const ReviewSave = () => {
         handleSubmit,
         reset,
         setError,
-        formState: {errors, isSubmitting},
+        formState: {errors},
     } = useForm({
         resolver: zodResolver(ReviewSchema),
         defaultValues: {
@@ -56,61 +52,27 @@ const ReviewSave = () => {
         },
     });
 
-    const createReviewMutation = useMutation({
-        mutationFn: (data) => saveReview(id, data),
+    useEffect(() => {
+        reset({
+            rating: myReview?.rating || 5,
+            comment: myReview?.comment || "",
+        });
+    }, [myReview, reset]);
 
-        onMutate: async (newReview) => {
-            await queryClient.cancelQueries({queryKey: queryKeys.reviews.all(id)});
-
-            const previousReviews = queryClient.getQueryData(queryKeys.reviews.all(id));
-
-            queryClient.setQueryData(queryKeys.reviews.all(id), (old) => {
-                const optimisticReview = {
-                    id: Date.now(),
-                    ...newReview,
-                    createdAt: new Date().toISOString(),
-                    userName: user?.name,
-                    userImage: user?.image || null,
-                };
-                if (!old) {
-                    return { content: [optimisticReview], totalElements: 1 };
-                }
-
-                return {
-                    ...old,
-                    content: [optimisticReview, ...(old.content || [])],
-                    totalElements: (old.totalElements || 0) + 1,
-                };
-            });
-
-            return {previousReviews};
-        },
-        onSuccess: () => {
-            toastify(TOAST_TYPE.SUCCESS, "Review added successfully.");
-            reset();
-        },
-        onError: (err, newReview, context) => {
-            if (context?.previousReviews) {
-                queryClient.setQueryData(queryKeys.reviews.all(id), context.previousReviews);
-            }
-            handleErrors(err, setError);
-        },
-        onSettled: () => {
-            // Always refetch reviews and product details after error or success to sync with server
-            queryClient.invalidateQueries({queryKey: queryKeys.reviews.all(id)});
-            queryClient.invalidateQueries({queryKey: queryKeys.products.detail(id)});
-        },
+    const saveReviewMutation = useSaveReview(id, {setError});
+    const deleteReviewMutation = useDeleteReview(id, {
+        onSuccess: () => reset({rating: 5, comment: ""}),
     });
 
     const onSubmit = (data) => {
-        createReviewMutation.mutate(data);
+        saveReviewMutation.mutate({reviewId: myReview?.id, data});
     };
 
     return (
         <Card className="h-fit">
             <form onSubmit={handleSubmit(onSubmit)}>
                 <CardHeader>
-                    <CardTitle>Add Review</CardTitle>
+                    <CardTitle>{isEditing ? "Edit Your Review" : "Add Review"}</CardTitle>
                 </CardHeader>
 
                 <CardContent className="space-y-4 px-6">
@@ -123,9 +85,7 @@ const ReviewSave = () => {
                             render={({field}) => (
                                 <Select
                                     value={String(field.value)}
-                                    onValueChange={(value) =>
-                                        field.onChange(Number(value))
-                                    }
+                                    onValueChange={(value) => field.onChange(Number(value))}
                                 >
                                     <SelectTrigger>
                                         <SelectValue placeholder="Select Rating"/>
@@ -134,12 +94,8 @@ const ReviewSave = () => {
                                     <SelectContent>
                                         <SelectGroup>
                                             {[1, 2, 3, 4, 5].map((num) => (
-                                                <SelectItem
-                                                    key={num}
-                                                    value={String(num)}
-                                                >
-                                                    {num} Star
-                                                    {num > 1 && "s"}
+                                                <SelectItem key={num} value={String(num)}>
+                                                    {num} Star{num > 1 && "s"}
                                                 </SelectItem>
                                             ))}
                                         </SelectGroup>
@@ -149,7 +105,7 @@ const ReviewSave = () => {
                         />
                     </FormField>
 
-                    <FormField label="Review" field="comment" errors={errors} required>
+                    <FormField label="Review" field="comment" errors={errors}>
                         <Textarea
                             {...register("comment")}
                             placeholder="Write your review..."
@@ -157,16 +113,22 @@ const ReviewSave = () => {
                     </FormField>
                 </CardContent>
 
-                <CardFooter className="flex-col gap-2">
-                    {isSubmitting ? (
+                <CardFooter className="flex gap-2">
+                    {saveReviewMutation.isPending ? (
                         <ButtonLoading/>
                     ) : (
-                        <Button
-                            type="submit"
-                            className="w-full bg-blue-600"
-                        >
-                            Add Review
+                        <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700">
+                            {isEditing ? "Update Review" : "Add Review"}
                         </Button>
+                    )}
+
+                    {isEditing && (
+                        <AlertAction
+                            type={ALERT_TYPE.DELETE}
+                            icon={true}
+                            description="Delete your review for this product?"
+                            onConfirm={() => myReview?.id && deleteReviewMutation.mutate(myReview.id)}
+                        />
                     )}
                 </CardFooter>
             </form>
@@ -175,4 +137,3 @@ const ReviewSave = () => {
 };
 
 export default ReviewSave;
-

@@ -15,6 +15,8 @@ public class ReviewResponse {
 
     private UUID id;
 
+    private UUID userId;
+
     private Integer rating;
 
     private String comment;
@@ -30,6 +32,7 @@ public class ReviewResponse {
         rating = review.getRating();
         comment = review.getComment();
         if (review.getUser() != null) {
+            userId = review.getUser().getId();
             userName = review.getUser().getName();
             userImage = review.getUser().getImage();
         }

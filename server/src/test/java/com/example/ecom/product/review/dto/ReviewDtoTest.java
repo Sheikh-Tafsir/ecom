@@ -60,6 +60,8 @@ class ReviewDtoTest {
             Instant now = Instant.parse("2025-07-10T14:30:00Z");
 
             User user = new User();
+            UUID userId = UUID.fromString("01927d71-097f-7afa-9ade-071829304151");
+            user.setId(userId);
             user.setName("Alex Reviewer");
             user.setImage("https://cdn.example.com/alex.jpg");
 
@@ -77,6 +79,7 @@ class ReviewDtoTest {
             ReviewResponse response = new ReviewResponse(review);
 
             assertEquals(reviewId, response.getId());
+            assertEquals(userId, response.getUserId());
             assertEquals(4, response.getRating());
             assertEquals("Good quality but a bit pricey", response.getComment());
             assertEquals("Alex Reviewer", response.getUserName());

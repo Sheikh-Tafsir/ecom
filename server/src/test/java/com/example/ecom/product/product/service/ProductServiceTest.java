@@ -1,5 +1,6 @@
 package com.example.ecom.product.product.service;
 
+import com.example.ecom.product.assistant.dto.ProductFilterOptions;
 import com.example.ecom.product.product.enums.ProductStatus;
 import com.example.ecom.product.category.model.Category;
 import com.example.ecom.product.product.model.Product;
@@ -20,10 +21,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -367,6 +372,7 @@ class ProductServiceTest {
         request.setName("Updated Headphones");
         request.setDescription("Updated description for headphones");
         request.setPrice(new BigDecimal("199.99"));
+        request.setStatus(ProductStatus.STOCK_OUT);
         request.setCategoryIds(Set.of(CATEGORY_ID));
         request.setKeptImageIds(new HashSet<>());
         request.setImages(new HashSet<>());
@@ -379,6 +385,8 @@ class ProductServiceTest {
 
         assertEquals("Updated Headphones", product.getName());
         assertEquals(new BigDecimal("199.99"), product.getPrice());
+        assertEquals(ProductStatus.STOCK_OUT, product.getStatus());
+        assertFalse(product.getDeleted());
         verify(productRepository).save(product);
     }
 
@@ -427,5 +435,129 @@ class ProductServiceTest {
 
         assertTrue(result.isEmpty());
         verify(productRepository).searchByName(isNull(), eq(ProductStatus.DISCONTINUED), any());
+    }
+
+    @Test
+    @DisplayName("findAll should forward price, rating, inStock filters and widen default date range from Instant.EPOCH")
+    void findAll_withEnhancedFilters_passesFiltersAndEpochRange() {
+        PageRequest pageable = PageRequest.of(0, 12);
+        when(productRepository.findAll(
+                eq("%Headphones%"),
+                eq("Electronics"),
+                eq(ProductStatus.DISCONTINUED),
+                eq(new BigDecimal("50")),
+                eq(new BigDecimal("500")),
+                eq(new BigDecimal("4.0")),
+                eq(Boolean.TRUE),
+                eq(Instant.EPOCH),
+                any(Instant.class),
+                any()
+        )).thenReturn(new PageImpl<>(List.of(product)));
+
+        Page<ProductListResponse> result = productService.findAll(
+                pageable,
+                "Headphones",
+                "Electronics",
+                null,
+                null,
+                new BigDecimal("50"),
+                new BigDecimal("500"),
+                new BigDecimal("4.0"),
+                true,
+                null
+        );
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals("Premium Wireless Headphones", result.getContent().get(0).getName());
+    }
+
+    @Test
+    @DisplayName("findAll should normalize inStock=false to null so unfiltered products remain visible")
+    void findAll_withInStockFalse_normalizesToNull() {
+        PageRequest pageable = PageRequest.of(0, 12);
+        when(productRepository.findAll(
+                isNull(),
+                isNull(),
+                eq(ProductStatus.DISCONTINUED),
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                eq(Instant.EPOCH),
+                any(Instant.class),
+                any()
+        )).thenReturn(new PageImpl<>(List.of(product)));
+
+        Page<ProductListResponse> result = productService.findAll(
+                pageable, null, null, null, null, null, null, null, false, null
+        );
+
+        assertEquals(1, result.getTotalElements());
+        verify(productRepository).findAll(
+                isNull(),
+                isNull(),
+                eq(ProductStatus.DISCONTINUED),
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                eq(Instant.EPOCH),
+                any(Instant.class),
+                any()
+        );
+    }
+
+    @Test
+    @DisplayName("countMatchingProducts should query non-discontinued count with sanitized filter criteria")
+    void countMatchingProducts_validOptions_returnsTotalElements() {
+        when(productRepository.findAll(
+                eq("%phone%"),
+                eq("Electronics"),
+                eq(ProductStatus.DISCONTINUED),
+                eq(new BigDecimal("100")),
+                eq(new BigDecimal("1000")),
+                eq(new BigDecimal("4.0")),
+                eq(Boolean.TRUE),
+                eq(Instant.EPOCH),
+                any(Instant.class),
+                any()
+        )).thenReturn(new PageImpl<>(List.of(product, product, product)));
+
+        ProductFilterOptions options = ProductFilterOptions.builder()
+                .search("phone")
+                .category("Electronics")
+                .minPrice(new BigDecimal("100"))
+                .maxPrice(new BigDecimal("1000"))
+                .minRating(new BigDecimal("4.0"))
+                .inStock(Boolean.TRUE)
+                .build();
+
+        long count = productService.countMatchingProducts(options);
+
+        assertEquals(3L, count);
+    }
+
+    @Test
+    @DisplayName("findAll should convert multi-word search spaces into wildcard pattern")
+    void findAll_multiWordSearch_convertsSpacesToWildcards() {
+        when(productRepository.findAll(
+                eq("%wireless%headphones%"),
+                isNull(),
+                eq(ProductStatus.DISCONTINUED),
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                eq(Instant.EPOCH),
+                any(Instant.class),
+                any()
+        )).thenReturn(new PageImpl<>(List.of(product)));
+
+        Page<ProductListResponse> result = productService.findAll(
+                PageRequest.of(0, 12), "  wireless   headphones ", null, null, null,
+                null, null, null, null, null
+        );
+
+        assertEquals(1, result.getTotalElements());
     }
 }

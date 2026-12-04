@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react"
 import {useParams, Link, useLocation} from "react-router-dom"
 
-import {Star, ShoppingCart, Minus, Plus} from "lucide-react"
+import {Star, ShoppingCart, Minus, Plus, Heart} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import StatusBadge from "@/components/common/StatusBadge"
 import {Separator} from "@/components/ui/separator"
@@ -13,59 +13,58 @@ import {
     CarouselPrevious,
 } from "@/components/ui/carousel"
 import {useCartStore} from '@/store/useCartStore'
-import {PublicAxios} from "@/services/http/Axios"
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay"
 import ReviewCard from "./ReviewCard"
 import {TOAST_TYPE} from "@/constants/app.constants";
-import {useQuery} from "@tanstack/react-query"
+import {PRODUCT_STATUS} from "@/constants/product.constants";
 import {toastify} from "@/common/toastify.js"
 import {useUserStore} from "@/store/useUserStore"
 import ReviewSave from "./ReviewSave";
 import {BackButton} from "@/components/common/BackButton";
 import SEO from "@/common/SEO";
-import {num, img, alt} from "@/utils/DisplayUtils";
-import {queryKeys} from "@/services/reactQuery/queryKeys";
+import {num, img, alt, price} from "@/utils/DisplayUtils";
+import {useWishlistToggle} from "@/features/wishlist/hooks/useWishlist";
+import {useProductDetail} from "./hooks/useProducts";
+import {useProductReviewsList} from "./hooks/useProductReviews";
+import {cn} from "@/lib/utils";
 
-const fetchProduct = async (id) => {
-    const response = await PublicAxios.get(`/products/${id}`);
-    return response.data.data;
+const PRODUCT_STATUS_VARIANT = {
+    [PRODUCT_STATUS.AVAILABLE]: "emerald",
+    [PRODUCT_STATUS.COMING_SOON]: "amber",
+    [PRODUCT_STATUS.STOCK_OUT]: "red",
+    [PRODUCT_STATUS.DISCONTINUED]: "slateDark",
 };
-
-const fetchReviews = async (id) => {
-    const response = await PublicAxios.get(`/products/${id}/reviews`);
-    return response.data.data;
-}
 
 export default function ProductDetails() {
     const {id} = useParams()
     const location = useLocation()
     const {cart, addToCart} = useCartStore();
     const {user} = useUserStore();
+    const {isWishlisted, toggleWishlist} = useWishlistToggle();
 
     const [quantity, setQuantity] = useState(1);
+    const [reviewsPage, setReviewsPage] = useState(0);
+
+    useEffect(() => {
+        setReviewsPage(0);
+    }, [id]);
 
     const {
         data: product,
         isFetching: isProductLoading,
         isError: isProductError,
         error: productError,
-    } = useQuery({
-        enabled: !!id,
-        queryKey: queryKeys.products.detail(id),
-        queryFn: () => fetchProduct(id),
-    });
+    } = useProductDetail(id);
 
     const {
         data: reviewsData,
         isError: isReviewsError,
         error: reviewsError,
-    } = useQuery({
-        enabled: !!id,
-        queryKey: queryKeys.reviews.all(id),
-        queryFn: () => fetchReviews(id),
-    });
+    } = useProductReviewsList(id, reviewsPage);
 
     const reviews = reviewsData?.content ?? [];
+    const reviewsTotalPages = reviewsData?.totalPages ?? 0;
+    const wishlisted = product?.id ? isWishlisted(product.id) : false;
 
     const itemInCart = product?.id ? cart.find(item => item.productId == product.id) : null;
     const inCartQuantity = itemInCart ? itemInCart.quantity : 0;
@@ -130,7 +129,7 @@ export default function ProductDetails() {
                     "offers": {
                         "@type": "Offer",
                         "url": typeof window !== 'undefined' ? window.location.href : '',
-                        "priceCurrency": "USD",
+                        "priceCurrency": "BDT",
                         "price": product.price,
                         "availability": product.quantity > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
                         "itemCondition": "https://schema.org/NewCondition"
@@ -181,9 +180,12 @@ export default function ProductDetails() {
                                         {category.name}
                                     </StatusBadge>
                                 ))}
-                                {product?.quantity > 0 && (
-                                    <StatusBadge variant="emerald" className="ml-auto">
-                                        In Stock
+                                {product?.status && (
+                                    <StatusBadge
+                                        variant={PRODUCT_STATUS_VARIANT[product.status] || "slate"}
+                                        className="ml-auto"
+                                    >
+                                        {product.status}
                                     </StatusBadge>
                                 )}
                             </div>
@@ -197,8 +199,10 @@ export default function ProductDetails() {
                                         {[...Array(5)].map((_, i) => (
                                             <Star
                                                 key={i}
-                                                className={`h-4 w-4 ${i < Math.floor(product?.rating) ? "text-amber-400 fill-current" : "text-slate-200"
-                                                }`}
+                                                className={cn(
+                                                    "h-4 w-4",
+                                                    i < Math.floor(product?.rating) ? "text-amber-400 fill-current" : "text-slate-200"
+                                                )}
                                             />
                                         ))}
                                     </div>
@@ -213,10 +217,7 @@ export default function ProductDetails() {
 
                             <div className="flex items-baseline gap-1 mb-6">
                                     <span className="text-3xl font-black text-slate-900 tracking-tighter">
-                                        {product?.price}
-                                    </span>
-                                <span className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-2">
-                                        Tk
+                                        {price(product?.price)}
                                     </span>
                             </div>
 
@@ -273,15 +274,17 @@ export default function ProductDetails() {
                                             {maxAvailable <= 0 ? 'Limit Reached' : 'Add to Cart'}
                                         </Button>
                                         <Button
+                                            type="button"
                                             variant="outline"
                                             size="lg"
-                                            className="h-16 w-16 rounded-2xl border-slate-200 hover:bg-slate-50 text-slate-400 hover:text-red-500 transition-all"
+                                            aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                                            onClick={() => product?.id && toggleWishlist(product.id)}
+                                            className={cn(
+                                                "h-16 w-16 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all",
+                                                wishlisted ? "text-red-500 border-red-200 bg-red-50" : "text-slate-400 hover:text-red-500"
+                                            )}
                                         >
-                                            <svg className="h-6 w-6" fill="none" stroke="currentColor"
-                                                 viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
-                                                      d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
-                                            </svg>
+                                            <Heart className={cn("h-6 w-6", wishlisted && "fill-current")}/>
                                         </Button>
                                     </div>
                                 </>
@@ -310,9 +313,36 @@ export default function ProductDetails() {
                         <div className="lg:col-span-3 min-w-0">
                             <div className="space-y-6">
                                 {reviews?.length > 0 ? (
-                                    reviews.map((review) => (
-                                        <ReviewCard key={review.id} review={review}/>
-                                    ))
+                                    <>
+                                        {reviews.map((review) => (
+                                            <ReviewCard key={review.id} review={review} productId={id}/>
+                                        ))}
+                                        {reviewsTotalPages > 1 && (
+                                            <div className="flex items-center justify-between pt-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={reviewsPage <= 0}
+                                                    onClick={() => setReviewsPage((p) => Math.max(0, p - 1))}
+                                                >
+                                                    Previous
+                                                </Button>
+                                                <span className="text-xs font-semibold text-slate-500">
+                                                    Page {reviewsPage + 1} of {reviewsTotalPages}
+                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={reviewsPage + 1 >= reviewsTotalPages}
+                                                    onClick={() => setReviewsPage((p) => p + 1)}
+                                                >
+                                                    Next
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </>
                                 ) : (
                                     <div
                                         className="bg-white rounded-3xl p-12 border border-slate-100 text-center shadow-sm">

@@ -50,6 +50,15 @@ public class ReviewService {
         return reviewRepository.findAllByProduct_Id(productId, getValidPageable(pageable)).map(ReviewResponse::new);
     }
 
+    public ReviewResponse findMyReview(UUID productId, CustomUserDetails userDetails) {
+        if (userDetails == null) {
+            return null;
+        }
+        return reviewRepository.findByUser_IdAndProduct_Id(userDetails.getId(), productId)
+                .map(ReviewResponse::new)
+                .orElse(null);
+    }
+
     @Transactional
     public void create(UUID id, CreateReviewRequest request, CustomUserDetails userDetails) {
         if (reviewRepository.existsByUser_IdAndProduct_Id(userDetails.getId(), id)) {

@@ -1,6 +1,7 @@
 package com.example.ecom.product.product.dto;
 
 import com.example.ecom.product.category.dto.CategoryResponse;
+import com.example.ecom.product.product.enums.ProductStatus;
 import com.example.ecom.product.product.model.Product;
 import lombok.*;
 
@@ -18,6 +19,7 @@ public class ProductEditResponse {
     private String name;
     private String description;
     private BigDecimal price;
+    private ProductStatus status;
     private Set<ProductImageResponse> images;
     private Set<CategoryResponse> categories;
 
@@ -26,6 +28,7 @@ public class ProductEditResponse {
         name = product.getName();
         description = product.getDescription();
         price = product.getPrice();
+        status = product.getStatus();
         images = product.getImages().stream().map(ProductImageResponse::new).collect(Collectors.toSet());
         categories = product.getCategories().stream().map(CategoryResponse::new).collect(Collectors.toSet());
     }

@@ -100,6 +100,7 @@ public class SecurityConfig {
                         .requestMatchers("/internal/**").permitAll()
 
                         .requestMatchers(HttpMethod.GET, "/products", "/products/*", "/products/*/reviews").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/products/assistant/filter").permitAll()
                         .requestMatchers(HttpMethod.GET, "/categories", "/categories/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/banners", "/banners/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/blogs", "/blogs/**").permitAll()

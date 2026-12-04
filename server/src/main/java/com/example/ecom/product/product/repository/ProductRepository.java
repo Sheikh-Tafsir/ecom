@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,11 +34,19 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                 WHERE (:name IS NULL OR p.name ILIKE CONCAT('%', CAST(:name AS string), '%'))
                 AND (:category IS NULL OR c.name = :category)
                 AND (:status IS NULL OR p.status <> :status)
+                AND (:minPrice IS NULL OR p.price >= :minPrice)
+                AND (:maxPrice IS NULL OR p.price <= :maxPrice)
+                AND (:minRating IS NULL OR p.rating >= :minRating)
+                AND (:inStock IS NULL OR :inStock = false OR (p.quantity > 0 AND p.status = com.example.ecom.product.product.enums.ProductStatus.AVAILABLE))
                 AND p.createdAt BETWEEN :fromDate AND :toDate
             """)
     Page<Product> findAll(@Param("name") String name,
                           @Param("category") String category,
                           @Param("status") ProductStatus status,
+                          @Param("minPrice") BigDecimal minPrice,
+                          @Param("maxPrice") BigDecimal maxPrice,
+                          @Param("minRating") BigDecimal minRating,
+                          @Param("inStock") Boolean inStock,
                           @Param("fromDate") java.time.Instant fromDate,
                           @Param("toDate") java.time.Instant toDate,
                           Pageable pageable

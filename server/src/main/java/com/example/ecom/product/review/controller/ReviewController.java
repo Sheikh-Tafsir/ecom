@@ -39,7 +39,7 @@ public class ReviewController {
 
         reviewService.update(id, request, userDetails);
 
-        return ResponseUtils.created(messageService.get("entity.updating", "Review"));
+        return ResponseUtils.ok(messageService.get("successfully.updated", "Review"));
     }
 
     @DeleteMapping("/{id}")

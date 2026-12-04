@@ -16,6 +16,13 @@ import {
 } from "@/components/ui/card.jsx";
 import {Input} from "@/components/ui/input.jsx";
 import {Textarea} from "@/components/ui/textarea";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 import FormField from "@/components/common/FormField";
 import MultiImageInput from "@/components/common/MultiImageInput";
@@ -27,31 +34,29 @@ import {MultiSelect} from "@/components/common/MultiSelect.jsx";
 import {AuthenticatedAxios} from "@/services/http/Axios";
 import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
 import {TOAST_TYPE} from "@/constants/app.constants";
+import {PRODUCT_STATUS} from "@/constants/product.constants";
 import {toastify} from "@/common/toastify.js";
 import {compressImages} from "@/utils/ImageUtils";
 import {useUploadProgress} from "@/hooks/useUploadProgress";
 import UploadProgress from "@/components/common/UploadProgress";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
+import {useProductCategories} from "./hooks/useProducts";
 
 const MAX_IMAGES = 5;
 
 const ProductSchema = z.object({
-    name: z.string().min(1, "Name is required")
-        .max(31, "Name cannot exceed 31 characters"),
-    description: z.string().min(5, "Description is required")
+    name: z.string().min(2, "Name must be at least 2 characters")
+        .max(255, "Name cannot exceed 255 characters"),
+    description: z.string().min(5, "Description must be at least 5 characters")
         .max(1023, "Description cannot exceed 1023 characters"),
     price: z.coerce.number().positive().min(1, "Price must be greater than 0"),
+    status: z.string().optional(),
     categoryIds: z.array(z.string()).min(1, "Select at least one category"),
     keptImageIds: z.array(z.string()).optional(),
 });
 
-const fetchCategories = async () => {
-    const response = await AuthenticatedAxios.get("/categories")
-    return response.data.data
-}
-
 const fetchProduct = async (id) => {
-    const response = await AuthenticatedAxios.get(`/products/${id}`);
+    const response = await AuthenticatedAxios.get(`/products/${id}/edit`);
     return response.data.data;
 };
 
@@ -102,6 +107,7 @@ const ProductSave = () => {
             name: "",
             description: "",
             price: "",
+            status: PRODUCT_STATUS.COMING_SOON,
             categoryIds: [],
             keptImageIds: [],
         },
@@ -112,10 +118,7 @@ const ProductSave = () => {
         isFetching: isCategoriesLoading,
         isError: isCategoriesError,
         error: categoriesError,
-    } = useQuery({
-        queryKey: queryKeys.categories.all,
-        queryFn: fetchCategories,
-    })
+    } = useProductCategories();
 
     const {
         data: product,
@@ -170,10 +173,8 @@ const ProductSave = () => {
                 setExistingImages([]);
                 setNewImages([]);
                 setResetImagesKey(Date.now());
-                navigate(`/products/${result.id}`, {replace: true});
-            } else {
-                navigate(`/products/${result.id}`, {replace: true});
             }
+            navigate(`/products/${result.id}`, {replace: true});
         },
         onError: (error) => {
             handleErrors(error, setError);
@@ -193,6 +194,7 @@ const ProductSave = () => {
             name: product.name,
             description: product.description,
             price: product.price,
+            status: product.status || PRODUCT_STATUS.AVAILABLE,
             categoryIds: product.categories?.map(c => String(c.id)) || [],
             keptImageIds: product.images?.map(img => img.id) || [],
         });
@@ -263,6 +265,27 @@ const ProductSave = () => {
                                     step="0.5"
                                     min="0"
                                     {...register("price")}
+                                />
+                            </FormField>
+
+                            <FormField label="Status" field="status" errors={errors}>
+                                <Controller
+                                    name="status"
+                                    control={control}
+                                    render={({field}) => (
+                                        <Select value={field.value} onValueChange={field.onChange}>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select status"/>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {Object.values(PRODUCT_STATUS).map((statusLabel) => (
+                                                    <SelectItem key={statusLabel} value={statusLabel}>
+                                                        {statusLabel}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    )}
                                 />
                             </FormField>
 

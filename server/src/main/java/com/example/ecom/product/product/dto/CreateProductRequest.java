@@ -1,5 +1,6 @@
 package com.example.ecom.product.product.dto;
 
+import com.example.ecom.product.product.enums.ProductStatus;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,6 +23,8 @@ public class CreateProductRequest {
     @NotNull
     @DecimalMin(value = "1.0")
     private BigDecimal price;
+
+    private ProductStatus status;
 
     @NotEmpty
     private Set<MultipartFile> images;

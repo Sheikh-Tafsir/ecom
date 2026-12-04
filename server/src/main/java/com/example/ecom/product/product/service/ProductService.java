@@ -2,6 +2,7 @@ package com.example.ecom.product.product.service;
 
 import com.example.ecom.common.dto.CustomUserDetails;
 import com.example.ecom.common.dto.DateRangeDto;
+import com.example.ecom.product.assistant.dto.ProductFilterOptions;
 import com.example.ecom.product.product.enums.ProductStatus;
 import com.example.ecom.product.product.model.Product;
 import com.example.ecom.product.product.model.ProductImage;
@@ -33,6 +34,8 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -66,13 +69,62 @@ public class ProductService {
 
     public Page<ProductListResponse> findAll(Pageable pageable, String name, String category, LocalDate fromDate,
                                              LocalDate toDate, CustomUserDetails userDetails) {
+        return findAll(pageable, name, category, fromDate, toDate, null, null, null, null, userDetails);
+    }
 
-        DateRangeDto dateRange = resolveDates(fromDate, toDate);
+    public Page<ProductListResponse> findAll(Pageable pageable, String name, String category, LocalDate fromDate,
+                                             LocalDate toDate, BigDecimal minPrice, BigDecimal maxPrice,
+                                             BigDecimal minRating, Boolean inStock, CustomUserDetails userDetails) {
 
-        return productRepository.findAll(getNameFilter(name), category,
-                        hasPermission(List.of(SUPER_ADMIN_ACCESS.getValue(), ADMIN_ACCESS.getValue()), userDetails)
-                        ? null : DISCONTINUED, dateRange.fromDate(), dateRange.toDate(), getValidPageable(pageable))
+        DateRangeDto dateRange = resolveCatalogDates(fromDate, toDate);
+
+        ProductStatus excludedStatus = hasPermission(List.of(SUPER_ADMIN_ACCESS.getValue(), ADMIN_ACCESS.getValue()), userDetails)
+                ? null : DISCONTINUED;
+
+        Boolean inStockFilter = Boolean.TRUE.equals(inStock) ? Boolean.TRUE : null;
+
+        return productRepository.findAll(
+                        getNameFilter(name),
+                        isNull(category) ? null : category,
+                        excludedStatus,
+                        minPrice,
+                        maxPrice,
+                        minRating,
+                        inStockFilter,
+                        dateRange.fromDate(),
+                        dateRange.toDate(),
+                        getValidPageable(pageable)
+                )
                 .map(ProductListResponse::new);
+    }
+
+    /**
+     * Counts public (non-discontinued) catalog products matching sanitized filter options.
+     */
+    public long countMatchingProducts(ProductFilterOptions options) {
+        if (options == null) {
+            return 0L;
+        }
+        DateRangeDto dateRange = resolveCatalogDates(null, null);
+        return productRepository.findAll(
+                getNameFilter(options.getSearch()),
+                isNull(options.getCategory()) ? null : options.getCategory(),
+                DISCONTINUED,
+                options.getMinPrice(),
+                options.getMaxPrice(),
+                options.getMinRating(),
+                Boolean.TRUE.equals(options.getInStock()) ? Boolean.TRUE : null,
+                dateRange.fromDate(),
+                dateRange.toDate(),
+                PageRequest.of(0, 1)
+        ).getTotalElements();
+    }
+
+    private static DateRangeDto resolveCatalogDates(LocalDate fromDate, LocalDate toDate) {
+        if (fromDate == null && toDate == null) {
+            return new DateRangeDto(Instant.EPOCH, Instant.now().plusSeconds(86400));
+        }
+        return resolveDates(fromDate, toDate);
     }
 
     public List<ProductListResponse> search(String name) {
@@ -100,6 +152,10 @@ public class ProductService {
         product.setName(request.getName());
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
+        if (request.getStatus() != null) {
+            product.setStatus(request.getStatus());
+            product.setDeleted(request.getStatus() == DISCONTINUED);
+        }
         product.setCategories(new HashSet<>(categoryRepository.findAllById(request.getCategoryIds())));
 
         Set<String> uploadedImageUrls = new HashSet<>();
@@ -138,6 +194,10 @@ public class ProductService {
         product.setName(request.getName());
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
+        if (request.getStatus() != null) {
+            product.setStatus(request.getStatus());
+            product.setDeleted(request.getStatus() == DISCONTINUED);
+        }
         product.setCategories(new HashSet<>(categoryRepository.findAllById(request.getCategoryIds())));
 
         Set<UUID> existingImageIds = product.getImages()
@@ -257,7 +317,11 @@ public class ProductService {
     }
 
     private static String getNameFilter(String name) {
-        return (isNull(name)) ? null : "%" + name + "%";
+        if (isNull(name)) {
+            return null;
+        }
+        String normalized = name.trim().replaceAll("\\s+", "%");
+        return normalized.isEmpty() ? null : "%" + normalized + "%";
     }
 
     private void addImages(Product product, Set<MultipartFile> images, Set<String> uploadedUrls) {
