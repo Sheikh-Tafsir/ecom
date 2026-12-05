@@ -7,6 +7,7 @@ import com.example.ecom.common.exception.InvalidRefreshTokenException;
 import com.example.ecom.user.user.model.User;
 import com.example.ecom.user.user.model.UserRefreshToken;
 import com.example.ecom.common.service.JwtService;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ValidationException;
@@ -78,7 +79,7 @@ public class AuthTokenService {
         return TokenDto.builder().accessToken(accessToken).refreshToken(refreshToken).build();
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public TokenDto refreshAccessToken(HttpServletRequest request) {
         String refreshToken = getCookieValue(request, refreshTokenName);
 
@@ -90,7 +91,7 @@ public class AuthTokenService {
         Cache rotatedTokensCache = cacheManager.getCache(CACHE_ROTATED_TOKENS);
         if (rotatedTokensCache != null) {
             TokenDto cachedTokens = rotatedTokensCache.get(jti, TokenDto.class);
-            if (cachedTokens != null) {
+            if (cachedTokens != null && !isCachedRotationInvalidated(cachedTokens)) {
                 log.info("Refresh token JTI: {} was recently rotated. Returning cached tokens.", jti);
                 return cachedTokens;
             }
@@ -106,6 +107,33 @@ public class AuthTokenService {
         }
 
         return newTokens;
+    }
+
+    private boolean isCachedRotationInvalidated(TokenDto cachedTokens) {
+        try {
+            if (cachedTokens == null || !hasText(cachedTokens.getAccessToken())) {
+                return true;
+            }
+            Claims claims = jwtService.parseAccessTokenClaims(cachedTokens.getAccessToken());
+            Cache revokedCache = cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS);
+            if (revokedCache == null) {
+                return false;
+            }
+            if (hasText(claims.getId()) && revokedCache.get(claims.getId()) != null) {
+                return true;
+            }
+            String userId = claims.getSubject();
+            Cache.ValueWrapper wrapper = hasText(userId) ? revokedCache.get("user:" + userId) : null;
+            if (wrapper == null || wrapper.get() == null) {
+                return false;
+            }
+            long revokedAt = Long.parseLong(wrapper.get().toString().trim());
+            Long iatMs = claims.get("iatMs", Long.class);
+            long issuedMs = iatMs != null ? iatMs : (claims.getIssuedAt() != null ? claims.getIssuedAt().getTime() : 0L);
+            return issuedMs <= revokedAt;
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     @Transactional
@@ -177,7 +205,9 @@ public class AuthTokenService {
 
         if (userRefreshToken.isInvalid()) {
             log.warn("Refresh token reuse detected for JTI: {}. Revoking all tokens for user.", jti);
-            userRefreshTokenRepository.revokeAllForUser(userRefreshToken.getUser().getId(), UserRefreshTokenStatus.REVOKED);
+            if (userRefreshToken.getUser() != null) {
+                revokeAllForUser(userRefreshToken.getUser().getId());
+            }
             throw new InvalidRefreshTokenException("Refresh token has been reused. All active sessions have been invalidated for security.");
         }
 

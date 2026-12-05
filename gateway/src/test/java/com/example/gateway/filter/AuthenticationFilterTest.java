@@ -297,4 +297,49 @@ class AuthenticationFilterTest {
     void bearerPrefix_constant_isCorrect() {
         assertEquals("Bearer ", AuthenticationFilter.BEARER_PREFIX);
     }
+
+    @Test
+    @DisplayName("filter allows logout through even with expired or invalid access token")
+    void filter_logoutWithInvalidToken_passesThrough() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/auth/logout")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer expired.jwt.token")
+                        .build()
+        );
+        when(jwtService.parseAccessTokenClaims("expired.jwt.token"))
+                .thenThrow(new JwtException("Expired"));
+        when(chain.filter(exchange)).thenReturn(Mono.empty());
+
+        authenticationFilter.filter(exchange, chain).block();
+
+        verify(chain).filter(exchange);
+    }
+
+    @Test
+    @DisplayName("filter returns 401 UNAUTHORIZED when user session revocation timestamp is after token issuance")
+    void filter_userSessionRevoked_returns401() {
+        String jti = UUID.randomUUID().toString();
+        Claims claims = mockClaims(jti, USER_ID, USER_EMAIL, "Active", List.of("ROLE_USER"));
+        when(claims.get("iatMs", Long.class)).thenReturn(1_000_000L);
+
+        @SuppressWarnings("unchecked")
+        org.springframework.data.redis.core.ReactiveValueOperations<String, String> valueOps =
+                mock(org.springframework.data.redis.core.ReactiveValueOperations.class);
+
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid.token.here")
+                        .build()
+        );
+
+        when(jwtService.parseAccessTokenClaims("valid.token.here")).thenReturn(claims);
+        when(reactiveStringRedisTemplate.hasKey(REVOKED_PREFIX + jti)).thenReturn(Mono.just(false));
+        when(reactiveStringRedisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get(REVOKED_PREFIX + "user:" + USER_ID)).thenReturn(Mono.just("1005000"));
+
+        authenticationFilter.filter(exchange, chain).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+        verify(chain, never()).filter(any());
+    }
 }

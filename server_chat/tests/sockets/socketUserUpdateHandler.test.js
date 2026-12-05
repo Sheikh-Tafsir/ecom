@@ -5,6 +5,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 const { EventEmitter } = require('node:events');
 const RedisConfig = require('../../src/config/RedisConfig');
 const { initUserUpdateSubscriber, closeUserUpdateSubscriber, USER_UPDATES_CHANNEL } = require('../../src/sockets/socketUserUpdateHandler');
+const RealtimeService = require('../../src/service/RealtimeService');
 
 test('User Update Subscriber - evicts cache on user-updates message', async (t) => {
     const mockSubClient = new EventEmitter();
@@ -15,8 +16,11 @@ test('User Update Subscriber - evicts cache on user-updates message', async (t) 
 
     const originalDuplicate = RedisConfig.duplicate;
     const deletedKeys = [];
+    const disconnectedUsers = [];
     const originalDel = RedisConfig.del;
+    const originalDisconnect = RealtimeService.disconnectUser;
     RedisConfig.del = async (key) => { deletedKeys.push(key); return 1; };
+    RealtimeService.disconnectUser = (uid) => { disconnectedUsers.push(uid); return true; };
     RedisConfig.duplicate = () => mockSubClient;
 
     try {
@@ -30,10 +34,12 @@ test('User Update Subscriber - evicts cache on user-updates message', async (t) 
 
         assert.strictEqual(deletedKeys.length, 1, 'Should delete exactly one cache key');
         assert.strictEqual(deletedKeys[0], `cache:user:${userId}`, 'Should delete the correct cache key');
+        assert.deepStrictEqual(disconnectedUsers, [userId], 'Should disconnect active user sockets');
     } finally {
         await closeUserUpdateSubscriber();
         RedisConfig.duplicate = originalDuplicate;
         RedisConfig.del = originalDel;
+        RealtimeService.disconnectUser = originalDisconnect;
     }
 });
 

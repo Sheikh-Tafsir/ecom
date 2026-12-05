@@ -119,12 +119,7 @@ const InnerApp = () => {
 
     return (
         <ErrorBoundary resetKey={`${location.pathname}${location.search}`}>
-            <Suspense fallback={<div style={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                height: '100vh'
-            }}>Loading...</div>}>
+            <Suspense fallback={<PageLoadingOverlay/>}>
                 <Routes>
                     <Route element={<PublicRoute/>}>
                         <Route path="/" element={<Homepage/>}/>
@@ -178,6 +173,8 @@ const InnerApp = () => {
                         <Route path="/stocks/items" element={<StockItems/>}/>
                         <Route path="/stocks/:id" element={<StockDetails/>}/>
                         <Route path="/categories" element={<CategoryManager/>}/>
+                        <Route path="/banners" element={<BannerManager/>}/>
+                        <Route path="/faqs" element={<FaqManager/>}/>
                     </Route>
 
                     <Route element={<ProtectedRoute allowedPermissions={[PERMISSION.SUPER_ADMIN_ACCESS]}/>}>
@@ -193,9 +190,6 @@ const InnerApp = () => {
                         <Route path="/stocks/create" element={<StockCreate/>}/>
 
                         <Route path="/sales" element={<Sales/>}/>
-
-                        <Route path="/banners" element={<BannerManager/>}/>
-                        <Route path="/faqs" element={<FaqManager/>}/>
                     </Route>
 
                     <Route path="/not-found" element={<NotFound/>}/>

@@ -7,7 +7,7 @@ public enum RoleName {
 
     SUPER_ADMIN("Super Admin"),
     ADMIN("Admin"),
-    DELIVERY_MAN("Delivery Main"),
+    DELIVERY_MAN("Delivery Man"),
     USER("User");
 
     private final String value;

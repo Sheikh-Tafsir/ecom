@@ -1,5 +1,6 @@
 const CacheService = require('../service/CacheService');
 const PubSubService = require('../service/PubSubService');
+const RealtimeService = require('../service/RealtimeService');
 const { logger } = require('../config/logger');
 const { USER_UPDATES_CHANNEL, USER_CACHE_PREFIX } = require('../constants/redis.constants');
 
@@ -7,7 +8,8 @@ const handleUserUpdateMessage = async (userId) => {
     if (!userId) return;
     const cacheKey = `${USER_CACHE_PREFIX}${userId}`;
     await CacheService.del(cacheKey);
-    logger.info(`Evicted chat user cache for user ${userId}`);
+    RealtimeService.disconnectUser(userId);
+    logger.info(`Evicted chat user cache and disconnected active sockets for user ${userId}`);
 };
 
 /**

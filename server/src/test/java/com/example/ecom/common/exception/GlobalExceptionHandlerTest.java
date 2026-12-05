@@ -59,6 +59,17 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("AccountStatusException returns 401 when account is disabled or locked")
+    void handleAccountStatusException_returns401() {
+        var ex = new org.springframework.security.authentication.DisabledException("User is disabled");
+
+        ResponseEntity<?> response = handler.handleAccountStatusException(ex);
+
+        assertEquals(HttpStatusCode.valueOf(401), response.getStatusCode());
+        assertNotNull(response.getBody());
+    }
+
+    @Test
     @DisplayName("InvalidAccessTokenException returns 401 with generic access token message")
     void handleAccessTokenInvalid_always_returns401WithGenericMessage() {
         InvalidAccessTokenException ex = new InvalidAccessTokenException("Token expired at 2024-01-01");

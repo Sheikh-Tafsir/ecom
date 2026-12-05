@@ -56,10 +56,11 @@ class CustomUserDetailsTest {
         UUID userId = UUID.fromString("01927d6c-3caf-7dfa-7ab4-e5f607182930");
         SimpleGrantedAuthority authority = new SimpleGrantedAuthority("admin:access");
 
-        CustomUserDetails details = new CustomUserDetails(userId, "admin@example.com", true, List.of(authority));
+        CustomUserDetails details = new CustomUserDetails(userId, "admin@example.com", "secret-hash", true, List.of(authority));
 
         assertEquals(userId, details.getId());
         assertEquals("admin@example.com", details.getEmail());
+        assertEquals("secret-hash", details.getPassword());
         assertTrue(details.isActive());
         assertEquals(1, details.getAuthorities().size());
         assertTrue(details.isEnabled());

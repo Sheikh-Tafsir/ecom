@@ -1,6 +1,6 @@
 const {ACCESS_TOKEN_REQUIRED, ACCESS_TOKEN_INVALID} = require("../utils/Messages");
 const {parseAccessToken} = require("../service/JwtService");
-const CacheService = require("../service/CacheService");
+const {ensureTokenNotRevoked, TokenRevocationError} = require("../service/TokenRevocationService");
 const {logger} = require("../config/logger");
 
 const socketAuthMiddleware = async (socket, next) => {
@@ -20,42 +20,23 @@ const socketAuthMiddleware = async (socket, next) => {
         }
 
         const user = parseAccessToken(token);
-        const jti = user.jti;
-
-        // Check if token JTI is blacklisted/revoked in cache
-        const cacheKey = `${process.env.REVOKED_TOKENS_PREFIX}${jti}`;
-
-        try {
-            const isBlacklisted = await CacheService.getOrThrow(cacheKey);
-            if (isBlacklisted) {
-                logger.warn(`Access token JTI: ${jti} is revoked/blacklisted for socket connection`);
-                // Use "Unauthorized" so client connect_error handler triggers token refresh retry
-                const error = new Error("Unauthorized");
-                error.data = {
-                    status: 401,
-                    error: ACCESS_TOKEN_INVALID
-                };
-                return next(error);
-            }
-        } catch (cacheErr) {
-            // Fail closed: deny socket connection when we cannot verify token revocation status.
-            logger.error(`Cache error checking revoked tokens blacklist for JTI ${jti} (socket):`, cacheErr.message);
-
-            const error = new Error('Service temporarily unavailable — unable to verify token status');
-            error.data = {
-                status: 503,
-                error: 'Service temporarily unavailable'
-            };
-
-            return next(error);
-        }
+        await ensureTokenNotRevoked(user, 'socket');
 
         socket.user = user;
         socket.data.user = socket.user;
 
         next();
     } catch (err) {
-        logger.error("Invalid access token:", err.message);
+        if (err instanceof TokenRevocationError && err.status === 503) {
+            const error = new Error(err.message);
+            error.data = {
+                status: 503,
+                error: 'Service temporarily unavailable'
+            };
+            return next(error);
+        }
+
+        logger.error("Invalid or revoked socket access token:", err.message);
 
         // Use "Unauthorized" so client connect_error handler triggers token refresh retry
         const error = new Error("Unauthorized");

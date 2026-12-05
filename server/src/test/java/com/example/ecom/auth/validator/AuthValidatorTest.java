@@ -1,6 +1,7 @@
 package com.example.ecom.auth.validator;
 
 import com.example.ecom.auth.dto.SignupRequest;
+import com.example.ecom.auth.dto.VerifyForgetPasswordOtpRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class AuthValidatorTest {
     }
 
     @Test
-    @DisplayName("Should reject when password and confirmPassword do not match")
+    @DisplayName("Should reject confirmPassword when password and confirmPassword do not match on signup")
     void validateSignup_mismatchedPasswords_rejectsWithError() {
         SignupRequest request = new SignupRequest("Jane Doe", "jane@example.com",
                 "Str0ngP@ss", "DifferentP@ss");
@@ -49,9 +50,21 @@ class AuthValidatorTest {
         authValidator.validateSignup(request, errors);
 
         assertTrue(errors.hasErrors());
-        assertNotNull(errors.getFieldError("newPassword"));
+        assertNotNull(errors.getFieldError("confirmPassword"));
         assertEquals("error.password.confirm.password.not.match",
-                errors.getFieldError("newPassword").getCode());
+                errors.getFieldError("confirmPassword").getCode());
+    }
+
+    @Test
+    @DisplayName("Should reject confirmPassword when password and confirmPassword do not match on reset")
+    void validateForgetPassword_mismatchedPasswords_rejectsWithError() {
+        VerifyForgetPasswordOtpRequest request = new VerifyForgetPasswordOtpRequest(
+                "jane@example.com", 123456, "Str0ngP@ss", "DifferentP@ss");
+
+        authValidator.validateForgetPassword(request, errors);
+
+        assertTrue(errors.hasErrors());
+        assertNotNull(errors.getFieldError("confirmPassword"));
     }
 
     // ========== validatePasswords ==========

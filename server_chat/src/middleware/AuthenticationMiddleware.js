@@ -1,8 +1,8 @@
 const {ACCESS_TOKEN_REQUIRED, ACCESS_TOKEN_INVALID} = require('../utils/Messages');
 const RuntimeError = require("../common/RuntimeError");
-const CacheService = require("../service/CacheService");
 const {logger} = require("../config/logger");
 const {parseAccessToken} = require("../service/JwtService");
+const {ensureTokenNotRevoked, TokenRevocationError} = require("../service/TokenRevocationService");
 const REQUEST_ID_HEADER = "X-Request-Id";
 const AUTHORIZATION_HEADER = "Authorization";
 
@@ -18,29 +18,22 @@ const AuthenticationMiddleware = async (req, res, next) => {
 
     const token = authHeader.split(' ')[1];
 
+    let decoded;
     try {
-        const decoded = parseAccessToken(token);
-        const jti = decoded.jti;
+        decoded = parseAccessToken(token);
+    } catch (err) {
+        logger.error("Invalid or expired JWT token", err);
+        return next(new RuntimeError(401, ACCESS_TOKEN_INVALID));
+    }
 
-        // Check if token JTI is blacklisted/revoked in cache
-        const cacheKey = `${process.env.REVOKED_TOKENS_PREFIX}${jti}`;
-
-        try {
-            const isBlacklisted = await CacheService.getOrThrow(cacheKey);
-            if (isBlacklisted) {
-                logger.warn(`Access token JTI: ${jti} is revoked/blacklisted`);
-                return next(new RuntimeError(401, ACCESS_TOKEN_INVALID));
-            }
-        } catch (cacheErr) {
-            // Fail closed: deny access when we cannot verify token revocation status.
-            logger.error(`Cache error checking revoked tokens blacklist for JTI ${jti}:`, cacheErr.message);
-            return next(new RuntimeError(503, 'Service temporarily unavailable — unable to verify token status'));
-        }
-
+    try {
+        await ensureTokenNotRevoked(decoded, 'HTTP');
         req.user = decoded;
         next();
     } catch (err) {
-        logger.error("Invalid or expired JWT token", err);
+        if (err instanceof TokenRevocationError) {
+            return next(new RuntimeError(err.status, err.status === 503 ? err.message : ACCESS_TOKEN_INVALID));
+        }
         return next(new RuntimeError(401, ACCESS_TOKEN_INVALID));
     }
 };

@@ -84,45 +84,94 @@ public class AuthenticationFilter implements WebFilter {
             Claims claims = jwtService.parseAccessTokenClaims(token);
             String jti = claims.getId();
 
-            // 1. Check local cache first to avoid Redis traffic
+            // 1. Check local cache first for individual JTI revocation
             Boolean cachedStatus = blacklistStatusCache.getIfPresent(jti);
-            if (cachedStatus != null) {
-                if (Boolean.TRUE.equals(cachedStatus)) {
-                    log.warn("Access token JTI: {} is revoked/blacklisted (local cache hit)", jti);
-                    return ResponseUtils.error(exchange, HttpStatus.UNAUTHORIZED, "Access token has been revoked");
-                }
-                return proceedWithAuthentication(exchange, chain, claims);
+            if (Boolean.TRUE.equals(cachedStatus)) {
+                log.warn("Access token JTI: {} is revoked/blacklisted (local cache hit)", jti);
+                return passOrReject(exchange, chain, HttpStatus.UNAUTHORIZED, "Access token has been revoked");
             }
 
-            // 2. Query Redis if not in local cache
-            String cacheKey = revokedTokensPrefix + jti;
-            return reactiveStringRedisTemplate.hasKey(cacheKey)
-                    .map(Optional::of)
-                    .onErrorResume(e -> {
-                        // Fail closed: deny access when we cannot verify token revocation status.
-                        // Allowing a potentially revoked token through is a security risk.
-                        log.error("Redis error checking revoked tokens blacklist for JTI {}: {}", jti, e.getMessage());
-                        return Mono.just(Optional.<Boolean>empty());
-                    })
-                    .flatMap(optBlacklisted -> {
-                        if (optBlacklisted.isEmpty()) {
-                            return ResponseUtils.error(exchange, HttpStatus.SERVICE_UNAVAILABLE,
-                                    "Service temporarily unavailable — unable to verify token status");
-                        }
+            Mono<Boolean> jtiCheck = cachedStatus != null
+                    ? Mono.just(false)
+                    : checkJtiBlacklisted(jti);
 
-                        boolean isBlacklisted = optBlacklisted.get();
-                        // Populate local cache only on successful Redis check
-                        blacklistStatusCache.put(jti, isBlacklisted);
-
+            return jtiCheck
+                    .flatMap(isBlacklisted -> {
                         if (isBlacklisted) {
                             log.warn("Access token JTI: {} is revoked/blacklisted", jti);
-                            return ResponseUtils.error(exchange, HttpStatus.UNAUTHORIZED, "Access token has been revoked");
+                            return passOrReject(exchange, chain, HttpStatus.UNAUTHORIZED, "Access token has been revoked");
                         }
-                        return proceedWithAuthentication(exchange, chain, claims);
-                    });
+                        return checkUserRevoked(claims)
+                                .flatMap(isUserRevoked -> {
+                                    if (isUserRevoked) {
+                                        log.warn("Session revoked for user {}", claims.getSubject());
+                                        return passOrReject(exchange, chain, HttpStatus.UNAUTHORIZED, "Session has been revoked");
+                                    }
+                                    return proceedWithAuthentication(exchange, chain, claims);
+                                });
+                    })
+                    .onErrorResume(RedisUnavailableException.class, e ->
+                            ResponseUtils.error(exchange, HttpStatus.SERVICE_UNAVAILABLE,
+                                    "Service temporarily unavailable — unable to verify token status")
+                    );
         } catch (Exception e) {
             log.error("Invalid or expired JWT token: {}", e.getMessage());
-            return ResponseUtils.error(exchange, HttpStatus.UNAUTHORIZED, "Invalid or expired access token");
+            return passOrReject(exchange, chain, HttpStatus.UNAUTHORIZED, "Invalid or expired access token");
+        }
+    }
+
+    private Mono<Boolean> checkJtiBlacklisted(String jti) {
+        String cacheKey = revokedTokensPrefix + jti;
+        return reactiveStringRedisTemplate.hasKey(cacheKey)
+                .doOnNext(isBlacklisted -> blacklistStatusCache.put(jti, isBlacklisted))
+                .onErrorMap(e -> {
+                    log.error("Redis error checking revoked tokens blacklist for JTI {}: {}", jti, e.getMessage());
+                    return new RedisUnavailableException(e);
+                });
+    }
+
+    private Mono<Boolean> checkUserRevoked(Claims claims) {
+        String userId = claims.getSubject();
+        var valueOps = reactiveStringRedisTemplate.opsForValue();
+        if (!StringUtils.hasText(userId) || valueOps == null) {
+            return Mono.just(false);
+        }
+
+        return valueOps.get(revokedTokensPrefix + "user:" + userId)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty())
+                .onErrorMap(e -> {
+                    log.error("Redis error checking user revocation for user {}: {}", userId, e.getMessage());
+                    return new RedisUnavailableException(e);
+                })
+                .map(optVal -> {
+                    if (optVal.isEmpty()) {
+                        return false;
+                    }
+                    try {
+                        long revokedAtMilli = Long.parseLong(optVal.get().trim());
+                        Long iatMs = claims.get("iatMs", Long.class);
+                        long tokenIssuedAt = iatMs != null
+                                ? iatMs
+                                : (claims.getIssuedAt() != null ? claims.getIssuedAt().getTime() : 0L);
+                        return tokenIssuedAt <= revokedAtMilli;
+                    } catch (NumberFormatException ignored) {
+                        return false;
+                    }
+                });
+    }
+
+    private Mono<Void> passOrReject(ServerWebExchange exchange, WebFilterChain chain, HttpStatus status, String message) {
+        String path = exchange.getRequest().getURI().getPath();
+        if (path != null && (path.endsWith("/logout") || path.contains("/auth/logout"))) {
+            return chain.filter(exchange);
+        }
+        return ResponseUtils.error(exchange, status, message);
+    }
+
+    private static final class RedisUnavailableException extends RuntimeException {
+        RedisUnavailableException(Throwable cause) {
+            super(cause);
         }
     }
 
@@ -131,7 +180,7 @@ public class AuthenticationFilter implements WebFilter {
 
         if (!userDetails.isEnabled()) {
             log.warn("User is not active: {}", userDetails.getEmail());
-            return ResponseUtils.error(exchange, HttpStatus.UNAUTHORIZED, "User account is inactive");
+            return passOrReject(exchange, chain, HttpStatus.UNAUTHORIZED, "User account is inactive");
         }
 
         UsernamePasswordAuthenticationToken authentication =

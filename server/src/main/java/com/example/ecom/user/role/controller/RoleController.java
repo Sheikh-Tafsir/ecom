@@ -25,7 +25,7 @@ public class RoleController {
 
     @GetMapping("/permissions")
     public ResponseEntity<ApiResponse<com.example.ecom.common.enums.Permission[]>> getPermissions() {
-        return ResponseUtils.ok(com.example.ecom.common.enums.Permission.values(), messageService.get("successfully.found", "Permissions"));
+        return ResponseUtils.ok(roleService.findAllPermissions(), messageService.get("successfully.found", "Permissions"));
     }
 
     @GetMapping

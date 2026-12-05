@@ -14,6 +14,7 @@ import com.example.ecom.common.enums.UserStatus;
 import com.example.ecom.user.user.model.User;
 import com.example.ecom.common.service.MessageService;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -21,6 +22,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -111,19 +114,40 @@ public class UserService {
     @Transactional
     public void update(UUID id, UpdateUserRequest request) {
         User user = findByIdHelper(id);
+        UUID currentUserId = getCurrentUserId();
 
         if (request.roles() != null && !request.roles().isEmpty()) {
             Set<Role> roles = request.roles().stream()
-                    .map(roleService::findByName)
+                    .map(roleName -> {
+                        Role role = roleService.findByName(roleName);
+                        if (role == null) {
+                            throw new ValidationException("Role not found: " + roleName);
+                        }
+                        return role;
+                    })
                     .collect(Collectors.toSet());
+
+            if (id.equals(currentUserId)) {
+                boolean retainsSuperAdmin = roles.stream()
+                        .anyMatch(r -> r.getPermissions() != null && r.getPermissions().contains(Permission.SUPER_ADMIN_ACCESS));
+                if (!retainsSuperAdmin) {
+                    throw new ValidationException("You cannot remove SUPER_ADMIN_ACCESS from your own account");
+                }
+            }
+
             user.setRoles(roles);
             authTokenService.revokeAllForUser(id);
         }
 
         if (request.status() != null) {
             UserStatus newStatus = UserStatus.fromValue(request.status());
+            if (id.equals(currentUserId) && newStatus != UserStatus.ACTIVE) {
+                throw new ValidationException("You cannot deactivate or suspend your own account");
+            }
             user.setStatus(newStatus);
-            if (newStatus != UserStatus.ACTIVE) {
+            if (newStatus == UserStatus.ACTIVE) {
+                user.setDeleted(false);
+            } else {
                 authTokenService.revokeAllForUser(id);
             }
         }
@@ -139,6 +163,9 @@ public class UserService {
     })
     @Transactional
     public void delete(UUID id) {
+        if (id.equals(getCurrentUserId())) {
+            throw new ValidationException("You cannot delete your own account");
+        }
         delete(findByIdHelper(id), DELETED);
         publishUserChanged(id);
     }
@@ -150,8 +177,19 @@ public class UserService {
     })
     @Transactional
     public void banned(UUID id) {
+        if (id.equals(getCurrentUserId())) {
+            throw new ValidationException("You cannot ban your own account");
+        }
         delete(findByIdHelper(id), BANNED);
         publishUserChanged(id);
+    }
+
+    private UUID getCurrentUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof CustomUserDetails details) {
+            return details.getId();
+        }
+        return null;
     }
 
     private void publishUserChanged(UUID id) {

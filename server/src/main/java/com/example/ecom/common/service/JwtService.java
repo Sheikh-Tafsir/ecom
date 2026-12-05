@@ -47,6 +47,7 @@ public class JwtService {
                 .claim("email", user.getEmail())
                 .claim("status", user.getStatus())
                 .claim("permissions", user.getPermissionValues())
+                .claim("iatMs", System.currentTimeMillis())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + Duration.ofSeconds(accessTokenValidity).toMillis()))
                 .signWith(accessTokenSecret)

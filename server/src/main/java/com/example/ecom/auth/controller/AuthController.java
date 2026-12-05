@@ -105,7 +105,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<Void>> verifyForgetPasswordOtp(@Valid @RequestBody VerifyForgetPasswordOtpRequest request,
                                                                     BindingResult bindingResult) {
 
-        authValidator.validatePasswords(request.password(), request.confirmPassword(), bindingResult);
+        authValidator.validateForgetPassword(request, bindingResult);
         checkErrors(bindingResult);
 
         authService.verifyForgetPasswordOtp(request);

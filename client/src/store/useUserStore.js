@@ -2,52 +2,58 @@ import {create} from "zustand";
 import {
     hasSessionHint,
     saveAccessToken,
-    removeAccessToken
+    removeAccessToken,
+    subscribeAuthChange,
 } from "@/utils/AuthUtils";
 import {logout, refreshAccessToken} from "@/services/http/Axios.js";
 import {useCartStore} from "@/store/useCartStore.js";
 
-export const useUserStore = create((set, get) => ({
-    user: null,
-    isLoading: true,
+export const useUserStore = create((set, get) => {
+    subscribeAuthChange((decodedUser) => {
+        set({user: decodedUser});
+    });
 
-    init: async () => {
-        if (!hasSessionHint()) {
-            set({user: null, isLoading: false});
-            return;
-        }
+    return {
+        user: null,
+        isLoading: true,
 
-        try {
-            const token = await refreshAccessToken();
-            set({user: saveAccessToken(token), isLoading: false});
-        } catch (err) {
-            console.error("Initial token refresh failed:", err);
-            if (err.response?.status === 401 || err.response?.status === 403) {
-                removeAccessToken();
+        init: async () => {
+            if (!hasSessionHint()) {
+                set({user: null, isLoading: false});
+                return;
             }
-            set({user: null, isLoading: false});
-        }
-    },
 
-    socket: null,
+            try {
+                const token = await refreshAccessToken();
+                set({user: saveAccessToken(token), isLoading: false});
+            } catch (err) {
+                console.error("Initial token refresh failed:", err);
+                if (err.response?.status === 401 || err.response?.status === 403) {
+                    removeAccessToken();
+                }
+                set({user: null, isLoading: false});
+            }
+        },
 
-    setSocket: (socket) => set({socket}),
+        socket: null,
 
-    login: (token) => {
-        set({user: saveAccessToken(token)});
-    },
+        setSocket: (socket) => set({socket}),
 
-    logout: async () => {
-        const {socket, setSocket} = get();
-        if (socket) {
-            socket.disconnect();
-            setSocket(null);
-        }
+        login: (token) => {
+            set({user: saveAccessToken(token)});
+        },
 
-        await logout()
-        removeAccessToken();
-        useCartStore.getState().clearCart();
-        set({user: null});
-    },
-}));
+        logout: async () => {
+            const {socket, setSocket} = get();
+            if (socket) {
+                socket.disconnect();
+                setSocket(null);
+            }
 
+            await logout();
+            removeAccessToken();
+            useCartStore.getState().clearCart();
+            set({user: null});
+        },
+    };
+});

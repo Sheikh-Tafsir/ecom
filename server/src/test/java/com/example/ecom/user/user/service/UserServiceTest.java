@@ -13,6 +13,7 @@ import com.example.ecom.user.user.dto.UserResponse;
 import com.example.ecom.user.user.dto.UserSearchResponse;
 import com.example.ecom.user.user.repository.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ValidationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -432,6 +433,34 @@ class UserServiceTest {
         userService.deleteNotVerifiedUsers();
 
         verify(userRepository).deleteNotVerifiedBefore(eq(UserStatus.NOT_VERIFIED), any(java.time.Instant.class));
+    }
+
+    @Test
+    @DisplayName("update should throw ValidationException when unknown role name is supplied")
+    void update_unknownRole_throwsValidationException() {
+        UpdateUserRequest request = new UpdateUserRequest(Set.of("NonExistent"), null);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(roleService.findByName("NonExistent")).thenReturn(null);
+
+        assertThrows(ValidationException.class, () -> userService.update(userId, request));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("update should clear deleted flag when reactivating user to ACTIVE")
+    void update_withActiveStatus_clearsDeletedFlag() {
+        user.setStatus(UserStatus.BANNED);
+        user.setDeleted(true);
+        UpdateUserRequest request = new UpdateUserRequest(null, "Active");
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenReturn(user);
+
+        userService.update(userId, request);
+
+        assertEquals(UserStatus.ACTIVE, user.getStatus());
+        assertFalse(user.getDeleted());
     }
 
     @Test

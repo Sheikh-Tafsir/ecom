@@ -37,6 +37,7 @@ class CustomUserDetailsServiceTest {
         User user = new User();
         user.setId(userId);
         user.setEmail("active@example.com");
+        user.setPassword("$2a$10$encodedHash");
         user.setStatus(UserStatus.ACTIVE);
 
         Role role = new Role();
@@ -51,6 +52,7 @@ class CustomUserDetailsServiceTest {
         assertNotNull(userDetails);
         assertEquals(userId, userDetails.getId());
         assertEquals("active@example.com", userDetails.getEmail());
+        assertEquals("$2a$10$encodedHash", userDetails.getPassword());
         assertTrue(userDetails.isEnabled());
         assertTrue(userDetails.isActive());
         assertEquals(1, userDetails.getAuthorities().size());

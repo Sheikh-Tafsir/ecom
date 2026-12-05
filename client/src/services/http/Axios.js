@@ -156,26 +156,37 @@ const refreshAccessToken = async () => {
     }
 };
 
+let logoutPromise = null;
+
 const logout = async () => {
-    try {
-        const token = getAccessToken();
-        const headers = token ? {Authorization: `Bearer ${token}`} : {};
-
-        await PublicAxios.post("/auth/logout", {}, {headers});
-    } catch (error) {
-        console.error("Logout failed:", error);
-    } finally {
-        removeAccessToken();
-        removeCart();
-
-        isRefreshing = false;
-        refreshSubscribers = [];
-
-        // Notify other tabs to logout immediately
-        authChannel.postMessage({type: 'logout'});
-
-        window.location.replace("/");
+    if (logoutPromise) {
+        return logoutPromise;
     }
+
+    logoutPromise = (async () => {
+        try {
+            const token = getAccessToken();
+            const headers = token ? {Authorization: `Bearer ${token}`} : {};
+
+            await PublicAxios.post("/auth/logout", {}, {headers});
+        } catch (error) {
+            console.error("Logout failed:", error);
+        } finally {
+            removeAccessToken();
+            removeCart();
+
+            isRefreshing = false;
+            refreshSubscribers = [];
+            logoutPromise = null;
+
+            // Notify other tabs to logout immediately
+            authChannel.postMessage({type: 'logout'});
+
+            window.location.replace("/");
+        }
+    })();
+
+    return logoutPromise;
 };
 
 // Listen for logout from other tabs

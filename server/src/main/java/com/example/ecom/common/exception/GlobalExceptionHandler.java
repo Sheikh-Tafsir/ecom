@@ -8,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -54,6 +55,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleIllegalArgumentException(BadCredentialsException ex) {
         log.error("Authentication credentials invalid: {}", ex.getMessage());
         return error("Invalid credentials", HttpStatusCode.valueOf(401));
+    }
+
+    @ExceptionHandler(AccountStatusException.class)
+    public ResponseEntity<?> handleAccountStatusException(AccountStatusException ex) {
+        log.error("Account status prevents authentication: {}", ex.getMessage());
+        return error("Account is not active", HttpStatusCode.valueOf(401));
     }
 
     @ExceptionHandler(InvalidAccessTokenException.class)

@@ -30,7 +30,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @EntityGraph(attributePaths = {"roles"})
     @Query("""
                 SELECT DISTINCT u FROM User u
-                JOIN u.roles r
+                LEFT JOIN u.roles r
                 WHERE (:name IS NULL OR u.name ILIKE CONCAT('%', CAST(:name AS string), '%'))
                   AND (:role IS NULL OR r = :role)
                   AND (:status IS NULL OR u.status = :status)
@@ -71,4 +71,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
               AND u.status = 'ACTIVE'
             """)
     List<User> findActiveUsersWithPermissions(@Param("permissions") Set<Permission> permissions);
+
+    @Query("""
+            SELECT DISTINCT u.id FROM User u
+            JOIN u.roles r
+            WHERE r.id = :roleId
+            """)
+    List<UUID> findUserIdsByRoleId(@Param("roleId") UUID roleId);
 }

@@ -220,6 +220,28 @@ class RoleServiceTest {
         verify(roleRepository, never()).delete(any());
     }
 
+    @Test
+    @DisplayName("delete should reject built-in system role deletion")
+    void delete_systemRole_throwsValidationException() {
+        assertThrows(ValidationException.class, () -> roleService.delete(RoleService.USER_ROLE_ID));
+        verify(roleRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("update should prevent renaming built-in system roles or removing SUPER_ADMIN_ACCESS")
+    void update_systemRoleRestrictions_throwsValidationException() {
+        Role sysRole = new Role();
+        sysRole.setId(RoleService.SUPER_ADMIN_ROLE_ID);
+        sysRole.setName("Super Admin");
+        sysRole.setPermissions(Set.of(Permission.SUPER_ADMIN_ACCESS));
+        when(roleRepository.findById(RoleService.SUPER_ADMIN_ROLE_ID)).thenReturn(Optional.of(sysRole));
+
+        assertThrows(ValidationException.class,
+                () -> roleService.update(RoleService.SUPER_ADMIN_ROLE_ID, "Renamed", Set.of(Permission.SUPER_ADMIN_ACCESS)));
+        assertThrows(ValidationException.class,
+                () -> roleService.update(RoleService.SUPER_ADMIN_ROLE_ID, "Super Admin", Set.of(Permission.ADMIN_ACCESS)));
+    }
+
     // ── findByName ──────────────────────────────────────────────
 
     @Test

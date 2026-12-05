@@ -193,4 +193,39 @@ class AuthenticationFilterTest {
         verify(filterChain).doFilter(request, response);
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
+
+    @Test
+    @DisplayName("Same-second fresh token carrying iatMs after revocation timestamp should be accepted")
+    void doFilter_whenTokenHasIatMsAfterRevocationInSameSecond_permitsRequest() throws ServletException, IOException {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/profile");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer fresh-same-sec-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        long truncatedSecMilli = 1_000_000_000L;
+        long userRevokedAtMilli = 1_000_000_300L;
+        long tokenIatMs = 1_000_000_700L;
+
+        UUID userId = UUID.fromString("00000000-0000-0000-0000-000000000099");
+
+        when(jwtService.parseAccessTokenClaims("fresh-same-sec-token")).thenReturn(claims);
+        when(claims.getId()).thenReturn("jti-same-sec");
+        when(claims.getSubject()).thenReturn(userId.toString());
+        when(claims.getIssuedAt()).thenReturn(new Date(truncatedSecMilli));
+        when(claims.get("iatMs", Long.class)).thenReturn(tokenIatMs);
+        when(claims.get("email", String.class)).thenReturn("user@example.com");
+        when(claims.get("status", String.class)).thenReturn("ACTIVE");
+        when(claims.get("permissions", List.class)).thenReturn(List.of("READ"));
+
+        Cache.ValueWrapper userRevocationWrapper = mock(Cache.ValueWrapper.class);
+        when(userRevocationWrapper.get()).thenReturn(userRevokedAtMilli);
+
+        when(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS)).thenReturn(revokedTokensCache);
+        when(revokedTokensCache.get("jti-same-sec")).thenReturn(null);
+        when(revokedTokensCache.get("user:" + userId)).thenReturn(userRevocationWrapper);
+
+        authenticationFilter.doFilterInternal(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+    }
 }

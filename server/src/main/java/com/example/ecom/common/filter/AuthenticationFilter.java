@@ -130,11 +130,16 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         Long revokedAtMilli = parseRevocationTimestamp(wrapper.get());
         if (revokedAtMilli == null) return false;
 
-        Date issuedAt = claims.getIssuedAt();
-        if (issuedAt != null && issuedAt.getTime() > revokedAtMilli) return false;
+        Long iatMs = claims.get("iatMs", Long.class);
+        if (iatMs != null) {
+            if (iatMs > revokedAtMilli) return false;
+        } else {
+            Date issuedAt = claims.getIssuedAt();
+            if (issuedAt != null && issuedAt.getTime() > revokedAtMilli) return false;
+        }
 
-        log.warn("Access token for user {} (issuedAt={}) predates revocation timestamp {}",
-                userId, issuedAt, revokedAtMilli);
+        log.warn("Access token for user {} (iatMs={}, issuedAt={}) predates revocation timestamp {}",
+                userId, iatMs, claims.getIssuedAt(), revokedAtMilli);
         SecurityContextHolder.clearContext();
         passOrReject(request, response, chain, "Session has been revoked");
         return true;

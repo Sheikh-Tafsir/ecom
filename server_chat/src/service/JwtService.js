@@ -12,7 +12,7 @@ const verifyToken = (token, secret) => {
     const decoded = jwt.verify(
         token,
         secret,
-        { algorithms: ['HS256', 'HS384', 'HS512'] }
+        { algorithms: ['HS256', 'HS384', 'HS512'], clockTolerance: 60 }
     );
 
     if (!decoded.jti) {
