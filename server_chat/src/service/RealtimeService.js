@@ -1,5 +1,5 @@
 const { logger } = require('../config/logger');
-const { chatRoom, userRoom, permRoom, ADMIN_ROOM } = require('../constants/room.constants');
+const { chatRoom, orderRoom, userRoom, permRoom, ADMIN_ROOM } = require('../constants/room.constants');
 const {
     MESSAGE_RECEIVE_EVENT,
     CHAT_UPDATED_EVENT,
@@ -52,6 +52,19 @@ class RealtimeService {
     emitToChat(chatId, event, payload) {
         if (!this._io) return false;
         this._io.to(chatRoom(chatId)).emit(event, payload);
+        return true;
+    }
+
+    /**
+     * Emit an event to a specific order tracking room.
+     * @param {string} orderId - Target order ID
+     * @param {string} event - Event name
+     * @param {any} payload - Event data payload
+     * @returns {boolean} True if emitted, false if io is unavailable
+     */
+    emitToOrder(orderId, event, payload) {
+        if (!this._io || !orderId) return false;
+        this._io.to(orderRoom(orderId)).emit(event, payload);
         return true;
     }
 
@@ -244,6 +257,26 @@ class RealtimeService {
     }
 
     /**
+     * Join a socket to an order tracking room.
+     * @param {import('socket.io').Socket} socket
+     * @param {string} orderId
+     */
+    joinOrderRoom(socket, orderId) {
+        if (!socket || !orderId) return;
+        socket.join(orderRoom(orderId));
+    }
+
+    /**
+     * Remove a socket from an order tracking room.
+     * @param {import('socket.io').Socket} socket
+     * @param {string} orderId
+     */
+    leaveOrderRoom(socket, orderId) {
+        if (!socket || !orderId) return;
+        socket.leave(orderRoom(orderId));
+    }
+
+    /**
      * Check if a socket has joined a chat room.
      * @param {import('socket.io').Socket} socket
      * @param {string} chatId
@@ -269,6 +302,17 @@ class RealtimeService {
     /* =========================================================================
      * CONNECTION & SOCKET QUERIES
      * ========================================================================= */
+
+    /**
+     * Forcefully disconnect all active sockets belonging to a user (e.g. on ban or role change).
+     * @param {string} userId
+     * @returns {boolean} True if disconnect was dispatched, false if io or userId unavailable
+     */
+    disconnectUser(userId) {
+        if (!this._io || !userId) return false;
+        this._io.in(userRoom(userId)).disconnectSockets(true);
+        return true;
+    }
 
     /**
      * Fetch distinct user IDs currently connected to this server/cluster.

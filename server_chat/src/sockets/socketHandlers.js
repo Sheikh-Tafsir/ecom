@@ -12,6 +12,7 @@ const {setupPresenceHandler, startPresenceHeartbeat} = require('./socketPresence
 const setupTypingHandler = require('./socketTypingHandler');
 const { initNotificationSubscriber } = require('./socketNotificationHandler');
 const { initUserUpdateSubscriber } = require('./socketUserUpdateHandler');
+const { setupOrderTrackingHandlers, initOrderTrackingSubscriber } = require('./socketOrderTrackingHandler');
 
 module.exports = (server) => {
     const allowedOrigins = process.env.CORS_ALLOWED_ORIGINS;
@@ -35,6 +36,9 @@ module.exports = (server) => {
     // Initialize user-update subscriber for chat user cache eviction
     initUserUpdateSubscriber();
 
+    // Initialize live order tracking subscriber (status & courier location updates)
+    initOrderTrackingSubscriber(io);
+
     // Auth middleware
     io.use(socketAuthMiddleware);
 
@@ -47,17 +51,15 @@ module.exports = (server) => {
         });
 
         try {
-            // Connection handling
-            await socketConnectionHandler(io, socket);
-
-            // Chat room handlers (join/leave active conversations)
+            // Register synchronous socket event listeners before async connect hooks
+            // so client emits immediately after 'connect' are never missed.
             socketChatRoomHandlers(io, socket);
-
-            // Presence query handler
             setupPresenceHandler(io, socket);
-
-            // Typing handler
             setupTypingHandler(io, socket);
+            setupOrderTrackingHandlers(io, socket);
+
+            // Connection handling (room joins, presence TTL, user cache warmup)
+            await socketConnectionHandler(io, socket);
         } catch (err) {
             logger.error(`Socket connection setup failed for ${socket?.id}:`, err.message);
         }

@@ -12,6 +12,7 @@ const PRESENCE_TTL = 120;         // 2 minutes
 // Redis Pub/Sub channels (must match Java Main Server constants)
 const NOTIFICATION_CHANNEL = 'ecom:notifications';
 const USER_UPDATES_CHANNEL = 'ecom:user-updates';
+const ORDER_TRACKING_CHANNEL = 'ecom:order-tracking';
 
 module.exports = {
     USER_CACHE_PREFIX,
@@ -23,4 +24,5 @@ module.exports = {
     PRESENCE_TTL,
     NOTIFICATION_CHANNEL,
     USER_UPDATES_CHANNEL,
+    ORDER_TRACKING_CHANNEL,
 };

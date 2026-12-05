@@ -15,6 +15,12 @@ import static com.example.ecom.common.utils.Utils.isEmpty;
 public class OrderValidator {
 
     public void validate(CreateOrderRequest request, Errors errors) {
+        if ((request.deliveryLat() == null) != (request.deliveryLng() == null)) {
+            errors.rejectValue("deliveryLat", "error.order.location.incomplete",
+                    "Both delivery latitude and longitude must be provided together");
+            return;
+        }
+
         if (isEmpty(request.items())) {
             return;
         }

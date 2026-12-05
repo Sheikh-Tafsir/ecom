@@ -53,6 +53,9 @@ class OrderServiceTest {
     @Mock
     private com.example.ecom.common.service.mail.MailEventPublisher mailEventPublisher;
 
+    @Mock
+    private OrderTrackingService orderTrackingService;
+
     @InjectMocks
     private OrderService orderService;
 

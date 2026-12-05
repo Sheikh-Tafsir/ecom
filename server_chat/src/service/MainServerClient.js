@@ -71,6 +71,32 @@ class MainServerClient {
             return [];
         }
     }
+
+    /**
+     * Verify whether a user is authorized to subscribe to live tracking for an order.
+     * Fails closed (false) on errors.
+     * @param {string} orderId - Order UUID
+     * @param {string} userId - Requesting user UUID
+     * @returns {Promise<boolean>}
+     */
+    async checkOrderTrackingAccess(orderId, userId) {
+        if (!orderId || !userId) {
+            return false;
+        }
+
+        try {
+            const url = `${this.baseUrl}/internal/orders/${encodeURIComponent(orderId)}/tracking-access`;
+            const response = await axios.get(url, {
+                params: { userId },
+                headers: this._buildHeaders(),
+                timeout: this.defaultTimeoutMs,
+            });
+            return Boolean(response.data?.data);
+        } catch (err) {
+            logger.warn(`MainServerClient: Failed tracking access check for order ${orderId}: ${err.message}`);
+            return false;
+        }
+    }
 }
 
 module.exports = new MainServerClient();

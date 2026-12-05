@@ -8,6 +8,7 @@ import com.example.ecom.common.service.MessageService;
 import com.example.ecom.common.utils.ResponseUtils;
 import com.example.ecom.order.dto.*;
 import com.example.ecom.order.service.OrderService;
+import com.example.ecom.order.service.OrderTrackingService;
 import com.example.ecom.order.validator.OrderValidator;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.PastOrPresent;
@@ -35,6 +36,8 @@ public class OrderController {
     private final OrderValidator orderValidator;
 
     private final OrderService orderService;
+
+    private final OrderTrackingService orderTrackingService;
 
     private final MessageService messageService;
 
@@ -88,5 +91,24 @@ public class OrderController {
 
         OrderResponse order = orderService.updateStatus(id, request, userDetails);
         return ResponseUtils.ok(order, messageService.get("successfully.updated", "Order"));
+    }
+
+    @GetMapping("/{id}/location")
+    public ResponseEntity<ApiResponse<OrderLocationResponse>> getCurrentLocation(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        OrderLocationResponse location = orderTrackingService.getCurrentLocation(id, userDetails);
+        return ResponseUtils.ok(location, messageService.get("successfully.found", "Order location"));
+    }
+
+    @PutMapping("/{id}/location")
+    public ResponseEntity<ApiResponse<OrderLocationResponse>> updateLocation(
+            @PathVariable UUID id,
+            @Valid @RequestBody OrderLocationRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        OrderLocationResponse location = orderTrackingService.updateCourierLocation(id, request, userDetails);
+        return ResponseUtils.ok(location, messageService.get("successfully.updated", "Order location"));
     }
 }

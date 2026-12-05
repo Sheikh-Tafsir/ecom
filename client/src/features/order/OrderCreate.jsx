@@ -1,69 +1,41 @@
-import {useNavigate} from "react-router-dom"
-import {Package, ChevronRight, ShieldCheck, Clock} from "lucide-react"
-import {useForm, Controller} from "react-hook-form"
-import {zodResolver} from "@hookform/resolvers/zod"
-import * as z from "zod"
-import {useMutation, useQueryClient} from "@tanstack/react-query"
+import {useState} from "react";
+import {Link} from "react-router-dom";
+import {Package, ChevronRight, ShieldCheck, Clock, ShoppingBag} from "lucide-react";
+import {useForm, Controller} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import * as z from "zod";
 
-import {Button} from "@/components/ui/button"
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
-import {Input} from "@/components/ui/input"
-import {Label} from "@/components/ui/label"
-import {Separator} from "@/components/ui/separator"
-import {useCartStore} from "@/store/useCartStore"
-import {useUserStore} from "@/store/useUserStore"
-import {AuthenticatedAxios} from "@/services/http/Axios"
-import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils"
-import {ButtonLoading} from "@/components/common/ButtonLoading"
-import InputError from "@/components/common/InputError.jsx"
-import FormField from "@/components/common/FormField"
+import {Button} from "@/components/ui/button";
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
+import {Input} from "@/components/ui/input";
+import {Label} from "@/components/ui/label";
+import {Separator} from "@/components/ui/separator";
+import {BackButton} from "@/components/common/BackButton";
+import LocationPickerMap from "@/components/common/map/LocationPickerMap";
+import {useCartStore} from "@/store/useCartStore";
+import {useUserStore} from "@/store/useUserStore";
+import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
+import {ButtonLoading} from "@/components/common/ButtonLoading";
+import InputError from "@/components/common/InputError.jsx";
+import FormField from "@/components/common/FormField";
 import {PAYMENT_METHOD} from "@/constants/order.constants";
-import {TOAST_TYPE} from "@/constants/app.constants";
+import {cn} from "@/lib/utils";
+import {alt, img, price} from "@/utils/DisplayUtils";
 import {
-    getOrderIdempotencyKey,
-    IDEMPOTENCY_HEADER,
     removeAllIdempotencyKeys,
     removeOrderIdempotencyKey,
-} from "@/utils/idempotencyUtil.js"
-import {createPayment} from "@/features/order/orderApi"
-import {toastify} from "@/common/toastify.js"
-import {cn} from "@/lib/utils"
-import {queryKeys} from "@/services/reactQuery/queryKeys"
-import {price} from "@/utils/DisplayUtils"
+    useCreateOrder,
+} from "./hooks/useOrders";
 
 const checkoutSchema = z.object({
     phone: z.string()
-        .min(11, 'Phone number must be 11 digits')
-        .max(11, 'Phone number must be 11 digits'),
-    address: z.string().min(5, 'Address must be at least 5 characters'),
-    paymentMethod: z.string().min(1, 'Please select a payment method'),
-})
-
-const createOrder = async (items, name, data, idempotencyKey) => {
-    try {
-        const response = await AuthenticatedAxios.post("/orders", {
-                items,
-                name,
-                ...data,
-            },
-            {
-                headers: {
-                    [IDEMPOTENCY_HEADER]: idempotencyKey,
-                },
-            }
-        );
-
-        return response.data.data;
-    } catch (error) {
-        toastify(TOAST_TYPE.ERROR, "Order placed Failed!");
-        throw error;
-    }
-};
+        .min(11, "Phone number must be 11 digits")
+        .max(11, "Phone number must be 11 digits"),
+    address: z.string().min(5, "Address must be at least 5 characters"),
+    paymentMethod: z.string().min(1, "Please select a payment method"),
+});
 
 export default function OrderCreate() {
-    const navigate = useNavigate();
-    const queryClient = useQueryClient();
-
     const {user} = useUserStore();
     const {cart, getCartTotal, clearCart} = useCartStore();
     const cartTotal = getCartTotal();
@@ -72,21 +44,26 @@ export default function OrderCreate() {
         register,
         handleSubmit,
         setError,
+        setValue,
+        getValues,
         control,
         reset,
         formState: {errors},
     } = useForm({
         resolver: zodResolver(checkoutSchema),
         defaultValues: {
-            phone: '',
-            address: '',
+            phone: "",
+            address: "",
             paymentMethod: PAYMENT_METHOD.CASH_ON_DELIVERY,
         },
     });
 
+    const [deliveryCoords, setDeliveryCoords] = useState(null);
+
     const cleanupAfterOrder = (preservePaymentKey = false) => {
         clearCart();
         reset();
+        setDeliveryCoords(null);
         if (preservePaymentKey) {
             removeOrderIdempotencyKey();
         } else {
@@ -94,241 +71,271 @@ export default function OrderCreate() {
         }
     };
 
-    const checkoutMutation = useMutation({
-        mutationFn: async (data) => {
-            const idempotencyKey = getOrderIdempotencyKey();
-            const order = await createOrder(cart, user?.name, data, idempotencyKey)
-
-            if (data.paymentMethod == PAYMENT_METHOD.CASH_ON_DELIVERY) {
-                return {order, isCod: true};
-            }
-
-            try {
-                const paymentUrl = await createPayment(order, user?.id);
-                return {order, isCod: false, paymentUrl};
-            } catch (paymentError) {
-                return {
-                    order,
-                    isCod: false,
-                    paymentFailed: true,
-                    preservePaymentKey: !paymentError?.response,
-                };
-            }
-        },
-        onSuccess: async (result) => {
-            cleanupAfterOrder(result.preservePaymentKey);
-            await queryClient.invalidateQueries({queryKey: queryKeys.orders.all});
-
-            if (result.paymentFailed) {
-                navigate(`/payment-failed?orderId=${result.order.id}`);
-            } else if (result.isCod) {
-                toastify(TOAST_TYPE.SUCCESS, "Order placed successfully!");
-                navigate(`/orders/${result.order.id}`);
-            } else {
-                toastify(TOAST_TYPE.SUCCESS, "Order placed! Redirecting to payment...");
-                window.location.assign(result.paymentUrl);
-            }
-        },
-        onError: (error) => {
-            handleErrors(error, setError);
-            if (error.response) {
-                removeOrderIdempotencyKey()
-            }
-        }
+    const checkoutMutation = useCreateOrder({
+        cart,
+        user,
+        setError,
+        onCleanup: cleanupAfterOrder,
     });
 
-    const onSubmit = (data) => {
-        checkoutMutation.mutate(data);
-    };
+    if (!cart || cart.length === 0) {
+        return (
+            <div className="min-h-[75vh] bg-slate-50 flex flex-col items-center justify-center p-8 text-center">
+                <div className="w-20 h-20 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-6 shadow-inner">
+                    <ShoppingBag className="h-10 w-10"/>
+                </div>
+                <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Your cart is empty</h1>
+                <p className="text-slate-500 max-w-sm mb-8 font-medium">
+                    Add products to your cart before proceeding to checkout.
+                </p>
+                <div className="flex items-center gap-3">
+                    <BackButton url="/cart" label="Back to Cart"/>
+                    <Button asChild className="h-11 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-200">
+                        <Link to="/products">Browse Products</Link>
+                    </Button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-8">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-                    <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">Checkout</h1>
-                        <p className="text-slate-500 font-medium">Complete your order details below</p>
-                    </div>
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
+                <BackButton url="/cart" label="Back to Cart"/>
+
+                <div>
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Checkout</h1>
+                    <p className="text-sm text-slate-500">Complete your shipping and payment details</p>
                 </div>
 
-                <div className="grid lg:grid-cols-5 gap-10 items-start">
+                <div className="grid lg:grid-cols-12 gap-8 items-start">
                     {/* Main Form Area */}
-                    <div className="lg:col-span-3 min-w-0 space-y-8 animate-in fade-in slide-in-from-left duration-700">
-                        <Card
-                            className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white">
-                            <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
-                                <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-blue-600 rounded-lg text-white">
-                                        <Package className="h-5 w-5"/>
-                                    </div>
+                    <div className="lg:col-span-8 min-w-0">
+                        <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                            <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                                <div className="flex items-center gap-2.5">
+                                    <Package className="h-4 w-4 text-slate-500"/>
                                     <div>
-                                        <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">Shipping
-                                            Information</CardTitle>
-                                        <CardDescription className="text-slate-500 font-medium mt-1">Where should we
-                                            send your items?</CardDescription>
+                                        <CardTitle className="text-base font-semibold text-slate-900">
+                                            Shipping Information
+                                        </CardTitle>
+                                        <CardDescription className="text-xs text-slate-500 mt-0.5">
+                                            Where should we send your items?
+                                        </CardDescription>
                                     </div>
                                 </div>
                             </CardHeader>
-                            <CardContent className="p-8">
-                                <form id="checkout-form" className="space-y-8" onSubmit={handleSubmit(onSubmit)}>
+
+                            <CardContent className="p-6">
+                                <form
+                                    id="checkout-form"
+                                    className="space-y-6"
+                                    onSubmit={handleSubmit((data) =>
+                                        checkoutMutation.mutate({
+                                            ...data,
+                                            deliveryLat: deliveryCoords?.lat ?? null,
+                                            deliveryLng: deliveryCoords?.lng ?? null,
+                                        })
+                                    )}
+                                >
                                     <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                                    <div className="grid md:grid-cols-2 gap-6">
-                                        <div className="space-y-2">
-                                            <Label
-                                                className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Full
-                                                Name</Label>
-                                            <div
-                                                className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm">
+                                    <div className="grid md:grid-cols-2 gap-5">
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-medium text-slate-700">
+                                                Full Name
+                                            </Label>
+                                            <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm">
                                                 {user?.name}
                                             </div>
                                         </div>
 
-                                        <FormField label="Phone Number" field="phone" errors={errors} labelClassName="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                                        <FormField
+                                            label="Phone Number"
+                                            field="phone"
+                                            errors={errors}
+                                            required
+                                            labelClassName="text-xs font-medium text-slate-700"
+                                        >
                                             <Input
+                                                id="phone"
                                                 type="tel"
-                                                placeholder="+1 (555) 000-0000"
-                                                className="h-12 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all font-medium"
-                                                {...register('phone')}
+                                                placeholder="01700000000"
+                                                className="h-10 rounded-lg border-slate-200"
+                                                {...register("phone")}
                                             />
                                         </FormField>
                                     </div>
 
-                                    <FormField label="Street Address" field="address" errors={errors} labelClassName="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                                    <FormField
+                                        label="Street Address"
+                                        field="address"
+                                        errors={errors}
+                                        required
+                                        labelClassName="text-xs font-medium text-slate-700"
+                                    >
                                         <Input
-                                            placeholder="123 Education St, Knowledge City"
-                                            className="h-12 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all font-medium"
-                                            {...register('address')}
+                                            id="address"
+                                            placeholder="House 12, Road 5, Dhanmondi, Dhaka"
+                                            className="h-10 rounded-lg border-slate-200"
+                                            {...register("address")}
                                         />
                                     </FormField>
 
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs font-medium text-slate-700">
+                                            Pin Exact Delivery Location (Optional)
+                                        </Label>
+                                        <LocationPickerMap
+                                            value={deliveryCoords}
+                                            onChange={setDeliveryCoords}
+                                            onAddressSuggested={(suggested) => {
+                                                if (!getValues("address")?.trim() && suggested) {
+                                                    setValue("address", suggested.slice(0, 500), {shouldValidate: true});
+                                                }
+                                            }}
+                                        />
+                                        <InputError errors={errors} field="deliveryLat"/>
+                                    </div>
+
                                     <div className="space-y-2">
-                                        <Label
-                                            className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Payment
-                                            Method</Label>
+                                        <Label className="text-xs font-medium text-slate-700">
+                                            Payment Method
+                                        </Label>
                                         <Controller
                                             name="paymentMethod"
                                             control={control}
                                             render={({field}) => (
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                    {Object.entries(PAYMENT_METHOD).map(([key, label]) => (
-                                                        <div
-                                                            key={key}
-                                                            onClick={() => field.onChange(label)}
-                                                            className={cn(
-                                                                "relative flex items-center gap-4 p-4 rounded-lg border-2 transition-all cursor-pointer group",
-                                                                field.value == label
-                                                                    ? "border-blue-600 bg-blue-50/50 shadow-md"
-                                                                    : "border-slate-100 bg-white hover:border-slate-200"
-                                                            )}
-                                                        >
-                                                            <div className={cn(
-                                                                "w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all",
-                                                                field.value == label ? "border-blue-600 bg-blue-600" : "border-slate-200 group-hover:border-slate-300"
-                                                            )}>
-                                                                {field.value == label && <div
-                                                                    className="w-1.5 h-1.5 rounded-full bg-white"/>}
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-sm font-bold text-slate-800">{label}</p>
-                                                                <p className="text-[10px] font-medium text-slate-500 uppercase tracking-widest">
-                                                                    {label == PAYMENT_METHOD.CASH_ON_DELIVERY ? "Pay when you receive" : "Instant processing"}
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                    ))}
+                                                <div role="radiogroup" aria-label="Payment Method" className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                    {Object.entries(PAYMENT_METHOD).map(([key, label]) => {
+                                                        const isSelected = field.value === label;
+                                                        return (
+                                                            <button
+                                                                key={key}
+                                                                type="button"
+                                                                role="radio"
+                                                                aria-checked={isSelected}
+                                                                onClick={() => field.onChange(label)}
+                                                                className={cn(
+                                                                    "relative flex items-center gap-3 p-3.5 rounded-lg border text-left transition-colors cursor-pointer",
+                                                                    isSelected
+                                                                        ? "border-blue-600 bg-blue-50/50"
+                                                                        : "border-slate-200 bg-white hover:border-slate-300"
+                                                                )}
+                                                            >
+                                                                <div
+                                                                    className={cn(
+                                                                        "w-4 h-4 rounded-full border flex items-center justify-center shrink-0",
+                                                                        isSelected
+                                                                            ? "border-blue-600 bg-blue-600"
+                                                                            : "border-slate-300"
+                                                                    )}
+                                                                >
+                                                                    {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white"/>}
+                                                                </div>
+                                                                <div>
+                                                                    <p className="text-sm font-medium text-slate-900">{label}</p>
+                                                                    <p className="text-xs text-slate-500">
+                                                                        {label === PAYMENT_METHOD.CASH_ON_DELIVERY
+                                                                            ? "Pay when you receive"
+                                                                            : "Instant processing"}
+                                                                    </p>
+                                                                </div>
+                                                            </button>
+                                                        );
+                                                    })}
                                                 </div>
                                             )}
                                         />
-                                        <InputError errors={errors} field={"paymentMethod"}/>
+                                        <InputError errors={errors} field="paymentMethod"/>
                                     </div>
                                 </form>
                             </CardContent>
                         </Card>
                     </div>
 
-                    {/* Right: Order Summary Sidebar */}
-                    <div className="lg:col-span-2 min-w-0 space-y-8 animate-in fade-in slide-in-from-right duration-700">
-                        <Card
-                            className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white lg:sticky lg:top-24">
-                            <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
-                                <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">Order
-                                    Summary</CardTitle>
-                                <CardDescription className="text-slate-500 font-medium mt-1">Review your items before
-                                    placing the order</CardDescription>
+                    {/* Order Summary Sidebar */}
+                    <div className="lg:col-span-4 min-w-0">
+                        <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-20">
+                            <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                                <CardTitle className="text-base font-semibold text-slate-900">
+                                    Order Summary
+                                </CardTitle>
+                                <CardDescription className="text-xs text-slate-500 mt-0.5">
+                                    Review your items before placing the order
+                                </CardDescription>
                             </CardHeader>
-                            <CardContent className="p-8 space-y-6">
-                                <div className="max-h-[300px] overflow-y-auto pr-2 space-y-4">
-                                    {cart?.map((item) => (
-                                        <div key={item.productId}
-                                             className="flex items-center gap-4 p-3 rounded-lg bg-slate-50 border border-slate-100 group">
-                                            <div
-                                                className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-slate-200 shadow-sm">
+                            <CardContent className="p-6 space-y-5">
+                                <div className="max-h-[280px] overflow-y-auto pr-1 space-y-3">
+                                    {cart.map((item) => (
+                                        <div
+                                            key={item.productId}
+                                            className="flex items-center gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200"
+                                        >
+                                            <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0 bg-white border border-slate-200">
                                                 <img
-                                                    src={item.image || "/placeholder.svg"}
-                                                    alt={item.name}
-                                                    className="w-full h-full object-cover transition-transform group-hover:scale-110 duration-500"
+                                                    src={img(item.image || item.images?.[0])}
+                                                    alt={alt(item.name)}
+                                                    className="w-full h-full object-cover"
                                                 />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <h4 className="text-sm font-bold text-slate-800 truncate">{item.name}</h4>
-                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Qty: {item.quantity}</p>
+                                                <h4 className="text-sm font-medium text-slate-900 truncate">{item.name}</h4>
+                                                <p className="text-xs text-slate-500">
+                                                    Qty: {item.quantity}
+                                                </p>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-sm font-bold text-slate-900">{price(item.price * item.quantity)}</p>
+                                                <p className="text-sm font-medium text-slate-900">{price(item.price * item.quantity)}</p>
                                             </div>
                                         </div>
                                     ))}
                                 </div>
 
-                                <Separator className="opacity-50"/>
+                                <Separator className="opacity-60"/>
 
-                                <div className="space-y-4">
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-slate-500 font-medium text-sm">Subtotal</span>
-                                        <span className="text-slate-900 font-bold">{price(cartTotal)}</span>
+                                <div className="space-y-3">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-slate-500">Subtotal</span>
+                                        <span className="text-slate-900 font-medium">{price(cartTotal)}</span>
                                     </div>
-                                    <div className="flex justify-between items-center text-emerald-600">
-                                        <span className="font-medium text-sm">Shipping</span>
-                                        <span className="font-bold text-[10px] uppercase tracking-widest">Free</span>
+                                    <div className="flex justify-between items-center text-sm text-emerald-700">
+                                        <span>Shipping</span>
+                                        <span className="font-medium">Free</span>
                                     </div>
-                                    <Separator className="opacity-50"/>
-                                    <div className="flex justify-between items-center pt-2">
-                                        <span className="text-lg font-bold text-slate-900">Order Total</span>
-                                        <span
-                                            className="text-3xl font-bold text-blue-600 tracking-tighter">{price(cartTotal)}</span>
+                                    <Separator className="opacity-60"/>
+                                    <div className="flex justify-between items-center pt-1">
+                                        <span className="text-base font-medium text-slate-900">Order Total</span>
+                                        <span className="text-2xl font-semibold text-slate-900">
+                                            {price(cartTotal)}
+                                        </span>
                                     </div>
                                 </div>
 
-                                <div
-                                    className="p-4 rounded-lg bg-blue-50 border border-blue-100 flex items-center gap-3">
-                                    <div className="p-2 bg-blue-600 rounded-lg text-white">
-                                        <Clock className="h-4 w-4"/>
-                                    </div>
-                                    <div className="space-y-0.5">
-                                        <p className="text-[10px] font-bold text-blue-800 uppercase tracking-widest leading-none">Estimated
-                                            Delivery</p>
-                                        <p className="text-sm font-bold text-blue-900">3-5 Business Days</p>
+                                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-3">
+                                    <Clock className="h-4 w-4 text-blue-600 shrink-0"/>
+                                    <div>
+                                        <p className="text-xs text-slate-500">Estimated Delivery</p>
+                                        <p className="text-sm font-medium text-slate-900">3-5 Business Days</p>
                                     </div>
                                 </div>
 
                                 {checkoutMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-16 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="w-full h-11 rounded-lg bg-blue-600"/>
                                 ) : (
                                     <Button
                                         type="submit"
                                         form="checkout-form"
-                                        className="w-full h-16 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xl shadow-xl shadow-blue-600/20 transition-all hover:scale-[1.02] active:scale-95 group"
+                                        className="w-full h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm"
                                     >
                                         Place Order Now
-                                        <ChevronRight
-                                            className="h-6 w-6 ml-2 group-hover:translate-x-1 transition-transform"/>
+                                        <ChevronRight className="h-4 w-4 ml-1.5"/>
                                     </Button>
                                 )}
 
-                                <div className="flex items-center justify-center gap-2 pt-2">
-                                    <ShieldCheck className="h-4 w-4 text-emerald-500"/>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Encrypted & Secure Transaction</span>
+                                <div className="flex items-center justify-center gap-2 pt-1 text-xs text-slate-500">
+                                    <ShieldCheck className="h-4 w-4 text-emerald-600"/>
+                                    <span>Encrypted &amp; Secure Transaction</span>
                                 </div>
                             </CardContent>
                         </Card>
@@ -336,5 +343,5 @@ export default function OrderCreate() {
                 </div>
             </div>
         </div>
-    )
+    );
 }

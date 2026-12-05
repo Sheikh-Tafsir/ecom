@@ -34,6 +34,10 @@ public final class CacheConstants {
     public static final String CACHE_ROTATED_TOKENS = "rotatedTokens";
     public static final String CACHE_REVOKED_ACCESS_TOKENS = "revokedAccessTokens";
 
+    // --- Real-Time Order Tracking (Direct Redis keys & Pub/Sub) ---
+    public static final String ORDER_LOCATION_KEY_PREFIX = "v1:order:location:";
+    public static final String ORDER_TRACKING_CHANNEL = "ecom:order-tracking";
+
     // --- Payment Caches ---
     public static final String CACHE_BKASH_ID_TOKEN = "bkashIdToken";
     public static final String CACHE_BKASH_REFRESH_TOKEN = "bkashRefreshToken";

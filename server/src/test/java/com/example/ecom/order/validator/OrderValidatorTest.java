@@ -148,4 +148,23 @@ class OrderValidatorTest {
 
         assertFalse(errors.hasFieldErrors("items"));
     }
+
+    @Test
+    @DisplayName("Order with only latitude without longitude adds validation error")
+    void validate_partialCoordinates_addsError() {
+        CreateOrderRequest request = new CreateOrderRequest(
+                List.of(new CreateOrderItemRequest(UUID.randomUUID(), 1)),
+                "John Doe",
+                "01712345678",
+                "123 Main Street, Dhaka",
+                PaymentMethod.CASH_ON_DELIVERY,
+                23.75,
+                null
+        );
+
+        errors = new BeanPropertyBindingResult(request, "createOrderRequest");
+        orderValidator.validate(request, errors);
+
+        assertTrue(errors.hasFieldErrors("deliveryLat"));
+    }
 }

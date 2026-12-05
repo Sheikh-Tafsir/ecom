@@ -18,4 +18,9 @@ module.exports = {
     TYPING_BROADCAST_EVENT: 'user-typing',
 
     USER_BLOCKED_EVENT: 'user-blocked',
+
+    JOIN_ORDER_TRACKING_EVENT: 'join-order-tracking',
+    LEAVE_ORDER_TRACKING_EVENT: 'leave-order-tracking',
+    ORDER_LOCATION_UPDATED_EVENT: 'order-location-updated',
+    ORDER_STATUS_UPDATED_EVENT: 'order-status-updated',
 };

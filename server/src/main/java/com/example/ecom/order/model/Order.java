@@ -48,6 +48,12 @@ public class Order extends AuditableEntity {
     @Column(nullable = false)
     private String address;
 
+    @Column(name = "delivery_lat")
+    private Double deliveryLat;
+
+    @Column(name = "delivery_lng")
+    private Double deliveryLng;
+
     @Enumerated(EnumType.STRING)
     private PaymentMethod paymentMethod = PaymentMethod.CASH_ON_DELIVERY;
 

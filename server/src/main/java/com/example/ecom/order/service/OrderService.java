@@ -65,6 +65,8 @@ public class OrderService {
 
     private final OrderStatusHistoryRepository orderStatusHistoryRepository;
 
+    private final OrderTrackingService orderTrackingService;
+
     public Page<OrderListResponse> findAll(LocalDate fromDate, LocalDate toDate, OrderStatus status, String productName,
                                            CustomUserDetails userDetails, Pageable pageable) {
 
@@ -100,16 +102,7 @@ public class OrderService {
         Order order = orderRepository.findDetailsById(id)
                 .orElseThrow(() -> new EntityNotFoundException(messageService.get("error.entity.not.found", "Order", id)));
 
-        boolean isOwner = userDetails != null && order.getUser() != null && order.getUser().getId().equals(userDetails.getId());
-        boolean isAdmin = userDetails != null && hasPermission(
-                List.of(ADMIN_ACCESS.getValue(), SUPER_ADMIN_ACCESS.getValue()), userDetails);
-        boolean isDeliveryVisible = userDetails != null
-                && hasPermission(List.of(DELIVERY_MAN_ACCESS.getValue()), userDetails)
-                && (order.getStatus() == OrderStatus.SHIPPED
-                    || order.getStatus() == OrderStatus.DELIVERED
-                    || order.getStatus() == OrderStatus.RETURNED);
-
-        if (!isOwner && !isAdmin && !isDeliveryVisible) {
+        if (!OrderTrackingService.canUserAccessOrder(order, userDetails)) {
             throw new AccessDeniedException("Access denied");
         }
 
@@ -122,6 +115,8 @@ public class OrderService {
         order.setName(request.name());
         order.setPhone(request.phone());
         order.setAddress(request.address());
+        order.setDeliveryLat(request.deliveryLat());
+        order.setDeliveryLng(request.deliveryLng());
         order.setPaymentMethod(request.paymentMethod());
         order.setIdempotencyKey(idempotencyKey);
 
@@ -174,6 +169,7 @@ public class OrderService {
         order.setStatus(OrderStatus.CANCELLED);
 
         Order savedOrder = orderRepository.save(order);
+        orderTrackingService.notifyOrderStatusUpdated(savedOrder);
         notificationService.sendToAdmins(
                 "Order #" + savedOrder.getId() + " was cancelled by the customer.",
                 NotificationType.WARNING
@@ -232,6 +228,7 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
         notifyCustomerOrderStatus(savedOrder, status, comment);
+        orderTrackingService.notifyOrderStatusUpdated(savedOrder);
 
         return new OrderResponse(savedOrder);
     }
@@ -258,6 +255,7 @@ public class OrderService {
 
         if (newlyAccepted) {
             notifyCustomerOrderStatus(savedOrder, OrderStatus.ACCEPTED, "Payment received and order accepted.");
+            orderTrackingService.notifyOrderStatusUpdated(savedOrder);
         }
     }
 
@@ -282,6 +280,7 @@ public class OrderService {
             order.setStatus(OrderStatus.REJECTED);
             Order saved = orderRepository.save(order);
             notifyCustomerOrderStatus(saved, OrderStatus.REJECTED, "Auto-rejected after 2 days pending.");
+            orderTrackingService.notifyOrderStatusUpdated(saved);
         });
     }
 

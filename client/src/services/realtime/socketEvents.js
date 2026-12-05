@@ -15,3 +15,8 @@ export const TYPING_EVENT = 'typing';
 export const TYPING_BROADCAST_EVENT = 'user-typing';
 
 export const USER_BLOCKED_EVENT = 'user-blocked';
+
+export const JOIN_ORDER_TRACKING_EVENT = 'join-order-tracking';
+export const LEAVE_ORDER_TRACKING_EVENT = 'leave-order-tracking';
+export const ORDER_LOCATION_UPDATED_EVENT = 'order-location-updated';
+export const ORDER_STATUS_UPDATED_EVENT = 'order-status-updated';

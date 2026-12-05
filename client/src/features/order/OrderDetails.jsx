@@ -32,6 +32,8 @@ import {getTimeAgo} from "@/utils/DateUtils";
 import {cn} from "@/lib/utils";
 import {text, num, price, img, alt, str} from "@/utils/DisplayUtils";
 import {useOrderDetails} from "./hooks/useOrderDetails";
+import {useOrderTracking} from "./hooks/useOrderTracking";
+import LiveDeliveryMap from "@/components/common/map/LiveDeliveryMap";
 import OrderStatusTimeline from "./components/OrderStatusTimeline";
 import OrderAdminPaymentCard from "./components/OrderAdminPaymentCard";
 
@@ -71,6 +73,20 @@ export default function OrderDetails() {
         handleContactSupport,
     } = useOrderDetails(id);
 
+    const {
+        courierLocation,
+        myPosition,
+        isLocating,
+        isRealtimeConnected,
+        isSharingGps,
+        isSimulating,
+        isSendingLocation,
+        locationError,
+        requestMyPosition,
+        toggleGps,
+        toggleSimulate,
+    } = useOrderTracking({order, userIsDelivery});
+
     const getCurrentStep = () => {
         if (!order?.status) return 0;
         const index = STEPS.findIndex((s) => s.status === order.status);
@@ -93,76 +109,73 @@ export default function OrderDetails() {
         <>
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-8">
                 <BackButton url="/orders"/>
 
-                <div className="max-w-5xl mx-auto mt-6 space-y-8">
+                <div className="mt-3 space-y-6">
                     {/* Status Dashboard */}
-                    <Card className="border-none shadow-lg shadow-slate-200/50 overflow-hidden bg-white">
-                        <div className="bg-blue-600 px-8 py-6 text-white">
+                    <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                        <div className="border-b border-slate-200 bg-white px-6 py-5">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                                 <div>
-                                    <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2 break-all">
+                                    <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight break-all">
                                         Order #{id}
-                                    </h2>
-                                    <p className="text-blue-100 font-medium mt-1">
+                                    </h1>
+                                    <p className="text-xs text-slate-500 mt-1">
                                         Placed {getTimeAgo(order?.createdAt)}
                                     </p>
                                 </div>
-                                <div className="bg-white/20 backdrop-blur-md px-4 py-2 rounded-lg border border-white/20">
-                                    <span className="text-sm font-bold uppercase tracking-widest">
-                                        Current Status: {order?.status}
-                                    </span>
+                                <div className="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 w-fit">
+                                    Status: {order?.status}
                                 </div>
                             </div>
                         </div>
 
-                        <CardContent className="p-8 md:p-12">
+                        <CardContent className="p-6 md:p-8">
                             {isExceptionStatus ? (
-                                <div className="flex flex-col items-center justify-center py-6 text-center">
-                                    <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
-                                        <AlertCircle className="w-8 h-8 text-red-500"/>
+                                <div className="flex flex-col items-center justify-center py-4 text-center">
+                                    <div className="w-12 h-12 bg-red-50 rounded-lg flex items-center justify-center mb-3">
+                                        <AlertCircle className="w-6 h-6 text-red-500"/>
                                     </div>
-                                    <h3 className="text-xl font-bold text-slate-900">Order {order?.status}</h3>
-                                    <p className="text-slate-500 mt-2">
-                                        This order is currently marked as {str(order?.status).toLowerCase()}.
-                                        Please contact support if you have any questions.
+                                    <h3 className="text-base font-semibold text-slate-900">Order {order?.status}</h3>
+                                    <p className="text-sm text-slate-500 mt-1">
+                                        This order is currently marked as {str(order?.status).toLowerCase()}. Please contact support if you have any questions.
                                     </p>
                                 </div>
                             ) : (
                                 <div className="relative">
-                                    <div className="absolute top-1/2 left-0 w-full h-1 bg-slate-100 -translate-y-1/2 hidden md:block"/>
+                                    <div className="absolute top-1/2 left-0 w-full h-0.5 bg-slate-200 -translate-y-1/2 hidden md:block"/>
                                     <div
-                                        className="absolute top-1/2 left-0 h-1 bg-blue-600 -translate-y-1/2 transition-all duration-1000 hidden md:block"
+                                        className="absolute top-1/2 left-0 h-0.5 bg-blue-600 -translate-y-1/2 transition-all duration-500 hidden md:block"
                                         style={{width: `${(currentStep / (STEPS.length - 1)) * 100}%`}}
                                     />
 
-                                    <div className="relative flex flex-col md:flex-row justify-between gap-8 md:gap-4">
+                                    <div className="relative flex flex-col md:flex-row justify-between gap-6 md:gap-4">
                                         {STEPS.map((step, index) => {
                                             const Icon = step.icon;
                                             const isActive = index <= currentStep;
                                             const isCurrent = index === currentStep;
 
                                             return (
-                                                <div key={step.label} className="flex md:flex-col items-center gap-4 md:gap-3 z-10">
+                                                <div key={step.label} className="flex md:flex-col items-center gap-3 z-10">
                                                     <div className={cn(
-                                                        "w-12 h-12 rounded-full flex items-center justify-center transition-all duration-500 border-4",
+                                                        "w-10 h-10 rounded-full flex items-center justify-center transition-colors border-2",
                                                         isActive
-                                                            ? "bg-blue-600 border-white text-white shadow-lg shadow-blue-200"
-                                                            : "bg-white border-slate-100 text-slate-300"
+                                                            ? "bg-blue-600 border-white text-white shadow-sm"
+                                                            : "bg-white border-slate-200 text-slate-400"
                                                     )}>
-                                                        <Icon className={cn("w-5 h-5", isCurrent && "animate-pulse")}/>
+                                                        <Icon className="w-4 h-4"/>
                                                     </div>
                                                     <div className="text-left md:text-center">
                                                         <p className={cn(
-                                                            "font-bold text-sm uppercase tracking-widest transition-colors duration-500",
+                                                            "font-medium text-xs",
                                                             isActive ? "text-slate-900" : "text-slate-400"
                                                         )}>
                                                             {step.label}
                                                         </p>
                                                         {isCurrent && (
-                                                            <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mt-1">
-                                                                Active
+                                                            <p className="text-[11px] font-medium text-blue-600 mt-0.5">
+                                                                Current
                                                             </p>
                                                         )}
                                                     </div>
@@ -173,14 +186,12 @@ export default function OrderDetails() {
                                 </div>
                             )}
 
-                            <Separator className="my-10 opacity-50"/>
+                            <Separator className="my-6 opacity-60"/>
 
-                            <div className="grid md:grid-cols-3 gap-8">
-                                <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">
-                                        Delivery Window
-                                    </p>
-                                    <p className="text-lg font-bold text-slate-900">
+                            <div className="grid md:grid-cols-3 gap-6">
+                                <div>
+                                    <p className="text-xs text-slate-500">Delivery Window</p>
+                                    <p className="text-base font-medium text-slate-900 mt-0.5">
                                         {order?.status === ORDER_STATUS.DELIVERED || order?.status === ORDER_STATUS.COMPLETED
                                             ? "Delivered"
                                             : isExceptionStatus
@@ -189,18 +200,14 @@ export default function OrderDetails() {
                                     </p>
                                     <p className="text-xs text-slate-500">From store confirmation</p>
                                 </div>
-                                <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">
-                                        Shipping Method
-                                    </p>
-                                    <p className="text-lg font-bold text-slate-900">Standard Courier</p>
+                                <div>
+                                    <p className="text-xs text-slate-500">Shipping Method</p>
+                                    <p className="text-base font-medium text-slate-900 mt-0.5">Standard Courier</p>
                                     <p className="text-xs text-slate-500">Doorstep Delivery</p>
                                 </div>
-                                <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">
-                                        Total Amount
-                                    </p>
-                                    <p className="text-3xl font-black text-blue-600 tracking-tighter">
+                                <div>
+                                    <p className="text-xs text-slate-500">Total Amount</p>
+                                    <p className="text-2xl font-semibold text-slate-900 mt-0.5">
                                         {price(order?.totalPrice)}
                                     </p>
                                     <p className="text-xs text-slate-500">{text(order?.paymentMethod)}</p>
@@ -209,50 +216,64 @@ export default function OrderDetails() {
                         </CardContent>
                     </Card>
 
-                    <div className="grid gap-8 lg:grid-cols-5">
-                        {/* Details & Timeline */}
-                        <div className="lg:col-span-3 min-w-0 space-y-8">
-                            <Card className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white">
-                                <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
-                                    <div className="flex items-center gap-3">
-                                        <div className="p-2 bg-blue-600 rounded-lg text-white">
-                                            <Truck className="h-5 w-5"/>
-                                        </div>
+                    <div className="grid gap-6 lg:grid-cols-12">
+                        {/* Details, Live Tracking Map & Timeline */}
+                        <div className="lg:col-span-8 min-w-0 space-y-6">
+                            <LiveDeliveryMap
+                                order={order}
+                                courierLocation={courierLocation}
+                                myPosition={myPosition}
+                                isLocating={isLocating}
+                                userIsDelivery={userIsDelivery}
+                                isRealtimeConnected={isRealtimeConnected}
+                                isSharingGps={isSharingGps}
+                                isSimulating={isSimulating}
+                                isSendingLocation={isSendingLocation}
+                                locationError={locationError}
+                                onRequestMyPosition={requestMyPosition}
+                                onToggleGps={toggleGps}
+                                onToggleSimulate={toggleSimulate}
+                            />
+
+                            <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                                <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                                    <div className="flex items-center gap-2.5">
+                                        <Truck className="h-4 w-4 text-slate-500"/>
                                         <div>
-                                            <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">
+                                            <CardTitle className="text-base font-semibold text-slate-900">
                                                 Delivery Information
                                             </CardTitle>
-                                            <CardDescription className="text-slate-500 font-medium mt-1">
-                                                Where we&apos;re delivering your order
+                                            <CardDescription className="text-xs text-slate-500 mt-0.5">
+                                                Where the order is being delivered
                                             </CardDescription>
                                         </div>
                                     </div>
                                 </CardHeader>
-                                <CardContent className="p-8">
-                                    <div className="grid md:grid-cols-2 gap-8">
-                                        <div className="space-y-2">
-                                            <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                                <CardContent className="p-6">
+                                    <div className="grid md:grid-cols-2 gap-5">
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-medium text-slate-500">
                                                 Recipient Name
                                             </Label>
-                                            <div className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm break-words">
+                                            <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm break-words">
                                                 {text(order?.name, order?.userName)}
                                             </div>
                                         </div>
 
-                                        <div className="space-y-2">
-                                            <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                                        <div className="space-y-1.5">
+                                            <Label className="text-xs font-medium text-slate-500">
                                                 Phone Number
                                             </Label>
-                                            <div className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm break-words">
+                                            <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm break-words">
                                                 {text(order?.phone)}
                                             </div>
                                         </div>
 
-                                        <div className="space-y-2 md:col-span-2">
-                                            <Label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">
+                                        <div className="space-y-1.5 md:col-span-2">
+                                            <Label className="text-xs font-medium text-slate-500">
                                                 Shipping Address
                                             </Label>
-                                            <div className="bg-slate-50 px-4 py-3 rounded-lg border border-slate-100 text-slate-900 font-bold text-sm break-words">
+                                            <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm break-words">
                                                 {text(order?.address)}
                                             </div>
                                         </div>
@@ -260,38 +281,38 @@ export default function OrderDetails() {
                                 </CardContent>
                             </Card>
 
-                            <Card className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white">
-                                <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
-                                    <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">
+                            <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                                <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                                    <CardTitle className="text-base font-semibold text-slate-900">
                                         Order Items
                                     </CardTitle>
-                                    <CardDescription className="text-slate-500 font-medium mt-1">
+                                    <CardDescription className="text-xs text-slate-500 mt-0.5">
                                         Detailed list of products in this order
                                     </CardDescription>
                                 </CardHeader>
-                                <CardContent className="p-8">
-                                    <div className="space-y-4">
+                                <CardContent className="p-6">
+                                    <div className="space-y-3">
                                         {order?.items?.map((item) => (
                                             <div key={item.id}
-                                                 className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 p-4 rounded-xl bg-slate-50 border border-slate-100 group">
-                                                <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-slate-200 shadow-sm">
+                                                 className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                                                <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-slate-200">
                                                     <img
                                                         src={img(item.productImage)}
                                                         alt={alt(item.productName)}
-                                                        className="w-full h-full object-cover transition-transform group-hover:scale-110 duration-500"
+                                                        className="w-full h-full object-cover"
                                                     />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
-                                                    <h4 className="text-lg font-bold text-slate-800 truncate">{item.productName}</h4>
-                                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                                                    <h4 className="text-sm font-medium text-slate-900 truncate">{item.productName}</h4>
+                                                    <p className="text-xs text-slate-500 mt-0.5">
                                                         Quantity: {item.quantity}
                                                     </p>
                                                 </div>
                                                 <div className="sm:text-right shrink-0">
-                                                    <p className="text-xl font-black text-slate-900 tracking-tighter">
+                                                    <p className="text-base font-semibold text-slate-900">
                                                         {price(num(item.productPrice) * num(item.quantity))}
                                                     </p>
-                                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                                                    <p className="text-xs text-slate-500 mt-0.5">
                                                         {price(item.productPrice)} each
                                                     </p>
                                                 </div>
@@ -305,57 +326,57 @@ export default function OrderDetails() {
                         </div>
 
                         {/* Summary Sidebar */}
-                        <div className="lg:col-span-2 min-w-0 space-y-8">
-                            <Card className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white lg:sticky lg:top-24">
-                                <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
-                                    <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">
+                        <div className="lg:col-span-4 min-w-0 space-y-6">
+                            <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-20">
+                                <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                                    <CardTitle className="text-base font-semibold text-slate-900">
                                         Payment Summary
                                     </CardTitle>
                                 </CardHeader>
-                                <CardContent className="p-8 space-y-6">
-                                    <div className="space-y-4">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-slate-500 font-medium">Subtotal</span>
-                                            <span className="text-slate-900 font-bold">{price(order?.totalPrice)}</span>
+                                <CardContent className="p-6 space-y-5">
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-center text-sm">
+                                            <span className="text-slate-500">Subtotal</span>
+                                            <span className="text-slate-900 font-medium">{price(order?.totalPrice)}</span>
                                         </div>
-                                        <div className="flex justify-between items-center text-emerald-600">
-                                            <span className="font-medium">Shipping</span>
-                                            <span className="font-bold text-[10px] uppercase tracking-widest">Free</span>
+                                        <div className="flex justify-between items-center text-sm text-emerald-700">
+                                            <span>Shipping</span>
+                                            <span className="font-medium">Free</span>
                                         </div>
-                                        <Separator className="opacity-50"/>
-                                        <div className="flex justify-between items-center pt-2">
-                                            <span className="text-lg font-bold text-slate-900">Total Price</span>
-                                            <span className="text-3xl font-black text-blue-600 tracking-tighter">
+                                        <Separator className="opacity-60"/>
+                                        <div className="flex justify-between items-center pt-1">
+                                            <span className="text-sm font-medium text-slate-900">Total Price</span>
+                                            <span className="text-xl font-semibold text-slate-900">
                                                 {price(order?.totalPrice)}
                                             </span>
                                         </div>
                                     </div>
 
                                     <div className={cn(
-                                        "p-6 rounded-2xl flex flex-col gap-3",
-                                        order?.paid ? "bg-emerald-50 border border-emerald-100" : "bg-amber-50 border border-amber-100"
+                                        "p-4 rounded-lg flex flex-col gap-2.5 border",
+                                        order?.paid ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200"
                                     )}>
                                         <div className="flex items-center justify-between">
-                                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                                            <p className="text-xs font-medium text-slate-600">
                                                 Payment Status
                                             </p>
                                             <span className={cn(
-                                                "px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest",
-                                                order?.paid ? "bg-emerald-500 text-white" : "bg-amber-500 text-white"
+                                                "px-2 py-0.5 rounded text-xs font-medium",
+                                                order?.paid ? "bg-emerald-600 text-white" : "bg-amber-600 text-white"
                                             )}>
                                                 {order?.paid ? "Paid" : "Unpaid"}
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <div className={cn(
-                                                "p-2 rounded-lg text-white",
+                                                "p-1.5 rounded-md text-white",
                                                 order?.paid ? "bg-emerald-600" : "bg-amber-600"
                                             )}>
-                                                {order?.paid ? <CheckCircle2 className="h-5 w-5"/> : <Clock className="h-5 w-5"/>}
+                                                {order?.paid ? <CheckCircle2 className="h-4 w-4"/> : <Clock className="h-4 w-4"/>}
                                             </div>
-                                            <div className="space-y-0.5">
-                                                <p className="text-sm font-bold text-slate-800">{text(order?.paymentMethod)}</p>
-                                                <p className="text-[10px] font-medium text-slate-500 uppercase tracking-widest">
+                                            <div>
+                                                <p className="text-sm font-medium text-slate-900">{text(order?.paymentMethod)}</p>
+                                                <p className="text-xs text-slate-500">
                                                     {order?.paid ? "Transaction verified" : "Pending payment confirmation"}
                                                 </p>
                                             </div>
@@ -363,13 +384,13 @@ export default function OrderDetails() {
                                     </div>
 
                                     {(canCustomerPay || canCustomerCancel) && (
-                                        <div className="space-y-3">
+                                        <div className="space-y-2.5">
                                             {canCustomerPay && (
                                                 <Button
                                                     type="button"
                                                     onClick={handlePayNow}
                                                     disabled={isPaying}
-                                                    className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl"
+                                                    className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg"
                                                 >
                                                     <CreditCard className="h-4 w-4 mr-2"/>
                                                     {isPaying ? "Initiating Payment..." : "Pay Now with bKash"}
@@ -383,7 +404,7 @@ export default function OrderDetails() {
                                                             type="button"
                                                             variant="outline"
                                                             disabled={cancelMutation.isPending}
-                                                            className="w-full h-12 border-red-200 text-red-600 hover:bg-red-50 font-bold rounded-xl"
+                                                            className="w-full h-10 border-red-200 text-red-600 hover:bg-red-50 text-sm font-medium rounded-lg"
                                                         >
                                                             Cancel Order
                                                         </Button>
@@ -411,12 +432,12 @@ export default function OrderDetails() {
                                     )}
 
                                     {userIsDelivery && order?.status === ORDER_STATUS.SHIPPED && (
-                                        <div className="space-y-3">
+                                        <div className="space-y-2.5">
                                             <Button
                                                 type="button"
                                                 disabled={statusMutation.isPending}
                                                 onClick={() => statusMutation.mutate({status: ORDER_STATUS.DELIVERED})}
-                                                className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+                                                className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg"
                                             >
                                                 <CheckCircle2 className="h-4 w-4 mr-2"/>
                                                 Mark Delivered
@@ -426,7 +447,7 @@ export default function OrderDetails() {
                                                 variant="outline"
                                                 disabled={statusMutation.isPending}
                                                 onClick={() => statusMutation.mutate({status: ORDER_STATUS.RETURNED})}
-                                                className="w-full h-12 border-orange-200 text-orange-600 hover:bg-orange-50 font-bold rounded-xl"
+                                                className="w-full h-10 border-orange-200 text-orange-700 hover:bg-orange-50 text-sm font-medium rounded-lg"
                                             >
                                                 <RotateCcw className="h-4 w-4 mr-2"/>
                                                 Mark Returned
@@ -444,8 +465,8 @@ export default function OrderDetails() {
                                         />
                                     )}
 
-                                    <div className="pt-2 text-center">
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                                    <div className="pt-2 text-center border-t border-slate-100">
+                                        <p className="text-xs text-slate-500">
                                             Need help with your order?
                                         </p>
                                         <Button
@@ -453,7 +474,7 @@ export default function OrderDetails() {
                                             variant="link"
                                             disabled={isSupportLoading}
                                             onClick={handleContactSupport}
-                                            className="text-blue-600 font-bold text-sm mt-1"
+                                            className="text-blue-600 font-medium text-sm mt-0.5"
                                         >
                                             <MessageCircle className="h-4 w-4 mr-1.5"/>
                                             {isSupportLoading ? "Opening Chat..." : "Contact Support"}

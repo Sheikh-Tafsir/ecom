@@ -25,6 +25,8 @@ public class OrderResponse {
     private OrderStatus status;
     private String name;
     private String address;
+    private Double deliveryLat;
+    private Double deliveryLng;
     private String phone;
     private Set<OrderItemResponse> items;
     private List<OrderStatusHistoryResponse> statusHistories;
@@ -43,6 +45,8 @@ public class OrderResponse {
         status = order.getStatus();
         name = order.getName();
         address = order.getAddress();
+        deliveryLat = order.getDeliveryLat();
+        deliveryLng = order.getDeliveryLng();
         phone = order.getPhone();
         items = order.getItems()
                 .stream()
