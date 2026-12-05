@@ -10,23 +10,21 @@ const OrderStatusTimeline = ({statusHistories = []}) => {
     }
 
     return (
-        <Card className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden bg-white">
-            <CardHeader className="bg-slate-50/50 border-b border-slate-50 p-8">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-slate-800 rounded-lg text-white">
-                        <History className="h-5 w-5"/>
-                    </div>
+        <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+            <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                <div className="flex items-center gap-2.5">
+                    <History className="h-4 w-4 text-slate-500"/>
                     <div>
-                        <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">
+                        <CardTitle className="text-base font-semibold text-slate-900">
                             Status History
                         </CardTitle>
-                        <CardDescription className="text-slate-500 font-medium mt-1">
-                            Full audit trail of order updates
+                        <CardDescription className="text-xs text-slate-500 mt-0.5">
+                            Audit trail of order updates
                         </CardDescription>
                     </div>
                 </div>
             </CardHeader>
-            <CardContent className="p-8">
+            <CardContent className="p-6">
                 <div className="space-y-4">
                     {statusHistories.map((entry) => (
                         <div key={entry.id} className="flex items-start gap-4 border-l-2 border-blue-200 pl-4 py-1">

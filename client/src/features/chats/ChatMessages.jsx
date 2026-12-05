@@ -328,7 +328,7 @@ const ChatMessages = ({
                                 </div>
                             ) : (
                             <form onSubmit={handleSendMessage}
-                                  className="flex items-end gap-3 bg-slate-50 p-2 rounded-2xl border border-slate-100 focus-within:border-blue-200 focus-within:ring-2 focus-within:ring-blue-100/50 transition-all duration-200">
+                                  className="flex items-end gap-2.5 bg-slate-50 p-2 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 transition-colors">
                                 <div className="flex-shrink-0 mb-1 ml-1">
                                     <ImageInputInplace image={newImage} setImage={setNewImage}/>
                                 </div>
@@ -367,20 +367,17 @@ const ChatMessages = ({
                         </div>
                     </>
                 ) : (
-                    <div className="flex-1 flex flex-col items-center justify-center p-12 text-center bg-white">
-                        <div className="relative mb-8">
-                            <div className="absolute -inset-4 bg-blue-100/50 rounded-full blur-2xl"/>
-                            <div
-                                className="relative w-24 h-24 bg-gradient-to-br from-blue-500 to-blue-700 rounded-3xl rotate-12 flex items-center justify-center shadow-xl">
-                                <Send className="h-12 w-12 text-white transform -rotate-12"/>
-                            </div>
+                    <div className="flex-1 flex flex-col items-center justify-center p-10 text-center bg-white">
+                        <div className="w-16 h-16 bg-slate-100 border border-slate-200 rounded-xl flex items-center justify-center mb-5 text-blue-600">
+                            <Send className="h-7 w-7"/>
                         </div>
-                        <h3 className="text-xl font-bold text-slate-900 mb-2">Your Messages</h3>
-                        <p className="text-slate-500 max-w-[280px] text-sm leading-relaxed mb-8">
-                            Select a conversation from the sidebar to start chatting with your friends and colleagues.
+                        <h3 className="text-lg font-semibold text-slate-900 mb-1.5">Your Messages</h3>
+                        <p className="text-slate-500 max-w-[300px] text-sm leading-relaxed mb-6">
+                            Select a conversation from the sidebar to start chatting with your contacts.
                         </p>
                         <Button
-                            className="bg-blue-600 hover:bg-blue-700 rounded-full px-8 shadow-lg shadow-blue-200 transition-all hover:scale-105 active:scale-95"
+                            type="button"
+                            className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-5 font-medium transition-colors"
                             onClick={() => handleUserSelectorDialogOpen([], null)}
                         >
                             Start New Conversation

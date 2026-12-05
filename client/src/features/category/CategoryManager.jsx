@@ -79,28 +79,30 @@ const CategoryManager = () => {
     const isSubmitting = saveMutation.isPending;
 
     return (
-        <div className="container mx-auto py-10 px-4">
+<div className="bg-slate-50 min-h-screen">
             {isLoading && <PageLoadingOverlay/>}
 
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
-                <div>
-                    <h1 className="text-4xl font-bold text-slate-900 tracking-tighter uppercase">Categories</h1>
-                    <p className="text-slate-500 font-medium">Organize products into browseable store categories</p>
-                </div>
+            <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-6">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">Categories</h1>
+                        <p className="text-sm text-slate-500 mt-1">Organize products into browseable store categories</p>
+                    </div>
 
-                <Dialog open={isDialogOpen} onOpenChange={(open) => {
-                    if (!open) handleClose();
-                    else setIsDialogOpen(true);
-                }}>
-                    <DialogTrigger asChild>
-                        <Button
-                            onClick={() => setEditingCategory(null)}
-                            className="bg-blue-600 hover:bg-blue-700 font-bold h-12 px-6 rounded-xl shadow-lg shadow-blue-200"
-                        >
-                            <Plus className="w-5 h-5 mr-2"/>
-                            Add Category
-                        </Button>
-                    </DialogTrigger>
+                    <Dialog open={isDialogOpen} onOpenChange={(open) => {
+                        if (!open) handleClose();
+                        else setIsDialogOpen(true);
+                    }}>
+                        <DialogTrigger asChild>
+                            <Button
+                                type="button"
+                                onClick={() => setEditingCategory(null)}
+                                className="bg-blue-600 hover:bg-blue-700 text-white font-medium h-10 px-5 rounded-lg"
+                            >
+                                <Plus className="w-4 h-4 mr-2"/>
+                                Add Category
+                            </Button>
+                        </DialogTrigger>
 
                     <DialogContent className="sm:max-w-[440px]">
                         <DialogHeader>
@@ -134,61 +136,64 @@ const CategoryManager = () => {
                 </Dialog>
             </div>
 
-            {categories.length > 0 ? (
-                <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-                    <Table>
-                        <TableHeader>
-                            <TableRow className="bg-slate-50">
-                                <TableHead className="font-bold uppercase tracking-widest text-xs py-4 px-6">
-                                    Name
-                                </TableHead>
-                                <TableHead className="font-bold uppercase tracking-widest text-xs py-4 px-6">
-                                    Created At
-                                </TableHead>
-                                <TableHead className="font-bold uppercase tracking-widest text-xs py-4 px-6 text-right">
-                                    Actions
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {categories.map((category) => (
-                                <TableRow key={category.id} className="hover:bg-slate-50 transition-colors">
-                                    <TableCell className="px-6 py-4 font-bold text-slate-900">
-                                        {category.name}
-                                    </TableCell>
-                                    <TableCell className="px-6 py-4 text-sm text-slate-500">
-                                        {category.createdAt ? formatDateAndTime(category.createdAt) : "-"}
-                                    </TableCell>
-                                    <TableCell className="px-6 py-4 text-right">
-                                        <div className="flex justify-end gap-2">
-                                            <Button
-                                                variant="outline"
-                                                size="icon"
-                                                className="h-9 w-9 text-blue-600 hover:bg-blue-50"
-                                                onClick={() => handleEdit(category)}
-                                            >
-                                                <Pencil className="w-4 h-4"/>
-                                            </Button>
-                                            <AlertAction
-                                                type={ALERT_TYPE.DELETE}
-                                                icon={true}
-                                                description={`Delete category "${category.name}"? Products linked to it will be untagged.`}
-                                                onConfirm={() => deleteMutation.mutate(category.id)}
-                                            />
-                                        </div>
-                                    </TableCell>
+                {categories.length > 0 ? (
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="bg-slate-50 border-b border-slate-200">
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">
+                                        Name
+                                    </TableHead>
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">
+                                        Created At
+                                    </TableHead>
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-right">
+                                        Actions
+                                    </TableHead>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
-            ) : (
-                <div className="text-center py-24 bg-white rounded-3xl border border-dashed border-slate-200">
-                    <FolderTree className="w-16 h-16 text-slate-200 mx-auto mb-4"/>
-                    <h3 className="text-xl font-bold text-slate-900 mb-2">No categories yet</h3>
-                    <p className="text-slate-500 mb-6">Create your first category to help customers browse products.</p>
-                </div>
-            )}
+                            </TableHeader>
+                            <TableBody>
+                                {categories.map((category) => (
+                                    <TableRow key={category.id} className="hover:bg-slate-50 border-b border-slate-100 transition-colors">
+                                        <TableCell className="px-6 py-4 font-medium text-slate-900">
+                                            {category.name}
+                                        </TableCell>
+                                        <TableCell className="px-6 py-4 text-sm text-slate-600">
+                                            {category.createdAt ? formatDateAndTime(category.createdAt) : "-"}
+                                        </TableCell>
+                                        <TableCell className="px-6 py-4 text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    aria-label={`Edit ${category.name}`}
+                                                    className="h-9 w-9 border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                                                    onClick={() => handleEdit(category)}
+                                                >
+                                                    <Pencil className="w-4 h-4"/>
+                                                </Button>
+                                                <AlertAction
+                                                    type={ALERT_TYPE.DELETE}
+                                                    icon={true}
+                                                    description={`Delete category "${category.name}"? Products linked to it will be untagged.`}
+                                                    onConfirm={() => deleteMutation.mutate(category.id)}
+                                                />
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                ) : (
+                    <div className="text-center py-20 bg-white rounded-xl border border-dashed border-slate-300">
+                        <FolderTree className="w-12 h-12 text-slate-300 mx-auto mb-3"/>
+                        <h3 className="text-base font-semibold text-slate-900 mb-1">No categories yet</h3>
+                        <p className="text-sm text-slate-500">Create your first category to help customers browse products.</p>
+                    </div>
+                )}
+            </div>
         </div>
     );
 };

@@ -1,46 +1,65 @@
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { DialogFooter } from "@/components/ui/dialog";
-import InputError from '@/components/common/InputError';
-import FormField from '@/components/common/FormField';
-import {GLOBAL_ERROR} from '@/utils/ErrorUtils';
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {Textarea} from "@/components/ui/textarea";
+import {DialogFooter} from "@/components/ui/dialog";
+import {ButtonLoading} from "@/components/common/ButtonLoading";
+import InputError from "@/components/common/InputError";
+import FormField from "@/components/common/FormField";
+import {cn} from "@/lib/utils";
+import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
 
-const FaqForm = ({ register, errors, isPending, editingFaq, onSubmit }) => {
+const FaqForm = ({register, errors, isPending, editingFaq, onSubmit, onCancel}) => {
     return (
-        <form onSubmit={onSubmit} className="space-y-6 pt-4">
+        <form onSubmit={onSubmit} className="space-y-4 pt-3">
             <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-            <FormField label="Question" field="question" errors={errors} labelClassName="font-bold uppercase tracking-widest text-xs">
-                <Input 
-                    {...register('question')}
-                    className={errors.question ? "border-red-500 font-bold" : "font-bold"}
+            <FormField label="Question" field="question" errors={errors} required labelClassName="text-xs font-medium text-slate-700">
+                <Input
+                    id="question"
+                    {...register("question")}
+                    className={cn("h-10 rounded-lg border-slate-200", errors.question && "border-red-500")}
                 />
             </FormField>
 
-            <FormField label="Answer" field="answer" errors={errors} labelClassName="font-bold uppercase tracking-widest text-xs">
-                <Textarea 
-                    {...register('answer')}
-                    className={errors.answer ? "border-red-500 font-medium h-32" : "font-medium h-32"}
+            <FormField label="Answer" field="answer" errors={errors} required labelClassName="text-xs font-medium text-slate-700">
+                <Textarea
+                    id="answer"
+                    {...register("answer")}
+                    className={cn("rounded-lg border-slate-200 h-32", errors.answer && "border-red-500")}
                 />
             </FormField>
 
-            <FormField label="Display Order" field="displayOrder" errors={errors} labelClassName="font-bold uppercase tracking-widest text-xs" helperText="Lower numbers appear first">
-                <Input 
+            <FormField
+                label="Display Order"
+                field="displayOrder"
+                errors={errors}
+                labelClassName="text-xs font-medium text-slate-700"
+                helperText="Lower numbers appear first"
+            >
+                <Input
+                    id="displayOrder"
                     type="number"
-                    {...register('displayOrder')}
-                    className="font-bold w-32"
+                    {...register("displayOrder")}
+                    className="h-10 rounded-lg border-slate-200 w-32"
                 />
             </FormField>
 
-            <DialogFooter>
-                <Button 
-                    type="submit" 
-                    className="w-full bg-indigo-600 font-bold uppercase tracking-widest py-6"
-                    disabled={isPending}
-                >
-                    {editingFaq ? 'Update FAQ' : 'Create FAQ'}
-                </Button>
+            <DialogFooter className="gap-2 pt-2">
+                {onCancel && (
+                    <Button type="button" variant="outline" onClick={onCancel} className="rounded-lg font-medium">
+                        Cancel
+                    </Button>
+                )}
+                {isPending ? (
+                    <ButtonLoading className="flex-1 bg-blue-600 rounded-lg"/>
+                ) : (
+                    <Button
+                        type="submit"
+                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg"
+                    >
+                        {editingFaq ? "Update FAQ" : "Create FAQ"}
+                    </Button>
+                )}
             </DialogFooter>
         </form>
     );

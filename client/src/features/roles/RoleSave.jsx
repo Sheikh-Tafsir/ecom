@@ -1,174 +1,211 @@
-import {useEffect} from 'react';
-import {useLocation, useNavigate, useParams} from 'react-router-dom';
-import {useForm, Controller} from 'react-hook-form';
-import {zodResolver} from '@hookform/resolvers/zod';
-import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
-import {z} from 'zod';
+import {useEffect} from "react";
+import {useNavigate, useParams} from "react-router-dom";
+import {Controller, useForm} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
+import {Lock, ShieldCheck} from "lucide-react";
 
-import {Button} from '@/components/ui/button.jsx';
+import {Button} from "@/components/ui/button";
 import {
-    Card, CardContent, CardFooter, CardHeader, CardTitle,
-} from '@/components/ui/card.jsx';
-import {Input} from '@/components/ui/input.jsx';
-import {AuthenticatedAxios} from '@/services/http/Axios';
+    Card,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from "@/components/ui/card";
+import {Input} from "@/components/ui/input";
+import {BackButton} from "@/components/common/BackButton";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
-import PageLoadingOverlay from '@/components/common/pageLoadingOverlay/PageLoadingOverlay';
-import StaredLabel from '@/components/common/StaredLabel';
-import {PERMISSION} from "@/constants/auth.constants";
-import {TOAST_TYPE} from "@/constants/app.constants";
-import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
-import InputError from "@/components/common/InputError.jsx";
-import {toastify} from '@/common/toastify.js';
-import {MultiSelect} from '@/components/common/MultiSelect';
 import FormField from "@/components/common/FormField";
-import {queryKeys} from "@/services/reactQuery/queryKeys";
+import InputError from "@/components/common/InputError";
+import {MultiSelect} from "@/components/common/MultiSelect";
+import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import StatusBadge from "@/components/common/StatusBadge";
+import {TOAST_TYPE} from "@/constants/app.constants";
+import {toastify} from "@/common/toastify.js";
+import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
+import {
+    SYSTEM_ROLE_NAMES,
+    useRoleDetails,
+    useRoleMutations,
+    useRolePermissions,
+} from "./hooks/useRoles";
 
 const RoleSchema = z.object({
-    name: z.string().min(2, "Role name is required"),
-    permissions: z.array(z.string()).min(1, "At least one permission is required"),
+    name: z.string().trim().min(2, "Role name must be at least 2 characters")
+        .max(50, "Role name cannot exceed 50 characters"),
+    permissions: z.array(z.string()).min(1, "Select at least one permission"),
 });
-
-const fetchRole = async (id) => {
-    const response = await AuthenticatedAxios.get(`/roles/${id}`)
-    return response.data.data
-};
-
-const createRoleService = async (payload) => {
-    await AuthenticatedAxios.post('/roles', payload);
-};
-
-const updateRoleService = async (id, payload) => {
-    await AuthenticatedAxios.put(`/roles/${id}`, payload);
-};
 
 const RoleSave = () => {
     const {id} = useParams();
     const navigate = useNavigate();
-    const location = useLocation();
-    const queryClient = useQueryClient();
+    const isEditMode = Boolean(id);
 
-    const roleFromState = location.state?.role;
-
-    const {handleSubmit, control, reset, setError, formState: {errors}} = useForm({
-        resolver: zodResolver(RoleSchema), defaultValues: {
-            name: '', permissions: []
+    const {
+        register,
+        handleSubmit,
+        reset,
+        control,
+        setError,
+        formState: {errors},
+    } = useForm({
+        resolver: zodResolver(RoleSchema),
+        defaultValues: {
+            name: "",
+            permissions: [],
         },
     });
 
-    const {data: roleFromQuery, isLoading: isPageLoading} = useQuery({
-        queryKey: queryKeys.roles.detail(id), queryFn: () => fetchRole(id), enabled: !!id && !roleFromState,
-    });
+    const {data: role, isPending: isRoleLoading, isError: isRoleError} = useRoleDetails(id);
+    const {data: availablePermissions = [], isPending: isPermissionsLoading} = useRolePermissions();
+    const {saveRole} = useRoleMutations({roleId: id, setError, redirectOnSave: true});
+
+    const isSystemRole = Boolean(isEditMode && role?.name && SYSTEM_ROLE_NAMES.has(role.name));
 
     useEffect(() => {
-        const role = roleFromState || roleFromQuery;
-        if (role) {
-            reset({
-                name: role.name.replace('ROLE_', ''), permissions: role.permissions
-            });
-        }
-    }, [reset, roleFromState, roleFromQuery]);
+        if (!role) return;
+        reset({
+            name: role.name || "",
+            permissions: role.permissions || [],
+        });
+    }, [role, reset]);
 
-    const mutation = useMutation({
-        mutationFn: async (data) => {
-            const payload = {
-                ...data,
-            };
-            if (id) {
-                await updateRoleService(id, payload);
-            } else {
-                await createRoleService(payload);
-            }
-        }, onSuccess: () => {
-            toastify(TOAST_TYPE.SUCCESS, `Role successfully ${id ? 'updated' : 'created'}`);
-            queryClient.invalidateQueries({queryKey: queryKeys.roles.all});
-            navigate('/roles');
-        }, onError: (error) => {
-            handleErrors(error, setError);
-            toastify(TOAST_TYPE.ERROR, "Failed to save role");
-        },
-    });
+    useEffect(() => {
+        if (isRoleError) {
+            toastify(TOAST_TYPE.ERROR, "Failed to load role details");
+        }
+    }, [isRoleError]);
 
     const onSubmit = (data) => {
-        mutation.mutate(data);
+        saveRole.mutate({
+            name: data.name,
+            permissions: data.permissions,
+        });
     };
 
-    return (<div className="min-h-[85vh] flex items-center justify-center px-4 py-8">
-        {isPageLoading && <PageLoadingOverlay/>}
+    const permissionOptions = availablePermissions.map((permission) => ({
+        label: permission,
+        value: permission,
+    }));
 
-        <Card className="w-full max-w-lg border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden">
-            <form onSubmit={handleSubmit(onSubmit)}>
-                <CardHeader className="bg-slate-100 border-b border-slate-100 pb-6">
-                    <CardTitle className="text-2xl font-bold text-slate-800 tracking-tight">
-                        {id ? 'Edit Role' : 'Create New Role'}
-                    </CardTitle>
-                    <p className="text-slate-500 font-medium text-sm">
-                        {id ? 'Update existing role permissions and name' : 'Define a new role and assign its access levels'}
+    const isLoading = (isEditMode && isRoleLoading) || isPermissionsLoading;
+
+    return (
+        <div className="bg-slate-50 min-h-screen">
+            {isLoading && <PageLoadingOverlay/>}
+
+            <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
+                <BackButton url="/roles" label="Back to Roles"/>
+
+                <div>
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
+                        {isEditMode ? "Edit Role" : "Create Role"}
+                    </h1>
+                    <p className="text-sm text-slate-500 mt-1">
+                        {isEditMode
+                            ? "Update role permissions for assigned users"
+                            : "Define a custom role with fine-grained access permissions"}
                     </p>
-                </CardHeader>
+                </div>
 
-                <CardContent className="space-y-6 pt-8 px-8">
-                    <InputError errors={errors} field={GLOBAL_ERROR}/>
+                <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                    <form onSubmit={handleSubmit(onSubmit)}>
+                        <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                            <div className="flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-2.5">
+                                    <ShieldCheck className="w-4 h-4 text-slate-500"/>
+                                    <div>
+                                        <CardTitle className="text-base font-semibold text-slate-900">
+                                            {isEditMode ? role?.name || "Role Configuration" : "New Role Details"}
+                                        </CardTitle>
+                                        <CardDescription className="text-xs text-slate-500 mt-0.5">
+                                            Configure the role name and system access authorities
+                                        </CardDescription>
+                                    </div>
+                                </div>
 
-                    <div className="space-y-3">
-                        <div className="text-sm font-bold uppercase tracking-widest text-slate-600">
-                            <StaredLabel label="Role Name"/>
-                        </div>
-                        <div className="flex items-center gap-2">
-                                <span
-                                    className="bg-slate-100 px-3 h-11 flex items-center rounded-lg font-bold text-slate-400 border border-slate-200">ROLE_</span>
-                            <Controller
-                                name="name"
-                                control={control}
-                                render={({field}) => (<Input
-                                    {...field}
-                                    placeholder="e.g. MANAGER"
-                                    value={field.value}
-                                    onChange={(e) => field.onChange(e.target.value.toUpperCase())}
-                                    className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all font-bold text-slate-700"
-                                />)}
-                            />
-                        </div>
-                        <InputError errors={errors} field="name"/>
-                    </div>
+                                {isSystemRole && (
+                                    <StatusBadge variant="blueSoft" className="shrink-0">
+                                        <Lock className="w-3 h-3 mr-1"/>
+                                        System Role
+                                    </StatusBadge>
+                                )}
+                            </div>
+                        </CardHeader>
 
-                    <FormField label="Permissions" field="permissions" errors={errors} required className="space-y-3" labelClassName="text-sm font-bold uppercase tracking-widest text-slate-600">
-                        <Controller
-                            name="permissions"
-                            control={control}
-                            render={({field}) => (<MultiSelect
-                                options={Object.entries(PERMISSION).map(([key, value]) => ({
-                                    label: key.split('_').map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(' '),
-                                    value: value,
-                                }))}
-                                selected={field.value}
-                                onChange={field.onChange}
-                                placeholder="Select permissions..."
-                                className="border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
-                            />)}
-                        />
-                    </FormField>
-                </CardContent>
+                        <CardContent className="p-6 space-y-5">
+                            <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                <CardFooter className="flex justify-end gap-3 px-8 pb-8 pt-4">
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => navigate('/roles')}
-                        className="font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-100 h-12 px-6 rounded-lg"
-                    >
-                        Cancel
-                    </Button>
-                    {mutation.isPending ? (<ButtonLoading className="h-12 px-8 rounded-lg bg-blue-600 w-[140px]"/>) : (
-                        <Button
-                            type="submit"
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-12 px-8 rounded-lg shadow-lg shadow-blue-200 transition-all active:scale-95"
-                        >
-                            {id ? 'Save Changes' : 'Create Role'}
-                        </Button>)}
-                </CardFooter>
-            </form>
-        </Card>
-    </div>);
+                            <div className="grid lg:grid-cols-2 gap-6">
+                                <FormField
+                                    label="Role Name"
+                                    field="name"
+                                    errors={errors}
+                                    required
+                                    helperText={isSystemRole ? "Built-in system role names are locked" : undefined}
+                                    labelClassName="text-xs font-medium text-slate-700"
+                                >
+                                    <Input
+                                        id="name"
+                                        readOnly={isSystemRole}
+                                        placeholder="e.g. Support Manager"
+                                        className="h-10 rounded-lg border-slate-200 read-only:bg-slate-50 read-only:text-slate-500"
+                                        {...register("name")}
+                                    />
+                                </FormField>
+
+                                <FormField
+                                    label="Permissions"
+                                    field="permissions"
+                                    errors={errors}
+                                    required
+                                    labelClassName="text-xs font-medium text-slate-700"
+                                >
+                                    <Controller
+                                        name="permissions"
+                                        control={control}
+                                        render={({field}) => (
+                                            <MultiSelect
+                                                options={permissionOptions}
+                                                selected={field.value || []}
+                                                onChange={field.onChange}
+                                                placeholder="Select permissions..."
+                                                className="min-h-10 rounded-lg border-slate-200"
+                                            />
+                                        )}
+                                    />
+                                </FormField>
+                            </div>
+                        </CardContent>
+
+                        <CardFooter className="bg-slate-50 border-t border-slate-200 px-6 py-4 flex justify-end gap-3">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="h-10 px-5 rounded-lg font-medium text-sm border-slate-200 text-slate-700 hover:bg-slate-100"
+                                onClick={() => navigate("/roles")}
+                            >
+                                Cancel
+                            </Button>
+
+                            {saveRole.isPending ? (
+                                <ButtonLoading className="h-10 px-6 rounded-lg bg-blue-600"/>
+                            ) : (
+                                <Button
+                                    type="submit"
+                                    className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
+                                >
+                                    {isEditMode ? "Save Changes" : "Create Role"}
+                                </Button>
+                            )}
+                        </CardFooter>
+                    </form>
+                </Card>
+            </div>
+        </div>
+    );
 };
 
 export default RoleSave;

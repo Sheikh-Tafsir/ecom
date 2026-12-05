@@ -48,7 +48,7 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                 <Button
                     type="button"
                     onClick={() => onOpenChange(true)}
-                    className="h-12 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-xl shadow-blue-600/30 font-semibold gap-2 transition-all hover:scale-105 active:scale-95"
+                    className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white shadow-md font-medium gap-2 transition-colors"
                     aria-label="Open AI Filter Assistant"
                 >
                     <Sparkles className="h-4 w-4"/>
@@ -61,17 +61,17 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
     return (
         <aside
             aria-label="AI Filter Assistant"
-            className="fixed bottom-6 right-6 z-50 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[78vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200"
+            className="fixed bottom-6 right-6 z-50 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[78vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden"
         >
             {/* Header */}
-            <div className="px-4 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between gap-2">
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
                         <Bot className="h-4 w-4 text-white"/>
                     </div>
                     <div className="min-w-0">
-                        <h2 className="text-sm font-bold leading-tight truncate">AI Filter Assistant</h2>
-                        <p className="text-[11px] text-blue-100 truncate">Natural language product filters</p>
+                        <h2 className="text-sm font-semibold leading-tight truncate">AI Filter Assistant</h2>
+                        <p className="text-[11px] text-slate-300 truncate">Natural language product filters</p>
                     </div>
                 </div>
 
@@ -81,10 +81,10 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                         onClick={() => setAutoApply((prev) => !prev)}
                         title="Automatically apply suggested filters to catalog"
                         className={cn(
-                            "text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors border",
+                            "text-[11px] font-medium px-2.5 py-1 rounded-md transition-colors border",
                             autoApply
-                                ? "bg-white text-blue-700 border-white"
-                                : "bg-blue-700/60 text-blue-100 border-blue-400/50 hover:bg-blue-700"
+                                ? "bg-white text-slate-900 border-white"
+                                : "bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700"
                         )}
                     >
                         {autoApply ? "Auto-apply: On" : "Auto-apply: Off"}

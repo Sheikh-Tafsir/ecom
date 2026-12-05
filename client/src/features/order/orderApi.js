@@ -35,3 +35,14 @@ export const createPayment = async (order, userId) => {
         throw error;
     }
 };
+
+/**
+ * Fetches an order by ID and initiates a fresh bKash payment redirect for retry flows.
+ */
+export const retryOrderPayment = async (orderId, userId) => {
+    const response = await AuthenticatedAxios.get(`/orders/${orderId}`);
+    const order = response.data?.data;
+
+    toastify(TOAST_TYPE.INFO, "Initiating payment retry...");
+    return createPayment(order, userId);
+};

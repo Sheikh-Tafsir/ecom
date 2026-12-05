@@ -1,6 +1,8 @@
-import {useState} from "react";
-import {useMutation, useQueryClient} from "@tanstack/react-query";
-import {Pencil, User as UserIcon, Filter} from "lucide-react";
+import {useEffect, useCallback} from "react";
+import {useForm, Controller} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
+import {Filter, Users as UsersIcon} from "lucide-react";
 
 import {
     Table,
@@ -10,7 +12,6 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import {Button} from "@/components/ui/button";
 import {
     Select,
     SelectContent,
@@ -18,269 +19,316 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import PaginationButton from "@/components/common/PaginationButton";
+import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import FormField from "@/components/common/FormField";
+import {handleErrors, GLOBAL_ERROR} from "@/utils/ErrorUtils";
+import {FIRST_PAGE, getQueryString, ALL_SELECTED, getSelectValue} from "@/utils/PaginationUtils";
 import {
     Card,
     CardContent,
+    CardFooter,
     CardHeader,
     CardTitle,
-} from '@/components/ui/card';
-import {Label} from '@/components/ui/label';
-import {AuthenticatedAxios} from "@/services/http/Axios";
+} from "@/components/ui/card";
+import {Input} from "@/components/ui/input";
+import {Button} from "@/components/ui/button";
 import {AlertAction} from "@/components/common/AlertAction";
-import PaginationButton from "@/components/common/PaginationButton";
-import PaginationSearch from "@/components/common/PaginationSearch";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
-import {isAdmin} from "@/utils/AuthUtils";
-import {formatDate} from "@/utils/DateUtils";
-import {text} from "@/utils/DisplayUtils";
-import {getSelectValue} from "@/utils/PaginationUtils";
-import {APP_MODULE, TOAST_TYPE, ALERT_TYPE} from "@/constants/app.constants";
-import {ROLE_PREFIX, USER_ROLE} from "@/constants/auth.constants";
-import {USER_STATUS} from "@/constants/user.constants";
-import {toastify} from "@/common/toastify.js";
 import StatusBadge from "@/components/common/StatusBadge";
+import InputError from "@/components/common/InputError";
 
+import {APP_MODULE, ALERT_TYPE} from "@/constants/app.constants";
+import {PERMISSION, USER_ROLE} from "@/constants/auth.constants";
+import {USER_STATUS} from "@/constants/user.constants";
 import {ReportDialog} from "@/components/common/ReportDialog";
-import {useUserStore} from "@/store/useUserStore";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
-import {createListFetcher} from "@/services/api";
+import {text} from "@/utils/DisplayUtils";
+import {hasPermission} from "@/utils/AuthUtils";
+import {useUserStore} from "@/store/useUserStore";
+import {fetchUsers, useAvailableRoles, useUserMutations} from "./hooks/useUsers";
 
-const ALLOWED_SORT_FIELDS = new Set([
-    "createdAt",
-    "name",
-])
+const USER_STATUS_VARIANT = {
+    [USER_STATUS.ACTIVE]: "emerald",
+    [USER_STATUS.NOT_VERIFIED]: "amber",
+    [USER_STATUS.SUSPENDED]: "orange",
+    [USER_STATUS.INACTIVE]: "slate",
+    [USER_STATUS.DELETED]: "red",
+    [USER_STATUS.BANNED]: "red",
+};
 
-const fetchUsers = createListFetcher("/users", {
-    mapParams: (p) => ({
-        name: p.search || undefined,
-        role: p.role && p.role !== "__all__" ? p.role : undefined,
-        status: p.status && p.status !== "__all__" ? p.status : undefined,
-    }),
+const userFilterSchema = z.object({
+    name: z.string().optional(),
+    role: z.string().optional(),
+    status: z.string().optional(),
 });
 
-const updateUserStatusService = async (id, status) => {
-    await AuthenticatedAxios.put(`/users/${id}`, {status});
-}
-
 const Users = () => {
-    const queryClient = useQueryClient();
     const {user: currentUser} = useUserStore();
+    const canManageUsers = hasPermission(currentUser, PERMISSION.SUPER_ADMIN_ACCESS);
+
+    const {
+        register,
+        handleSubmit,
+        reset,
+        setError,
+        formState: {errors},
+        control,
+    } = useForm({
+        resolver: zodResolver(userFilterSchema),
+        defaultValues: {
+            name: "",
+            role: ALL_SELECTED,
+            status: ALL_SELECTED,
+        },
+    });
 
     const {
         items: users,
         totalPages,
         filters,
+        queryParams,
         query: {isPending: isPageLoading},
-        updateQuery,
         navigate,
     } = useListPage({
         queryKey: (f) => queryKeys.users.list(f),
         queryFn: fetchUsers,
-        allowedSortFields: ALLOWED_SORT_FIELDS,
         extraFilters: (qp) => ({
-            role: qp.role || "",
-            status: qp.status || "",
-            search: qp.search || "",
+            name: qp.name || "",
+            role: qp.role || ALL_SELECTED,
+            status: qp.status || ALL_SELECTED,
         }),
         errorMessage: "Failed to load users",
+        onError: (error) => handleErrors(error, setError),
     });
 
-    const {role, status} = filters;
-    const [selectedUser, setSelectedUser] = useState(null);
+    const {data: availableRoles = []} = useAvailableRoles();
+    const {updateUser, deleteUser} = useUserMutations({setError});
 
-    const handleEditUser = (user) => {
-        navigate(`/users/${user.id}`, {state: {user}});
-    };
+    const roleFilterOptions = availableRoles.length > 0
+        ? availableRoles.map((r) => r.name)
+        : Object.values(USER_ROLE);
 
-    const statusMutation = useMutation({
-        mutationFn: ({id, status}) => updateUserStatusService(id, status),
-        onSuccess: (_, {status}) => {
-            toastify(TOAST_TYPE.SUCCESS, `User status updated to ${status}`)
-            queryClient.invalidateQueries({queryKey: queryKeys.users.all});
+    const {name, role, status} = filters;
+
+    useEffect(() => {
+        reset({name, role, status});
+    }, [name, role, status, reset]);
+
+    const handleFilter = useCallback(
+        (data) => {
+            navigate(
+                getQueryString({
+                    ...queryParams,
+                    name: data.name || undefined,
+                    role: data.role || undefined,
+                    status: data.status || undefined,
+                    page: FIRST_PAGE,
+                }),
+                {replace: true}
+            );
         },
-        onError: () => {
-            toastify(TOAST_TYPE.ERROR, "Failed to change user status")
-        }
-    });
+        [navigate, queryParams]
+    );
 
-    const deleteUser = async () => {
-        if (!selectedUser) return;
-        statusMutation.mutate({id: selectedUser.id, status: USER_STATUS.SUSPENDED});
+    const handleStatusToggle = (e, user) => {
+        e.stopPropagation();
+        const nextStatus = user.status === USER_STATUS.ACTIVE
+            ? USER_STATUS.SUSPENDED
+            : USER_STATUS.ACTIVE;
+        updateUser.mutate({id: user.id, status: nextStatus});
     };
 
     return (
         <div className="bg-slate-50 min-h-screen">
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">User Management</h1>
-                        <p className="text-slate-500 font-medium">Oversee and manage system users and their
-                            permissions</p>
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Users</h1>
+                        <p className="text-sm text-slate-500">Manage user accounts, role assignments, and access status</p>
                     </div>
-                    {isAdmin(currentUser) &&
-                        <ReportDialog module={APP_MODULE.USER}/>}
+                    <ReportDialog module={APP_MODULE.USER}/>
                 </div>
 
-                <PaginationSearch moduleName="Users"/>
-
-                <div className='grid lg:grid-cols-4 gap-10 items-start'>
+                <div className="grid lg:grid-cols-12 gap-6 items-start">
                     {/* Filter Sidebar */}
-                    <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
-                        <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
-                            <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <span className="p-1.5 bg-blue-600 rounded-lg text-white">
-                                    <Filter className="w-4 h-4"/>
-                                </span>
-                                Filter Users
-                            </CardTitle>
-                        </CardHeader>
+                    <Card className="lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-20">
+                        <form onSubmit={handleSubmit(handleFilter)}>
+                            <CardHeader className="bg-white border-b border-slate-200 px-5 py-4">
+                                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                    <Filter className="w-4 h-4 text-slate-500"/>
+                                    Filter Users
+                                </CardTitle>
+                            </CardHeader>
 
-                        <CardContent className="space-y-6 pt-6">
-                            {/* Role Filter */}
-                            <div className="space-y-2">
-                                <Label className="text-base font-semibold uppercase tracking-widest ml-1">Role</Label>
-                                <Select
-                                    value={getSelectValue(role)}
-                                    onValueChange={(val) => updateQuery({role: val})}
-                                >
-                                    <SelectTrigger
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all">
-                                        <SelectValue placeholder="Select Role"/>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="__all__">All Roles</SelectItem>
-                                        {Object.entries(USER_ROLE).map(([key, value]) => (
-                                            <SelectItem key={key} value={value}>
-                                                {key}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                            <CardContent className="space-y-4 p-5">
+                                <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                            {/* Status Filter */}
-                            <div className="space-y-2">
-                                <Label className="text-base font-semibold uppercase tracking-widest ml-1">Status</Label>
-                                <Select
-                                    value={getSelectValue(status)}
-                                    onValueChange={(val) => updateQuery({status: val})}
+                                <FormField label="Name" field="name" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                                    <Input
+                                        placeholder="Search by name..."
+                                        className="h-10 rounded-lg border-slate-200"
+                                        {...register("name")}
+                                    />
+                                </FormField>
+
+                                <FormField label="Role" field="role" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                                    <Controller
+                                        name="role"
+                                        control={control}
+                                        render={({field}) => (
+                                            <Select
+                                                onValueChange={field.onChange}
+                                                value={getSelectValue(field.value)}
+                                            >
+                                                <SelectTrigger className="h-10 rounded-lg border-slate-200">
+                                                    <SelectValue placeholder="All Roles"/>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value={ALL_SELECTED}>All Roles</SelectItem>
+                                                    {roleFilterOptions.map((roleName) => (
+                                                        <SelectItem key={roleName} value={roleName}>
+                                                            {roleName}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                    />
+                                </FormField>
+
+                                <FormField label="Status" field="status" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                                    <Controller
+                                        name="status"
+                                        control={control}
+                                        render={({field}) => (
+                                            <Select
+                                                onValueChange={field.onChange}
+                                                value={getSelectValue(field.value)}
+                                            >
+                                                <SelectTrigger className="h-10 rounded-lg border-slate-200">
+                                                    <SelectValue placeholder="All Status"/>
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value={ALL_SELECTED}>All Status</SelectItem>
+                                                    {Object.values(USER_STATUS).map((value) => (
+                                                        <SelectItem key={value} value={value}>
+                                                            {value}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                    />
+                                </FormField>
+                            </CardContent>
+
+                            <CardFooter className="px-5 pb-5 pt-0">
+                                <Button
+                                    type="submit"
+                                    className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
                                 >
-                                    <SelectTrigger
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all">
-                                        <SelectValue placeholder="Select Status"/>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="__all__">All Statuses</SelectItem>
-                                        {Object.entries(USER_STATUS).map(([key, value]) => (
-                                            <SelectItem key={key} value={value}>
-                                                {key}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        </CardContent>
+                                    Apply Filters
+                                </Button>
+                            </CardFooter>
+                        </form>
                     </Card>
 
-                    <div className='lg:col-span-3 min-w-0 space-y-6'>
-                        <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
+                    <div className="lg:col-span-9 min-w-0 space-y-6">
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
-                                    <TableRow
-                                        className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">User</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Roles</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Joined
-                                            At</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Status</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
+                                    <TableRow className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50">
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5">User</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5">Email</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5">Roles</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-center">Status</TableHead>
+                                        {canManageUsers && (
+                                            <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-right">Actions</TableHead>
+                                        )}
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {users.length > 0 ?
-                                        users.map((user) => (
-                                            <TableRow key={user.id}
-                                                      className="group hover:bg-slate-50/50 border-b border-slate-50 transition-colors"
-                                                      onClick={() => setSelectedUser(user)}>
-                                                <TableCell className="px-6 py-4">
-                                                    <div className="flex items-center gap-3">
-                                                        <div
-                                                            className="w-10 h-10 shrink-0 rounded-full bg-blue-100 flex items-center justify-center text-xs font-black text-blue-600">
-                                                            {user.name?.slice(0, 1)}
+                                    {users && users.length > 0 ? (
+                                        users.map((user) => {
+                                            const isSelf = currentUser?.id && String(currentUser.id) === String(user.id);
+                                            return (
+                                                <TableRow
+                                                    key={user.id}
+                                                    onClick={() => navigate(`/users/${user.id}`)}
+                                                    className="cursor-pointer hover:bg-slate-50 border-b border-slate-100 transition-colors"
+                                                >
+                                                    <TableCell className="px-5 py-3.5">
+                                                        <div className="flex items-center gap-2.5">
+                                                            <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-700 shrink-0">
+                                                                {(user.name || user.email || "U").slice(0, 1).toUpperCase()}
+                                                            </div>
+                                                            <span className="text-sm font-medium text-slate-900">{text(user.name)}</span>
                                                         </div>
-                                                        <div className="flex flex-col min-w-0">
-                                                            <span
-                                                                className="font-bold text-slate-700 truncate">{text(user.name)}</span>
-                                                            <span
-                                                                className="text-xs text-slate-400 font-medium truncate">{text(user.email)}</span>
+                                                    </TableCell>
+                                                    <TableCell className="px-5 py-3.5">
+                                                        <span className="text-xs text-slate-600">{text(user.email)}</span>
+                                                    </TableCell>
+                                                    <TableCell className="px-5 py-3.5">
+                                                        <div className="flex flex-wrap gap-1">
+                                                            {user.roles?.map((r, index) => (
+                                                                <StatusBadge key={index} variant="blueSoft">
+                                                                    {r}
+                                                                </StatusBadge>
+                                                            ))}
                                                         </div>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="px-6 py-4">
-                                                    <div className="flex flex-wrap gap-1">
-                                                        {user.roles?.map(role => (
-                                                            <span key={role}
-                                                                  className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 uppercase tracking-tighter">
-                                                                {role.replace(ROLE_PREFIX, "")}
-                                                            </span>
-                                                        ))}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="px-6 py-4 text-slate-500 font-semibold text-xs">
-                                                    {formatDate(user.createdAt)}
-                                                </TableCell>
-                                                <TableCell className="px-6 py-4 text-center">
-                                                    <StatusBadge
-                                                        variant={user.status == USER_STATUS.ACTIVE ? "emerald" : "red"}
-                                                        className="font-black px-2.5">
-                                                        {user.status}
-                                                    </StatusBadge>
-                                                </TableCell>
-                                                <TableCell className="px-6 py-4 text-right">
-                                                    <div className="flex justify-end gap-2">
-                                                        <Button
-                                                            variant="outline"
-                                                            size="icon"
-                                                            className="h-9 w-9 rounded-lg font-bold text-blue-600 hover:bg-blue-50 border-slate-200"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                handleEditUser(user);
-                                                            }}
-                                                        >
-                                                            <Pencil className="h-4 w-4"/>
-                                                        </Button>
-                                                        <div onClick={(e) => e.stopPropagation()}>
-                                                            <AlertAction onConfirm={deleteUser} type={ALERT_TYPE.DELETE}
-                                                                         icon={true}/>
-                                                        </div>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                        :
+                                                    </TableCell>
+                                                    <TableCell className="px-5 py-3.5 text-center">
+                                                        <StatusBadge variant={USER_STATUS_VARIANT[user.status] || "slate"}>
+                                                            {text(user.status)}
+                                                        </StatusBadge>
+                                                    </TableCell>
+                                                    {canManageUsers && (
+                                                        <TableCell className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                                                            {isSelf ? (
+                                                                <span className="text-xs text-slate-400">You</span>
+                                                            ) : (
+                                                                <div className="flex justify-end items-center gap-2">
+                                                                    {(user.status === USER_STATUS.ACTIVE || user.status === USER_STATUS.SUSPENDED) && (
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            disabled={updateUser.isPending}
+                                                                            className="h-8 px-3 rounded-lg font-medium text-xs text-slate-700 border-slate-200 hover:bg-slate-50"
+                                                                            onClick={(e) => handleStatusToggle(e, user)}
+                                                                        >
+                                                                            {user.status === USER_STATUS.ACTIVE ? "Suspend" : "Activate"}
+                                                                        </Button>
+                                                                    )}
+                                                                    <AlertAction
+                                                                        onConfirm={() => deleteUser.mutate(user.id)}
+                                                                        type={ALERT_TYPE.DELETE}
+                                                                        description="Ban this user? All active sessions will be revoked immediately."
+                                                                        icon={true}
+                                                                    />
+                                                                </div>
+                                                            )}
+                                                        </TableCell>
+                                                    )}
+                                                </TableRow>
+                                            );
+                                        })
+                                    ) : (
                                         <TableRow>
-                                            <TableCell colSpan={5} className="py-20 text-center">
-                                                <div className="flex flex-col items-center gap-2 opacity-40">
-                                                    <div
-                                                        className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-2">
-                                                        <UserIcon className="w-6 h-6 text-slate-400"/>
+                                            <TableCell colSpan={canManageUsers ? 5 : 4} className="py-16 text-center">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
+                                                        <UsersIcon className="w-5 h-5 text-slate-400"/>
                                                     </div>
-                                                    <p className="text-sm font-black uppercase tracking-widest">No users
-                                                        found</p>
-                                                    <p className="text-xs font-medium">Try adjusting your filters</p>
+                                                    <p className="text-sm font-medium text-slate-700">No users found</p>
+                                                    <p className="text-xs text-slate-500">Try adjusting your filters</p>
                                                 </div>
                                             </TableCell>
                                         </TableRow>
-                                    }
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>

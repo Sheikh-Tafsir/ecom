@@ -1,7 +1,6 @@
 import {useEffect} from 'react';
 import {useParams} from 'react-router-dom';
-import {useQuery} from "@tanstack/react-query";
-import {Package, Calendar, DollarSign, Hash, Layers} from "lucide-react";
+import {Package, Calendar, Banknote, Hash, Layers, AlertCircle} from "lucide-react";
 
 import {
     Table,
@@ -14,19 +13,14 @@ import {
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card"
 import {Badge} from "@/components/ui/badge"
 import {Separator} from "@/components/ui/separator"
-import {AuthenticatedAxios} from '@/services/http/Axios.js';
 import PageLoadingOverlay from '@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx';
 import {formatDateAndTime} from '@/utils/DateUtils';
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {toastify} from '@/common/toastify.js';
 import {BackButton} from '@/components/common/BackButton';
-import {queryKeys} from "@/services/reactQuery/queryKeys";
+import {cn} from '@/lib/utils';
 import { text, num, price } from "@/utils/DisplayUtils";
-
-const fetchStock = async (id) => {
-    const response = await AuthenticatedAxios.get(`/stocks/${id}`)
-    return response.data.data
-}
+import {useStockDetails} from "./hooks/useStocks";
 
 const StockDetails = () => {
     const {id} = useParams();
@@ -36,11 +30,7 @@ const StockDetails = () => {
         isFetching: isPageLoading,
         isError,
         error
-    } = useQuery({
-        enabled: !!id,
-        queryKey: queryKeys.stocks.detail(id),
-        queryFn: () => fetchStock(id),
-    });
+    } = useStockDetails(id);
 
     useEffect(() => {
         if (isError) {
@@ -48,21 +38,40 @@ const StockDetails = () => {
         }
     }, [error, isError]);
 
+    if (isError && !stock) {
+        return (
+            <div className="min-h-screen bg-slate-50">
+                <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
+                    <BackButton url="/stocks"/>
+                    <Card className="border border-slate-200 shadow-sm rounded-xl bg-white p-8 text-center space-y-3">
+                        <div className="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-500 flex items-center justify-center">
+                            <AlertCircle className="w-7 h-7"/>
+                        </div>
+                        <h2 className="text-lg font-semibold text-slate-900">Unable to load stock receipt</h2>
+                        <p className="text-sm text-slate-500 font-medium">
+                            The stock record could not be retrieved or does not exist.
+                        </p>
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen">
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10 animate-in fade-in duration-700">
+            <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8">
                 {/* Header with Back Button */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
-                    <div className="space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+                    <div className="space-y-3">
                         <BackButton url="/stocks"/>
 
                         <div>
-                            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight leading-tight flex flex-wrap items-center gap-3 sm:gap-4">
+                            <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight leading-tight flex flex-wrap items-center gap-3 sm:gap-4">
                                 Stock Receipt
                                 <Badge
-                                    className="bg-blue-100 text-blue-700 border-none px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest">
+                                    className="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-md text-xs font-medium">
                                     #{id}
                                 </Badge>
                             </h1>
@@ -74,45 +83,45 @@ const StockDetails = () => {
 
                 {/* Summary Section */}
                 <div className="grid md:grid-cols-3 gap-8 mb-12">
-                    <Card className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-[1rem] overflow-hidden">
+                    <Card className="border-slate-100 border border-slate-200 shadow-sm rounded-xl bg-white overflow-hidden">
                         <CardHeader className="bg-slate-50/50 border-b border-slate-50 pb-4 pt-6 px-8">
                             <CardTitle
-                                className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                <DollarSign className="w-3.5 h-3.5"/> Total Investment
+                                className="text-xs font-medium text-slate-500 flex items-center gap-2">
+                                <Banknote className="w-3.5 h-3.5"/> Total Investment
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6 px-8 pb-8">
                             <div className="flex items-baseline gap-1">
-                                <span className="text-4xl font-bold text-slate-900 tracking-tighter">
+                                <span className="text-2xl font-semibold text-slate-900 tracking-tight">
                                     {price(stock?.totalCost)}
                                 </span>
                             </div>
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-[1rem] overflow-hidden">
+                    <Card className="border-slate-100 border border-slate-200 shadow-sm rounded-xl bg-white overflow-hidden">
                         <CardHeader className="bg-slate-50/50 border-b border-slate-50 pb-4 pt-6 px-8">
                             <CardTitle
-                                className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                className="text-xs font-medium text-slate-500 flex items-center gap-2">
                                 <Calendar className="w-3.5 h-3.5"/> Entry Date
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6 px-8 pb-8">
-                            <p className="text-xl font-bold text-slate-800 tracking-tight leading-tight">
+                            <p className="text-lg font-semibold text-slate-900 leading-tight">
                                 {stock?.createdAt ? formatDateAndTime(stock.createdAt) : 'N/A'}
                             </p>
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-[1rem] overflow-hidden">
+                    <Card className="border-slate-100 border border-slate-200 shadow-sm rounded-xl bg-white overflow-hidden">
                         <CardHeader className="bg-slate-50/50 border-b border-slate-50 pb-4 pt-6 px-8">
                             <CardTitle
-                                className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                                className="text-xs font-medium text-slate-500 flex items-center gap-2">
                                 <Package className="w-3.5 h-3.5"/> Total Items
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6 px-8 pb-8">
-                            <p className="text-4xl font-bold text-slate-900 tracking-tighter">
+                            <p className="text-2xl font-semibold text-slate-900 tracking-tight">
                                 {stock?.items?.length || 0}
                             </p>
                         </CardContent>
@@ -121,9 +130,9 @@ const StockDetails = () => {
 
                 {/* Items Table */}
                 <div
-                    className="bg-white rounded-[1rem] border border-slate-100 shadow-xl shadow-slate-200/50 overflow-hidden mb-12 animate-in slide-in-from-bottom duration-1000">
+                    className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-8">
                     <div className="px-10 py-8 border-b border-slate-50 flex items-center justify-between">
-                        <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                        <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2.5">
                             <Layers className="w-6 h-6 text-blue-600"/>
                             Stock Items
                         </h2>
@@ -135,23 +144,23 @@ const StockDetails = () => {
                                 <TableRow
                                     className="bg-slate-50/50 border-b border-slate-50 hover:bg-slate-50/50 transition-none">
                                     <TableHead
-                                        className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 px-10 py-5">
+                                        className="text-xs font-medium text-slate-600 text-slate-400 px-10 py-5">
                                         <div className="flex items-center gap-2"><Hash className="w-3 h-3"/> Item ID
                                         </div>
                                     </TableHead>
                                     <TableHead
-                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5">Product
+                                        className="text-xs font-medium text-slate-600 px-6 py-3.5">Product
                                         Name</TableHead>
                                     <TableHead
-                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Initial
+                                        className="text-xs font-medium text-slate-600 px-6 py-3.5 text-center">Initial
                                         Qty</TableHead>
                                     <TableHead
-                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Remaining</TableHead>
+                                        className="text-xs font-medium text-slate-600 px-6 py-3.5 text-center">Remaining</TableHead>
                                     <TableHead
-                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5">Unit
+                                        className="text-xs font-medium text-slate-600 px-6 py-3.5">Unit
                                         Price</TableHead>
                                     <TableHead
-                                        className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-right">Subtotal</TableHead>
+                                        className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">Subtotal</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -160,39 +169,40 @@ const StockDetails = () => {
                                               className="group border-b border-slate-50/50 hover:bg-slate-50/30 transition-colors">
                                         <TableCell className="px-10 py-6">
                                             <span
-                                                className="font-bold text-slate-400 group-hover:text-blue-600 transition-colors">#{item.id}</span>
+                                                className="text-sm text-slate-500 group-hover:text-blue-600 transition-colors">#{item.id}</span>
                                         </TableCell>
                                         <TableCell className="px-10 py-6">
                                             <div className="flex flex-col">
                                                 <span
-                                                    className="font-bold text-slate-900 text-lg group-hover:text-blue-700 transition-colors">{text(item.productName)}</span>
+                                                    className="font-medium text-slate-900 group-hover:text-blue-700 transition-colors">{text(item.productName)}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell className="px-10 py-6 text-center">
                                             <span
-                                                className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-slate-100 font-black text-slate-700 text-sm">
+                                                className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-slate-100 font-medium text-slate-700 text-sm">
                                                 {num(item.quantity)}
                                             </span>
                                         </TableCell>
                                         <TableCell className="px-10 py-6 text-center">
                                             <Badge
-                                                className={`px-4 py-1.5 rounded-xl border-none font-black text-[11px] uppercase tracking-widest ${
+                                                className={cn(
+                                                    "px-2.5 py-1 rounded-md text-xs font-medium",
                                                     item.remaining > 0
                                                         ? "bg-emerald-50 text-emerald-700"
                                                         : "bg-rose-50 text-rose-700"
-                                                }`}>
+                                                )}>
                                                 {num(item.remaining)} Left
                                             </Badge>
                                         </TableCell>
                                         <TableCell className="px-10 py-6">
-                                            <div className="flex items-center gap-1 font-bold text-slate-600">
+                                            <div className="flex items-center gap-1 text-slate-700">
                                                 <span>{price(item.purchasePrice)}</span>
                                             </div>
                                         </TableCell>
                                         <TableCell className="px-10 py-6 text-right">
                                             <div className="flex items-center justify-end gap-1">
                                                 <span
-                                                    className="text-lg font-black text-slate-900 tracking-tighter">{price(item.subtotal)}</span>
+                                                    className="text-base font-semibold text-slate-900">{price(item.subtotal)}</span>
                                             </div>
                                         </TableCell>
                                     </TableRow>
@@ -205,7 +215,7 @@ const StockDetails = () => {
                 <Separator className="mb-12 opacity-50"/>
 
                 <div className="flex items-center justify-center">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-[0.3em]">End of Stock Receipt</p>
+                    <p className="text-xs text-slate-400">End of Stock Receipt</p>
                 </div>
             </div>
         </div>

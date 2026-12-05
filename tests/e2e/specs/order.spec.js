@@ -32,8 +32,8 @@ test.describe('Cart and checkout flow', () => {
     await expect(page.getByText('Address must be at least 5 characters')).toBeVisible();
 
     if (submitOrder) {
-      await page.getByPlaceholder('+1 (555) 000-0000').fill('01700000000');
-      await page.getByPlaceholder('123 Education St, Knowledge City').fill('123 E2E Test Avenue, Dhaka');
+      await page.locator('#phone').fill('01700000000');
+      await page.locator('#address').fill('123 E2E Test Avenue, Dhaka');
       await page.getByRole('button', { name: /place order now/i }).click();
       await expect(page).toHaveURL(/\/orders\/.+/);
     }

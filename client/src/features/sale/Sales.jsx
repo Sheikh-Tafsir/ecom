@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useCallback} from "react";
-import {Filter, TrendingUp, DollarSign, Package, BarChart3, PieChart} from "lucide-react";
+import {Filter, TrendingUp, Banknote, Package, BarChart3, PieChart} from "lucide-react";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -45,15 +45,7 @@ import {
 import {ReportDialog} from "@/components/common/ReportDialog";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
-import {createListFetcher} from "@/services/api";
-
-const fetchSales = createListFetcher("/sales", {
-    mapParams: (p) => ({
-        productName: p.productName || undefined,
-        fromDate: p.fromDate || undefined,
-        toDate: p.toDate || undefined,
-    }),
-});
+import {fetchSales} from "./hooks/useSales";
 
 const saleFilterSchema = z.object({
     productName: z.string().optional(),
@@ -164,160 +156,148 @@ export default function Sales() {
         <div className="bg-slate-50 min-h-screen">
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
                 {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">Sales Analytics</h1>
-                        <p className="text-slate-500 font-medium italic">Empower your business with data-driven
-                            insights</p>
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Sales Analytics</h1>
+                        <p className="text-sm text-slate-500">Empower your business with data-driven insights</p>
                     </div>
                     <ReportDialog module={APP_MODULE.SALE}/>
                 </div>
 
                 {/* Dashboard Stats */}
                 {stats && (
-                    <div
-                        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10 animate-in fade-in slide-in-from-top duration-700">
-                        <Card
-                            className="border-none shadow-xl shadow-blue-100/50 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-[1rem] overflow-hidden group">
-                            <CardContent className="p-8 relative">
-                                <div
-                                    className="absolute top-0 right-0 p-6 opacity-10 group-hover:scale-110 transition-transform">
-                                    <DollarSign className="w-20 h-20"/>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+                        <Card className="border border-slate-200 shadow-sm bg-white rounded-xl">
+                            <CardContent className="p-5 flex items-start justify-between gap-4">
+                                <div>
+                                    <p className="text-xs font-medium text-slate-500 mb-1.5">Total Profit</p>
+                                    <h3 className="text-2xl font-semibold text-slate-900 tracking-tight mb-1">{price(stats.totalProfit)}</h3>
+                                    <p className="text-xs text-slate-500 flex items-center gap-1">
+                                        <TrendingUp className="w-3.5 h-3.5 text-blue-600"/> Based on current page
+                                    </p>
                                 </div>
-                                <p className="text-blue-100 font-black uppercase tracking-widest text-xs mb-2">Total
-                                    Profit</p>
-                                <h3 className="text-4xl font-bold tracking-tighter mb-1">{price(stats.totalProfit)}</h3>
-                                <p className="text-blue-200 text-xs font-bold flex items-center gap-1">
-                                    <TrendingUp className="w-3 h-3"/> Based on current page
-                                </p>
+                                <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                                    <Banknote className="w-5 h-5"/>
+                                </div>
                             </CardContent>
                         </Card>
 
-                        <Card
-                            className="border-none shadow-xl shadow-emerald-100/50 bg-white rounded-[1rem] overflow-hidden group">
-                            <CardContent className="p-8 relative">
-                                <div
-                                    className="absolute top-0 right-0 p-6 text-emerald-100 group-hover:scale-110 transition-transform">
-                                    <Package className="w-20 h-20"/>
+                        <Card className="border border-slate-200 shadow-sm bg-white rounded-xl">
+                            <CardContent className="p-5 flex items-start justify-between gap-4">
+                                <div>
+                                    <p className="text-xs font-medium text-slate-500 mb-1.5">Units Sold</p>
+                                    <h3 className="text-2xl font-semibold text-slate-900 tracking-tight mb-1">{stats.totalUnits}</h3>
+                                    <p className="text-xs text-emerald-700 font-medium">Items dispatched</p>
                                 </div>
-                                <p className="text-slate-400 font-black uppercase tracking-widest text-xs mb-2">Units
-                                    Sold</p>
-                                <h3 className="text-4xl font-bold text-slate-900 tracking-tighter mb-1">{stats.totalUnits}</h3>
-                                <p className="text-emerald-600 text-xs font-bold uppercase tracking-widest">Items
-                                    dispatched</p>
+                                <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+                                    <Package className="w-5 h-5"/>
+                                </div>
                             </CardContent>
                         </Card>
 
-                        <Card
-                            className="border-none shadow-xl shadow-amber-100/50 bg-white rounded-[1rem] overflow-hidden group">
-                            <CardContent className="p-8 relative">
-                                <div
-                                    className="absolute top-0 right-0 p-6 text-amber-100 group-hover:scale-110 transition-transform">
-                                    <BarChart3 className="w-20 h-20"/>
+                        <Card className="border border-slate-200 shadow-sm bg-white rounded-xl">
+                            <CardContent className="p-5 flex items-start justify-between gap-4">
+                                <div>
+                                    <p className="text-xs font-medium text-slate-500 mb-1.5">Avg. Profit</p>
+                                    <h3 className="text-2xl font-semibold text-slate-900 tracking-tight mb-1">{price(stats.avgProfit)}</h3>
+                                    <p className="text-xs text-amber-700 font-medium">Per sale average</p>
                                 </div>
-                                <p className="text-slate-400 font-black uppercase tracking-widest text-xs mb-2">Avg.
-                                    Profit</p>
-                                <h3 className="text-4xl font-bold text-slate-900 tracking-tighter mb-1">{price(stats.avgProfit)}</h3>
-                                <p className="text-amber-600 text-xs font-bold uppercase tracking-widest">Per sale
-                                    average</p>
+                                <div className="p-2.5 rounded-lg bg-amber-50 text-amber-600 shrink-0">
+                                    <BarChart3 className="w-5 h-5"/>
+                                </div>
                             </CardContent>
                         </Card>
 
-                        <Card
-                            className="border-none shadow-xl shadow-rose-100/50 bg-white rounded-[1rem] overflow-hidden group">
-                            <CardContent className="p-8 relative">
-                                <div
-                                    className="absolute top-0 right-0 p-6 text-rose-100 group-hover:scale-110 transition-transform">
-                                    <PieChart className="w-20 h-20"/>
+                        <Card className="border border-slate-200 shadow-sm bg-white rounded-xl">
+                            <CardContent className="p-5 flex items-start justify-between gap-4">
+                                <div>
+                                    <p className="text-xs font-medium text-slate-500 mb-1.5">Sale Transactions</p>
+                                    <h3 className="text-2xl font-semibold text-slate-900 tracking-tight mb-1">{stats.saleCount}</h3>
+                                    <p className="text-xs text-slate-600 font-medium">Entries processed</p>
                                 </div>
-                                <p className="text-slate-400 font-black uppercase tracking-widest text-xs mb-2">Sale
-                                    Transactions</p>
-                                <h3 className="text-4xl font-black text-slate-900 tracking-tighter mb-1">{stats.saleCount}</h3>
-                                <p className="text-rose-600 text-xs font-bold uppercase tracking-widest">Entries
-                                    processed</p>
+                                <div className="p-2.5 rounded-lg bg-slate-100 text-slate-700 shrink-0">
+                                    <PieChart className="w-5 h-5"/>
+                                </div>
                             </CardContent>
                         </Card>
                     </div>
                 )}
 
                 {/* Main Content Grid */}
-                <div className="grid lg:grid-cols-4 gap-10 items-start">
+                <div className="grid lg:grid-cols-12 gap-6 items-start">
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-[1rem] overflow-hidden lg:sticky lg:top-24 animate-in slide-in-from-left duration-700'>
+                        className='lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-24'>
                         <form onSubmit={handleSubmit(handleFilter)}>
-                            <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4 pt-6 px-8">
-                                <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-3">
-                                    <div className="p-2 bg-blue-600 rounded-xl text-white shadow-lg shadow-blue-200">
+                            <CardHeader className="bg-slate-50 border-b border-slate-200 px-6 py-4">
+                                <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2.5">
+                                    <div className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
                                         <Filter className="w-4 h-4"/>
                                     </div>
                                     Narrow Results
                                 </CardTitle>
                             </CardHeader>
 
-                            <CardContent className="space-y-6 pt-8 px-8 pb-8">
+                            <CardContent className="space-y-5 p-6">
                                 <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                                <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">
+                                <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         placeholder="Search by product..."
-                                        className="h-12 rounded-md border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all font-bold placeholder:font-medium"
+                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         {...register("productName")}
                                     />
                                 </FormField>
 
-                                <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">
+                                <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         type="date"
-                                        className="h-12 rounded-md border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all font-bold"
+                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         {...register("fromDate")}
                                     />
                                 </FormField>
 
-                                <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">
+                                <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         type="date"
-                                        className="h-12 rounded-md border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all font-bold"
+                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         {...register("toDate")}
                                     />
                                 </FormField>
                             </CardContent>
 
-                            <CardFooter className="px-8 pb-8 pt-0">
+                            <CardFooter className="px-6 pb-6 pt-0">
                                 <Button
                                     type="submit"
-                                    className="w-full h-14 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-bold text-base shadow-xl shadow-blue-200 transition-all active:scale-95 group"
+                                    className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
                                 >
                                     Apply Filters
-                                    <TrendingUp
-                                        className="w-4 h-4 ml-2 group-hover:translate-y-[-2px] group-hover:translate-x-[2px] transition-transform"/>
+                                    <TrendingUp className="w-4 h-4 ml-2"/>
                                 </Button>
                             </CardFooter>
                         </form>
                     </Card>
 
-                    <div className="lg:col-span-3 min-w-0 space-y-10">
+                    <div className="lg:col-span-9 min-w-0 space-y-6">
                         {/* Profit Visualization Chart */}
                         {stats && stats.chartData.length > 0 && (
                             <Card
-                                className="border-slate-100 shadow-xl shadow-slate-200/50 rounded-[1.5rem] overflow-hidden animate-in zoom-in duration-700">
-                                <CardHeader className="px-10 py-8 border-b border-slate-50 bg-slate-50/30">
+                                className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                                <CardHeader className="px-6 py-4 border-b border-slate-200 bg-slate-50">
                                     <div className="flex items-center justify-between">
                                         <div>
-                                            <CardTitle className="text-xl font-black text-slate-900 tracking-tight">Product
-                                                Performance</CardTitle>
-                                            <CardDescription className="text-slate-500 font-medium">Profit comparison of
-                                                top selling products</CardDescription>
+                                            <CardTitle className="text-base font-semibold text-slate-900">Product Performance</CardTitle>
+                                            <CardDescription className="text-xs text-slate-500 mt-0.5">Profit comparison of top selling products</CardDescription>
                                         </div>
-                                        <div className="p-3 bg-white rounded-md shadow-sm border border-slate-100">
-                                            <BarChart3 className="w-6 h-6 text-blue-600"/>
+                                        <div className="p-2 bg-white rounded-lg border border-slate-200">
+                                            <BarChart3 className="w-5 h-5 text-blue-600"/>
                                         </div>
                                     </div>
                                 </CardHeader>
-                                <CardContent className="p-10">
-                                    <ChartContainer config={chartConfig} className="h-[350px] w-full">
+                                <CardContent className="p-6">
+                                    <ChartContainer config={chartConfig} className="h-[340px] w-full">
                                         <BarChart data={stats.chartData}>
                                             <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#f1f5f9"/>
                                             <XAxis
@@ -325,19 +305,19 @@ export default function Sales() {
                                                 tickLine={false}
                                                 tickMargin={10}
                                                 axisLine={false}
-                                                tick={{fill: '#64748b', fontWeight: 'bold', fontSize: 10}}
+                                                tick={{fill: '#64748b', fontWeight: 500, fontSize: 11}}
                                             />
                                             <YAxis
                                                 tickLine={false}
                                                 axisLine={false}
-                                                tick={{fill: '#64748b', fontWeight: 'bold', fontSize: 10}}
+                                                tick={{fill: '#64748b', fontWeight: 500, fontSize: 11}}
                                                 tickFormatter={(value) => `${CURRENCY_SYMBOL}${value}`}
                                             />
                                             <ChartTooltip
                                                 cursor={{fill: '#f8fafc'}}
                                                 content={<ChartTooltipContent hideLabel/>}
                                             />
-                                            <Bar dataKey="profit" radius={[8, 8, 0, 0]} barSize={40}>
+                                            <Bar dataKey="profit" radius={[6, 6, 0, 0]} barSize={36}>
                                                 {stats.chartData.map((entry, index) => (
                                                     <Cell key={`cell-${index}`}
                                                           fill={index % 2 == 0 ? "#2563eb" : "#4f46e5"}/>
@@ -350,11 +330,10 @@ export default function Sales() {
                         )}
 
                         {/* Detailed Sales Table */}
-                        <div
-                            className="bg-white rounded-[1.5rem] border border-slate-100 shadow-xl shadow-slate-200/50 overflow-hidden animate-in slide-in-from-bottom duration-700">
-                            <div className="px-10 py-8 border-b border-slate-50 flex items-center justify-between">
-                                <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-                                    <Package className="w-6 h-6 text-blue-600"/>
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                                <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2.5">
+                                    <Package className="w-5 h-5 text-blue-600"/>
                                     Transaction Ledger
                                 </h2>
                             </div>
@@ -362,15 +341,15 @@ export default function Sales() {
                                 <Table className="bg-white">
                                     <TableHeader>
                                         <TableRow
-                                            className="bg-slate-50/50 border-b border-slate-50 hover:bg-slate-50/50 transition-none">
+                                            className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50 transition-none">
                                             <TableHead
-                                                className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 px-10 py-5">Product</TableHead>
+                                                className="text-xs font-medium text-slate-600 px-6 py-3.5">Product</TableHead>
                                             <TableHead
-                                                className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Volume</TableHead>
+                                                className="text-xs font-medium text-slate-600 px-6 py-3.5 text-center">Volume</TableHead>
                                             <TableHead
-                                                className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-center">Profitability</TableHead>
+                                                className="text-xs font-medium text-slate-600 px-6 py-3.5 text-center">Profitability</TableHead>
                                             <TableHead
-                                                className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 px-10 py-5 text-right">Timestamp</TableHead>
+                                                className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">Timestamp</TableHead>
                                         </TableRow>
                                     </TableHeader>
 
@@ -378,52 +357,44 @@ export default function Sales() {
                                         {sales && sales.length > 0 ?
                                             sales.map((item) => (
                                                 <TableRow key={item.id}
-                                                          className="group hover:bg-slate-50/30 border-b border-slate-50/50 transition-colors">
-                                                    <TableCell className="px-10 py-6">
-                                                        <div className="flex items-center gap-4">
+                                                          className="group hover:bg-slate-50 border-b border-slate-100 transition-colors">
+                                                    <TableCell className="px-6 py-4">
+                                                        <div className="flex items-center gap-3">
                                                             <div
-                                                                className="w-10 h-10 rounded-md bg-blue-50 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                                                <TrendingUp className="w-5 h-5 text-blue-600"/>
+                                                                className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center">
+                                                                <TrendingUp className="w-4 h-4 text-blue-600"/>
                                                             </div>
                                                             <span
-                                                                className="font-black text-slate-900 group-hover:text-blue-700 transition-colors">{text(item.productName)}</span>
+                                                                className="font-medium text-slate-900 group-hover:text-blue-700 transition-colors">{text(item.productName)}</span>
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell className="px-10 py-6 text-center">
+                                                    <TableCell className="px-6 py-4 text-center">
                                                         <span
-                                                            className="inline-flex items-center px-4 py-1.5 rounded-md text-[11px] font-black uppercase tracking-widest bg-slate-100 text-slate-700">
+                                                            className="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
                                                             {num(item.quantity)} units
                                                         </span>
                                                     </TableCell>
-                                                    <TableCell className="px-10 py-6 text-center">
-                                                        <div
-                                                            className="flex items-center justify-center gap-1 font-black text-emerald-600">
-                                                            <span
-                                                                className="text-lg tracking-tighter">{price(item.profit)}</span>
-                                                        </div>
+                                                    <TableCell className="px-6 py-4 text-center">
+                                                        <span className="font-semibold text-emerald-700">{price(item.profit)}</span>
                                                     </TableCell>
-                                                    <TableCell className="px-10 py-6 text-right">
+                                                    <TableCell className="px-6 py-4 text-right">
                                                         <div className="flex flex-col items-end">
-                                                            <span
-                                                                className="text-[11px] font-black text-slate-900 uppercase tracking-widest leading-none mb-1">{formatDate(item.createdAt)}</span>
-                                                            <span
-                                                                className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Verified Sale</span>
+                                                            <span className="text-sm text-slate-700">{formatDate(item.createdAt)}</span>
+                                                            <span className="text-xs text-slate-400">Verified Sale</span>
                                                         </div>
                                                     </TableCell>
                                                 </TableRow>
                                             ))
                                             :
                                             <TableRow>
-                                                <TableCell colSpan={4} className="py-24 text-center">
-                                                    <div className="flex flex-col items-center gap-4 opacity-30">
+                                                <TableCell colSpan={4} className="py-16 text-center">
+                                                    <div className="flex flex-col items-center gap-2 text-slate-500">
                                                         <div
-                                                            className="w-20 h-20 rounded-full bg-slate-100 flex items-center justify-center mb-2">
-                                                            <DollarSign className="w-10 h-10 text-slate-400"/>
+                                                            className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
+                                                            <Banknote className="w-6 h-6 text-slate-400"/>
                                                         </div>
-                                                        <p className="text-base font-black uppercase tracking-[0.3em] text-slate-900">No
-                                                            Sales Records</p>
-                                                        <p className="text-sm font-medium">Your sales data will appear
-                                                            here once processed</p>
+                                                        <p className="text-sm font-medium text-slate-700">No Sales Records</p>
+                                                        <p className="text-xs text-slate-500">Your sales data will appear here once processed</p>
                                                     </div>
                                                 </TableCell>
                                             </TableRow>
@@ -433,7 +404,7 @@ export default function Sales() {
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-center py-4">
+                        <div className="flex items-center justify-center py-2">
                             <PaginationButton totalPages={totalPages}/>
                         </div>
                     </div>

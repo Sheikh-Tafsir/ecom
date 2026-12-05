@@ -1,9 +1,9 @@
 import {useEffect, useState} from "react";
-import {Link, useNavigate, useParams} from "react-router-dom";
+import {useNavigate, useParams} from "react-router-dom";
 import {useForm, Controller} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import * as z from "zod";
-import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {PackagePlus} from "lucide-react";
 
 import {Button} from "@/components/ui/button";
 import {
@@ -23,24 +23,26 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-
+import {BackButton} from "@/components/common/BackButton";
 import FormField from "@/components/common/FormField";
 import MultiImageInput from "@/components/common/MultiImageInput";
 import InputError from "@/components/common/InputError";
 import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import {MultiSelect} from "@/components/common/MultiSelect.jsx";
+import UploadProgress from "@/components/common/UploadProgress";
 
-import {AuthenticatedAxios} from "@/services/http/Axios";
-import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
+import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {PRODUCT_STATUS} from "@/constants/product.constants";
 import {toastify} from "@/common/toastify.js";
-import {compressImages} from "@/utils/ImageUtils";
+import {CURRENCY_SYMBOL} from "@/utils/DisplayUtils";
 import {useUploadProgress} from "@/hooks/useUploadProgress";
-import UploadProgress from "@/components/common/UploadProgress";
-import {queryKeys} from "@/services/reactQuery/queryKeys";
-import {useProductCategories} from "./hooks/useProducts";
+import {
+    useProductCategories,
+    useProductForEdit,
+    useSaveProduct,
+} from "./hooks/useProducts";
 
 const MAX_IMAGES = 5;
 
@@ -55,36 +57,9 @@ const ProductSchema = z.object({
     keptImageIds: z.array(z.string()).optional(),
 });
 
-const fetchProduct = async (id) => {
-    const response = await AuthenticatedAxios.get(`/products/${id}/edit`);
-    return response.data.data;
-};
-
-const createProduct = async (formData, onUploadProgress) => {
-    const response = await AuthenticatedAxios.post("/products", formData, {
-        headers: {'Content-Type': 'multipart/form-data'},
-        timeout: 12000,
-        onUploadProgress,
-    });
-
-    return response.data.data;
-};
-
-const updateProduct = async (id, formData, onUploadProgress) => {
-    const response = await AuthenticatedAxios.put(`/products/${id}`, formData, {
-        headers: {'Content-Type': 'multipart/form-data'},
-        timeout: 1000 * 60 * 5,
-        onUploadProgress,
-    });
-
-    return response.data.data;
-};
-
 const ProductSave = () => {
     const {id} = useParams();
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
-
     const isEditPage = Boolean(id);
 
     const [newImages, setNewImages] = useState([]);
@@ -125,60 +100,20 @@ const ProductSave = () => {
         isLoading: isProductLoading,
         isError: isProductError,
         error: productError,
-    } = useQuery({
-        queryKey: queryKeys.products.edit(id),
-        queryFn: () => fetchProduct(id),
-        enabled: isEditPage && !!id,
-    });
+    } = useProductForEdit(id);
 
-    const getFormData = async (data) => {
-        const formData = new FormData();
-
-        Object.entries(data).forEach(([key, value]) => {
-            if (Array.isArray(value)) {
-                value.forEach((item) => formData.append(key, item));
-            } else {
-                formData.append(key, value ?? "");
-            }
-        });
-
-        const compressedImages = await compressImages(newImages);
-        compressedImages.forEach((file) => {
-            formData.append("images", file);
-        });
-
-        return formData;
-    }
-
-    const productMutation = useMutation({
-        mutationFn: async (data) => {
-            resetProgress();
-            const formData = await getFormData(data);
-
-            if (isEditPage) {
-                await updateProduct(id, formData, onUploadProgress);
-                return {id, isNew: false};
-            } else {
-                const productId = await createProduct(formData, onUploadProgress);
-                return {id: productId, isNew: true};
-            }
+    const productMutation = useSaveProduct({
+        id,
+        newImages,
+        onUploadProgress,
+        resetProgress,
+        setError,
+        onCreatedReset: () => {
+            reset();
+            setExistingImages([]);
+            setNewImages([]);
+            setResetImagesKey(Date.now());
         },
-        onSuccess: async (result) => {
-            toastify(TOAST_TYPE.SUCCESS, `Product ${result.isNew ? 'created' : 'updated'} successfully`);
-
-            await queryClient.invalidateQueries({queryKey: queryKeys.products.all});
-
-            if (result.isNew) {
-                reset();
-                setExistingImages([]);
-                setNewImages([]);
-                setResetImagesKey(Date.now());
-            }
-            navigate(`/products/${result.id}`, {replace: true});
-        },
-        onError: (error) => {
-            handleErrors(error, setError);
-        }
     });
 
     const onSubmit = (data) => {
@@ -188,152 +123,221 @@ const ProductSave = () => {
     useEffect(() => {
         if (!product) return;
 
-        setExistingImages(product.images);
-
+        setExistingImages(product.images || []);
         reset({
             name: product.name,
             description: product.description,
             price: product.price,
             status: product.status || PRODUCT_STATUS.AVAILABLE,
-            categoryIds: product.categories?.map(c => String(c.id)) || [],
-            keptImageIds: product.images?.map(img => img.id) || [],
+            categoryIds: product.categories?.map((c) => String(c.id)) || [],
+            keptImageIds: product.images?.map((item) => item.id) || [],
         });
     }, [product, reset]);
 
     useEffect(() => {
-        if (!isCategoriesError) return;
-
-        toastify(TOAST_TYPE.ERROR, "Failed to show categories");
+        if (isCategoriesError) {
+            toastify(TOAST_TYPE.ERROR, "Failed to load categories");
+        }
     }, [isCategoriesError, categoriesError]);
 
     useEffect(() => {
-        if (!isProductError) return;
-
-        toastify(TOAST_TYPE.ERROR, "Failed to show product");
+        if (isProductError) {
+            toastify(TOAST_TYPE.ERROR, "Failed to load product");
+        }
     }, [isProductError, productError]);
 
     return (
-        <>
-            {(isCategoriesLoading || isProductLoading) && <PageLoadingOverlay/>}
+        <div className="bg-slate-50 min-h-screen">
+            {(isCategoriesLoading || (isEditPage && isProductLoading)) && <PageLoadingOverlay/>}
 
-            <div className="min-h-screen flex items-center justify-center px-4 py-8">
-                <Card className="w-full max-w-[550px]">
+            <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
+                <BackButton url={isEditPage ? `/products/${id}` : "/products"} label={isEditPage ? "Back to Product" : "Back to Products"}/>
+
+                <div>
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
+                        {isEditPage ? "Edit Product" : "Add New Product"}
+                    </h1>
+                    <p className="text-sm text-slate-500 mt-1">
+                        {isEditPage
+                            ? "Update catalog imagery, pricing, categories, and availability"
+                            : "Create a product listing with images, pricing, and categories"}
+                    </p>
+                </div>
+
+                <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
                     <form onSubmit={handleSubmit(onSubmit)}>
-                        <CardHeader>
-                            <CardTitle>
-                                {!isEditPage ? "Create" : "Edit"} Product
-                            </CardTitle>
-
-                            <CardDescription>
-                                {!isEditPage ? "Add new" : "Edit"} product by filling out the information below
-                            </CardDescription>
+                        <CardHeader className="bg-slate-50 border-b border-slate-200 px-6 py-4">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-white border border-slate-200 rounded-lg text-slate-700">
+                                    <PackagePlus className="w-5 h-5"/>
+                                </div>
+                                <div>
+                                    <CardTitle className="text-base font-semibold text-slate-900">
+                                        Product Details
+                                    </CardTitle>
+                                    <CardDescription className="text-sm text-slate-500 mt-0.5">
+                                        Up to {MAX_IMAGES} images supported
+                                    </CardDescription>
+                                </div>
+                            </div>
                         </CardHeader>
 
-                        <CardContent className="space-y-4">
+                        <CardContent className="p-6 space-y-6">
                             <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                            <MultiImageInput
-                                key={resetImagesKey}
-                                existingImages={existingImages}
-                                onExistingImagesChange={(images) => {
-                                    setExistingImages(images);
+                            <div className="grid lg:grid-cols-12 gap-8 items-start">
+                                <div className="lg:col-span-5 space-y-2">
+                                    <MultiImageInput
+                                        key={resetImagesKey}
+                                        existingImages={existingImages}
+                                        onExistingImagesChange={(images) => {
+                                            setExistingImages(images);
+                                            setValue("keptImageIds", images.map((item) => item.id));
+                                        }}
+                                        onImagesChange={setNewImages}
+                                        maxImages={MAX_IMAGES}
+                                        errors={errors}
+                                        setError={setError}
+                                        isRequired={true}
+                                    />
+                                    <InputError errors={errors} field="keptImageIds"/>
+                                </div>
 
-                                    setValue(
-                                        "keptImageIds",
-                                        images.map((img) => img.id)
-                                    );
-                                }}
-                                onImagesChange={setNewImages}
-                                maxImages={MAX_IMAGES}
-                                errors={errors}
-                                setError={setError}
-                                isRequired={true}
-                            />
-                            <InputError errors={errors} field="keptImageIds"/>
-
-                            <FormField label="Name" field="name" errors={errors} required>
-                                <Input {...register("name")} />
-                            </FormField>
-
-                            <FormField label="Description" field="description" errors={errors} required>
-                                <Textarea {...register("description")} />
-                            </FormField>
-
-                            <FormField label="Price" field="price" errors={errors} required>
-                                <Input
-                                    type="number"
-                                    step="0.5"
-                                    min="0"
-                                    {...register("price")}
-                                />
-                            </FormField>
-
-                            <FormField label="Status" field="status" errors={errors}>
-                                <Controller
-                                    name="status"
-                                    control={control}
-                                    render={({field}) => (
-                                        <Select value={field.value} onValueChange={field.onChange}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select status"/>
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {Object.values(PRODUCT_STATUS).map((statusLabel) => (
-                                                    <SelectItem key={statusLabel} value={statusLabel}>
-                                                        {statusLabel}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    )}
-                                />
-                            </FormField>
-
-                            <FormField label="Categories" field="categoryIds" errors={errors} required>
-                                <Controller
-                                    name="categoryIds"
-                                    control={control}
-                                    render={({field}) => (
-                                        <MultiSelect
-                                            options={categories.map((category) => ({
-                                                label: category.name,
-                                                value: String(category.id),
-                                            }))}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder="Select categories..."
+                                <div className="lg:col-span-7 space-y-5">
+                                    <FormField
+                                        label="Product Name"
+                                        field="name"
+                                        errors={errors}
+                                        required
+                                        labelClassName="text-xs font-medium text-slate-700"
+                                    >
+                                        <Input
+                                            id="name"
+                                            placeholder="e.g. Wireless Noise-Cancelling Headphones"
+                                            className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                            {...register("name")}
                                         />
-                                    )}
-                                />
-                            </FormField>
-                            <InputError errors={errors} field="categories"/>
+                                    </FormField>
+
+                                    <FormField
+                                        label="Description"
+                                        field="description"
+                                        errors={errors}
+                                        required
+                                        labelClassName="text-xs font-medium text-slate-700"
+                                    >
+                                        <Textarea
+                                            id="description"
+                                            rows={5}
+                                            placeholder="Describe key features, materials, and specifications..."
+                                            className="rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                            {...register("description")}
+                                        />
+                                    </FormField>
+
+                                    <div className="grid sm:grid-cols-2 gap-5">
+                                        <FormField
+                                            label={`Price (${CURRENCY_SYMBOL})`}
+                                            field="price"
+                                            errors={errors}
+                                            required
+                                            labelClassName="text-xs font-medium text-slate-700"
+                                        >
+                                            <Input
+                                                id="price"
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                placeholder="0.00"
+                                                className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                                {...register("price")}
+                                            />
+                                        </FormField>
+
+                                        <FormField
+                                            label="Availability Status"
+                                            field="status"
+                                            errors={errors}
+                                            labelClassName="text-xs font-medium text-slate-700"
+                                        >
+                                            <Controller
+                                                name="status"
+                                                control={control}
+                                                render={({field}) => (
+                                                    <Select value={field.value} onValueChange={field.onChange}>
+                                                        <SelectTrigger className="h-10 rounded-lg border-slate-200">
+                                                            <SelectValue placeholder="Select status"/>
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {Object.values(PRODUCT_STATUS).map((statusLabel) => (
+                                                                <SelectItem key={statusLabel} value={statusLabel}>
+                                                                    {statusLabel}
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                )}
+                                            />
+                                        </FormField>
+                                    </div>
+
+                                    <FormField
+                                        label="Categories"
+                                        field="categoryIds"
+                                        errors={errors}
+                                        required
+                                        labelClassName="text-xs font-medium text-slate-700"
+                                    >
+                                        <Controller
+                                            name="categoryIds"
+                                            control={control}
+                                            render={({field}) => (
+                                                <MultiSelect
+                                                    options={categories.map((category) => ({
+                                                        label: category.name,
+                                                        value: String(category.id),
+                                                    }))}
+                                                    selected={field.value}
+                                                    onChange={field.onChange}
+                                                    placeholder="Select categories..."
+                                                    className="min-h-10 rounded-lg border-slate-200"
+                                                />
+                                            )}
+                                        />
+                                    </FormField>
+                                </div>
+                            </div>
                         </CardContent>
 
-                        <CardFooter className="flex flex-col gap-4">
+                        <CardFooter className="bg-slate-50 border-t border-slate-200 px-6 py-4 flex flex-col gap-4">
                             <UploadProgress progress={progress}/>
 
-                            {productMutation.isPending ? (
-                                <ButtonLoading/>
-                            ) : (
+                            <div className="w-full flex flex-wrap justify-end gap-3">
                                 <Button
-                                    type="submit"
-                                    className="w-full"
+                                    type="button"
+                                    variant="outline"
+                                    className="h-10 px-5 rounded-lg font-medium border-slate-200 text-slate-700 hover:bg-slate-100"
+                                    onClick={() => navigate(isEditPage ? `/products/${id}` : "/products")}
                                 >
-                                    Save
+                                    Cancel
                                 </Button>
-                            )}
 
-                            <Link
-                                to="/products"
-                                className="text-xs text-blue-600"
-                            >
-                                Back to list
-                            </Link>
+                                {productMutation.isPending ? (
+                                    <ButtonLoading className="h-10 px-6 rounded-lg bg-blue-600"/>
+                                ) : (
+                                    <Button
+                                        type="submit"
+                                        className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                    >
+                                        {isEditPage ? "Save Changes" : "Create Product"}
+                                    </Button>
+                                )}
+                            </div>
                         </CardFooter>
                     </form>
                 </Card>
             </div>
-        </>
+        </div>
     );
 };
 

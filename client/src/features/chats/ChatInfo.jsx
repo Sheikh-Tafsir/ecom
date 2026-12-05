@@ -10,24 +10,24 @@ import {useMutedChat} from "./hooks/useMutedChat"
 const ChatInfo = ({chatId, name, image, type, participants, handleUserSelectorDialogOpen, isOnline, presenceMap, blockStatus, toggleBlock, isBlockLoading}) => {
     const {isMuted, toggleMute} = useMutedChat(chatId, name);
     return (
-        <div className="flex flex-col h-full bg-white animate-in slide-in-from-right duration-300">
-            <div className="p-8 flex flex-col items-center border-b border-slate-50">
-                <div className="relative mb-4 group">
+        <div className="flex flex-col h-full bg-white">
+            <div className="p-6 flex flex-col items-center border-b border-slate-200">
+                <div className="relative mb-3">
                     <Avatar
-                        className="h-24 w-24 border-4 border-slate-50 shadow-md transition-transform duration-300 group-hover:scale-105">
+                        className="h-20 w-20 border border-slate-200">
                         <AvatarImage src={image} alt={name}/>
                         <AvatarFallback
-                            className="text-4xl bg-gradient-to-br from-blue-500 to-blue-600 text-white font-bold">
+                            className="text-2xl bg-blue-600 text-white font-semibold">
                             {name?.slice(0, 1)}
                         </AvatarFallback>
                     </Avatar>
                     {isOnline && (
                         <div
-                            className="absolute bottom-1 right-1 w-5 h-5 bg-green-500 border-4 border-white rounded-full shadow-sm"/>
+                            className="absolute bottom-0.5 right-0.5 w-4 h-4 bg-green-500 border-2 border-white rounded-full"/>
                     )}
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 mb-1 text-center break-words max-w-full">{name}</h3>
-                <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                <h3 className="text-base font-semibold text-slate-900 mb-1 text-center break-words max-w-full">{name}</h3>
+                <p className="text-xs text-slate-500 flex items-center gap-1.5">
                     {type == CHAT_TYPE.GROUP ? "Group Chat" : "Direct Message"}
                     <span className="w-1 h-1 bg-slate-300 rounded-full"/>
                     {isOnline ? "Active" : "Away"}
@@ -35,17 +35,17 @@ const ChatInfo = ({chatId, name, image, type, participants, handleUserSelectorDi
             </div>
 
             <ScrollArea className="flex-1">
-                <div className="p-6">
+                <div className="p-5">
                     {type == CHAT_TYPE.GROUP ? (
-                        <div className="space-y-6">
+                        <div className="space-y-4">
                             <div className="flex items-center justify-between">
-                                <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Members
-                                    ({participants?.length || 0})</h4>
+                                <h4 className="text-xs font-medium text-slate-500">Members ({participants?.length || 0})</h4>
                                 <Button
+                                    type="button"
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => handleUserSelectorDialogOpen(participants, null)}
-                                    className="h-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-semibold text-xs rounded-lg"
+                                    className="h-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium text-xs rounded-lg"
                                 >
                                     <UserRoundPlus className="h-3.5 w-3.5 mr-1.5"/>
                                     Add
@@ -55,24 +55,24 @@ const ChatInfo = ({chatId, name, image, type, participants, handleUserSelectorDi
                             <div className="space-y-1">
                                 {participants?.map((participant) => (
                                     <div
-                                        className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition-colors group"
+                                        className="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 transition-colors group"
                                         key={participant.id}>
                                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                                            <Avatar className="h-9 w-9 shrink-0 border border-white shadow-sm">
+                                            <Avatar className="h-8 w-8 shrink-0 border border-slate-200">
                                                 <AvatarImage src={participant.image} alt={participant.name}/>
                                                 <AvatarFallback
                                                     className="bg-slate-100 text-slate-600 text-xs font-medium">{participant.name?.slice(0, 1)}</AvatarFallback>
                                             </Avatar>
                                             <div className="flex flex-col min-w-0">
                                                 <span
-                                                    className="text-sm font-semibold text-slate-800 truncate">{participant.name}</span>
-                                                <span className="text-[10px] text-slate-500">
+                                                    className="text-sm font-medium text-slate-800 truncate">{participant.name}</span>
+                                                <span className="text-xs text-slate-500">
                                                     {presenceMap?.[participant.id]?.online ? 'Active now' : 'Offline'}
                                                 </span>
                                             </div>
                                         </div>
                                         <Badge className={cn(
-                                            "h-5 text-[9px] font-bold px-2 rounded-md shadow-sm border-none shrink-0 ml-2",
+                                            "h-5 text-[10px] font-medium px-2 rounded-md border-none shrink-0 ml-2",
                                             participant.role == CHAT_MEMBER_TYPE.ADMIN
                                                 ? "bg-amber-100 text-amber-700"
                                                 : "bg-blue-100 text-blue-700"
@@ -84,9 +84,9 @@ const ChatInfo = ({chatId, name, image, type, participants, handleUserSelectorDi
                             </div>
                         </div>
                     ) : (
-                        <div className="space-y-6">
-                            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
-                                <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3">About</h4>
+                        <div className="space-y-5">
+                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                                <h4 className="text-xs font-medium text-slate-500 mb-2">About</h4>
                                 <p className="text-xs text-slate-600 leading-relaxed">
                                     This is a private direct conversation with {name}. Messages are delivered over
                                     an authenticated session.
@@ -94,7 +94,7 @@ const ChatInfo = ({chatId, name, image, type, participants, handleUserSelectorDi
                             </div>
 
                             <div className="space-y-2">
-                                <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1">Settings</h4>
+                                <h4 className="text-xs font-medium text-slate-500 px-1">Settings</h4>
                                 <Button
                                         type="button"
                                         variant="ghost"

@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
-import { PublicAxios } from "@/services/http/Axios";
+import {Link} from "react-router-dom";
 import {
     Carousel,
     CarouselContent,
@@ -7,57 +6,74 @@ import {
     CarouselNext,
     CarouselPrevious,
 } from "@/components/ui/carousel";
-import { Skeleton } from "@/components/ui/skeleton";
-
-const getActiveBanners = async () => {
-    const response = await PublicAxios.get("/banners/active");
-    return response.data.data;
-};
+import {Skeleton} from "@/components/ui/skeleton";
+import {img} from "@/utils/DisplayUtils";
+import {useActiveBanners} from "@/features/banner/hooks/useBanners";
 
 const BannerSlider = () => {
-    const { data: banners, isLoading } = useQuery({
-        queryKey: ['banners', 'active'],
-        queryFn: getActiveBanners
-    });
+    const {data: banners = [], isLoading, isError} = useActiveBanners();
 
     if (isLoading) {
-        return <Skeleton className="w-full h-[400px] rounded-xl" />;
+        return <Skeleton className="w-full h-[300px] md:h-[400px] rounded-xl"/>;
     }
 
-    if (!banners || banners.length == 0) {
+    if (isError || banners.length === 0) {
         return null;
     }
 
     return (
         <section className="w-full">
-            <Carousel className="w-full" opts={{ loop: true }}>
+            <Carousel className="w-full" opts={{loop: true}}>
                 <CarouselContent>
-                    {banners.map((banner) => (
-                        <CarouselItem key={banner.id}>
-                            <div className="relative min-h-[300px] h-[320px] md:h-[450px] w-full overflow-hidden rounded-xl">
-                                <img
-                                    src={banner.imageUrl}
-                                    alt={banner.title}
-                                    className="h-full w-full object-cover"
-                                />
-                                <div className="absolute inset-0 bg-black/40 flex flex-col justify-center px-14 md:px-16 text-white">
-                                    <h2 className="text-2xl sm:text-3xl md:text-5xl font-bold mb-3 md:mb-4">{banner.title}</h2>
-                                    {banner.subtitle && <p className="text-base sm:text-xl md:text-2xl mb-6 md:mb-8">{banner.subtitle}</p>}
-                                    {banner.linkUrl && (
-                                        <a
-                                            href={banner.linkUrl}
-                                            className="bg-white text-black px-6 py-3 rounded-lg font-bold w-fit hover:bg-slate-100 transition-colors"
-                                        >
-                                            Learn More
-                                        </a>
-                                    )}
+                    {banners.map((banner) => {
+                        const isInternal = banner.linkUrl?.startsWith("/");
+                        return (
+                            <CarouselItem key={banner.id}>
+                                <div className="relative min-h-[280px] h-[300px] md:h-[400px] w-full overflow-hidden rounded-xl bg-slate-900">
+                                    <img
+                                        src={img(banner.imageUrl)}
+                                        alt={banner.title}
+                                        onError={(e) => {
+                                            e.currentTarget.src = "/placeholder.svg";
+                                        }}
+                                        className="h-full w-full object-cover"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-transparent flex flex-col justify-center px-14 md:px-16 text-white">
+                                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold mb-2 md:mb-3">
+                                            {banner.title}
+                                        </h2>
+                                        {banner.subtitle && (
+                                            <p className="text-sm sm:text-lg text-slate-200 mb-6 max-w-xl">
+                                                {banner.subtitle}
+                                            </p>
+                                        )}
+                                        {banner.linkUrl && (
+                                            isInternal ? (
+                                                <Link
+                                                    to={banner.linkUrl}
+                                                    className="bg-white text-slate-900 px-5 py-2.5 rounded-lg text-sm font-medium w-fit hover:bg-slate-100 transition-colors"
+                                                >
+                                                    Learn More
+                                                </Link>
+                                            ) : (
+                                                <a
+                                                    href={banner.linkUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="bg-white text-slate-900 px-5 py-2.5 rounded-lg text-sm font-medium w-fit hover:bg-slate-100 transition-colors"
+                                                >
+                                                    Learn More
+                                                </a>
+                                            )
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
-                        </CarouselItem>
-                    ))}
+                            </CarouselItem>
+                        );
+                    })}
                 </CarouselContent>
-                <CarouselPrevious className="left-4" />
-                <CarouselNext className="right-4" />
+                <CarouselPrevious className="left-4"/>
+                <CarouselNext className="right-4"/>
             </Carousel>
         </section>
     );

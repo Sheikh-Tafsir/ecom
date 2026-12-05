@@ -30,16 +30,8 @@ import {Button} from '@/components/ui/button.jsx';
 import InputError from "@/components/common/InputError";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
-import {createListFetcher} from "@/services/api";
 import { price } from "@/utils/DisplayUtils";
-
-const fetchStocks = createListFetcher("/stocks", {
-    mapParams: (p) => ({
-        productName: p.productName || undefined,
-        fromDate: p.fromDate || undefined,
-        toDate: p.toDate || undefined,
-    }),
-});
+import {fetchStocks} from "./hooks/useStocks";
 
 const stockFilterSchema = z.object({
     productName: z.string().optional(),
@@ -112,55 +104,55 @@ const Stocks = () => {
         <div className="bg-slate-50 min-h-screen">
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                     <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">Stock Inventory</h1>
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1.5">Stock Inventory</h1>
                         <p className="text-slate-500 font-medium">Manage and track your product stock levels and
                             history</p>
                     </div>
                 </div>
 
-                <div className='grid lg:grid-cols-4 gap-10 items-start'>
+                <div className='grid lg:grid-cols-12 gap-6 items-start'>
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
+                        className='lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-24'>
                         <form onSubmit={handleSubmit(handleFilter)}>
-                            <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
-                                <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                    <span className="p-1.5 bg-blue-600 rounded-lg text-white">
+                            <CardHeader className="bg-slate-50 border-b border-slate-200 pb-4">
+                                <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                                    <span className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
                                         <Filter className="w-4 h-4"/>
                                     </span>
                                     Filter Stocks
                                 </CardTitle>
                             </CardHeader>
 
-                            <CardContent className="space-y-6 pt-6">
+                            <CardContent className="space-y-5 pt-5">
                                 <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                                 {/* Product Name */}
-                                <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         placeholder="Search by product..."
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         {...register("productName")}
                                     />
                                 </FormField>
 
                                 {/* From Date */}
-                                <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         type="date"
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         {...register("fromDate")}
                                     />
                                 </FormField>
 
                                 {/* To Date */}
-                                <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         type="date"
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                         {...register("toDate")}
                                     />
                                 </FormField>
@@ -169,7 +161,7 @@ const Stocks = () => {
                             <CardFooter className="pt-2">
                                 <Button
                                     type="submit"
-                                    className="w-full h-12 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-200 transition-all active:scale-95"
+                                    className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
                                 >
                                     Apply Filters
                                 </Button>
@@ -177,27 +169,25 @@ const Stocks = () => {
                         </form>
                     </Card>
 
-                    <div className='lg:col-span-3 min-w-0 space-y-6'>
-                        <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
+                    <div className='lg:col-span-9 min-w-0 space-y-6'>
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
                                     <TableRow
-                                        className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
+                                        className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50 transition-none">
                                         <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Total
-                                            Cost</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Total Cost</TableHead>
                                         <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Date &
-                                            Time</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Date &amp; Time</TableHead>
                                         <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {stocks.length > 0 ?
                                         stocks.map((stock) => (
                                             <TableRow key={stock.id}
-                                                      className="group hover:bg-slate-50/50 border-b border-slate-50 transition-colors cursor-pointer"
+                                                      className="group hover:bg-slate-50 border-b border-slate-100 transition-colors cursor-pointer"
                                                       onClick={() => navigate(`/stocks/${stock.id}`)}>
                                                 <TableCell className="px-6 py-4">
                                                     <span
@@ -205,30 +195,30 @@ const Stocks = () => {
                                                 </TableCell>
                                                 <TableCell className="px-6 py-4">
                                                     <span
-                                                        className="text-xs font-semibold text-slate-500">{formatDateAndTime(stock.createdAt)}</span>
+                                                        className="text-sm text-slate-600">{formatDateAndTime(stock.createdAt)}</span>
                                                 </TableCell>
                                                 <TableCell className="px-6 py-4 text-right">
                                                     <Button
+                                                        type="button"
                                                         variant="ghost"
                                                         size="sm"
-                                                        className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-bold text-xs gap-1"
+                                                        className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium text-xs gap-1"
                                                     >
-                                                        Details <ArrowRight className="w-3 h-3"/>
+                                                        Details <ArrowRight className="w-3.5 h-3.5"/>
                                                     </Button>
                                                 </TableCell>
                                             </TableRow>
                                         ))
                                         :
                                         <TableRow>
-                                            <TableCell colSpan={3} className="py-20 text-center">
-                                                <div className="flex flex-col items-center gap-2 opacity-40">
+                                            <TableCell colSpan={3} className="py-16 text-center">
+                                                <div className="flex flex-col items-center gap-2 text-slate-500">
                                                     <div
-                                                        className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-2">
-                                                        <Database className="w-6 h-6 text-slate-400"/>
+                                                        className="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
+                                                        <Database className="w-5 h-5 text-slate-400"/>
                                                     </div>
-                                                    <p className="text-sm font-black uppercase tracking-widest">No stock
-                                                        entries found</p>
-                                                    <p className="text-xs font-medium">Try adjusting your filters</p>
+                                                    <p className="text-sm font-medium text-slate-700">No stock entries found</p>
+                                                    <p className="text-xs text-slate-500">Try adjusting your filters</p>
                                                 </div>
                                             </TableCell>
                                         </TableRow>

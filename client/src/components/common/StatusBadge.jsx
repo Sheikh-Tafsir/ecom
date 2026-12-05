@@ -24,7 +24,7 @@ const VARIANT_STYLES = {
 const StatusBadge = ({variant = "slate", className, children, ...rest}) => (
     <span
         className={cn(
-            "inline-flex items-center px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest",
+            "inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium",
             VARIANT_STYLES[variant] || VARIANT_STYLES.slate,
             className
         )}

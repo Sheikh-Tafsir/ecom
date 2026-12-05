@@ -19,13 +19,7 @@ import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadi
 import SEO from "@/common/SEO";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
-import {createListFetcher} from "@/services/api";
-
-const getPublishedBlogs = createListFetcher("/blogs/published", {
-    mapParams: (p) => ({
-        search: p.search || undefined,
-    }),
-});
+import {getPublishedBlogs} from "./hooks/useBlogs";
 
 const ALLOWED_SORT_FIELDS = new Set(["createdAt", "title"]);
 
@@ -86,7 +80,7 @@ const BlogList = () => {
     }, [watchedSearch, search, updateQuery]);
 
     return (
-        <div className="container mx-auto py-10 px-4 relative min-h-[600px]">
+        <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8 relative min-h-[600px]">
             <SEO
                 title="News & Articles | Aspire Blog"
                 description="Read our latest stories, shopping guides, announcements, and product insights from the Aspire team."
@@ -95,12 +89,15 @@ const BlogList = () => {
             />
             {isLoading && !posts.length && <PageLoadingOverlay />}
             
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
-                <h1 className="text-4xl font-bold text-slate-900 tracking-tighter uppercase">
-                    Latest News & Articles
-                </h1>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                <div>
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
+                        Latest News &amp; Articles
+                    </h1>
+                    <p className="text-sm text-slate-500 mt-1">Stories, shopping guides, and product updates</p>
+                </div>
                 
-                <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
+                <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
                     <div className="relative w-full sm:w-64">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <Controller
@@ -109,7 +106,7 @@ const BlogList = () => {
                             render={({field}) => (
                                 <Input
                                     placeholder="Search articles..."
-                                    className="pl-10 font-bold"
+                                    className="pl-10 h-10 rounded-lg border-slate-200"
                                     {...field}
                                 />
                             )}
@@ -127,7 +124,7 @@ const BlogList = () => {
                                     updateQuery({sort: val});
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-48 font-bold">
+                                <SelectTrigger className="w-full sm:w-48 h-10 rounded-lg border-slate-200 font-medium">
                                     <div className="flex items-center gap-2">
                                         <SortAsc className="w-4 h-4" />
                                         <SelectValue placeholder="Sort By" />
@@ -135,7 +132,7 @@ const BlogList = () => {
                                 </SelectTrigger>
                                 <SelectContent>
                                     {BLOG_SORTBY.map((option) => (
-                                        <SelectItem key={option.value} value={option.value} className="font-medium">
+                                        <SelectItem key={option.value} value={option.value}>
                                             {option.label}
                                         </SelectItem>
                                     ))}
@@ -147,44 +144,45 @@ const BlogList = () => {
             </div>
 
             {!isLoading && posts.length == 0 ? (
-                <div className="text-center py-20 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
-                    <p className="text-slate-500 font-bold">No articles found{search ? ` for "${search}"` : ''}.</p>
+                <div className="text-center py-16 bg-white rounded-xl border border-dashed border-slate-300">
+                    <p className="text-sm font-medium text-slate-600">No articles found{search ? ` for "${search}"` : ''}.</p>
                 </div>
             ) : (
                 <>
-                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-10">
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10">
                         {posts.map((post) => (
-                            <Card key={post.id} className="overflow-hidden border-slate-100 shadow-xl hover:shadow-2xl transition-all group flex flex-col">
+                            <Card key={post.id} className="overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition-shadow rounded-xl group flex flex-col bg-white">
                                 {post.imageUrl && (
-                                    <div className="h-48 overflow-hidden">
+                                    <div className="h-44 overflow-hidden bg-slate-100">
                                         <img 
                                             src={post.imageUrl} 
                                             alt={post.title} 
-                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                            className="w-full h-full object-cover"
                                         />
                                     </div>
                                 )}
-                                <CardHeader className="flex-none">
-                                    <div className="text-xs font-bold text-blue-600 uppercase tracking-widest mb-2">
+                                <CardHeader className="flex-none pb-2">
+                                    <div className="text-xs font-medium text-blue-600 mb-1.5">
                                         {formatDate(post.publishedAt || post.createdAt)}
                                     </div>
-                                    <CardTitle className="text-xl font-bold group-hover:text-blue-600 transition-colors line-clamp-2 leading-tight">
+                                    <CardTitle className="text-lg font-semibold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-2 leading-snug">
                                         {post.title}
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="flex-grow">
-                                    <p className="text-slate-600 line-clamp-3 font-medium text-sm leading-relaxed">
+                                    <p className="text-slate-600 line-clamp-3 text-sm leading-relaxed">
                                         {DOMPurify.sanitize(post.content, { ALLOWED_TAGS: [] })}
                                     </p>
                                 </CardContent>
                                 <CardFooter className="mt-auto pt-0">
                                     <Button 
+                                        type="button"
                                         variant="link" 
-                                        className="p-0 font-bold text-blue-600 uppercase tracking-widest text-xs hover:no-underline flex items-center gap-2 group/btn"
-                                        onClick={() => navigate(`/blogs/${post.title}`)}
+                                        className="p-0 font-medium text-blue-600 text-xs hover:no-underline flex items-center gap-1.5 group/btn"
+                                        onClick={() => navigate(`/blogs/${encodeURIComponent(post.title)}`)}
                                     >
                                         Read More 
-                                        <span className="group-hover/btn:translate-x-1 transition-transform">→</span>
+                                        <span className="group-hover/btn:translate-x-0.5 transition-transform">→</span>
                                     </Button>
                                 </CardFooter>
                             </Card>

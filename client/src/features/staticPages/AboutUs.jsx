@@ -1,23 +1,41 @@
-import SEO from '@/common/SEO';
+import {Card, CardContent} from "@/components/ui/card";
+import SEO from "@/common/SEO";
+import {APP_NAME} from "@/utils/Utils";
 
 const AboutUs = () => {
     return (
-        <div className="container mx-auto py-10 px-4 max-w-4xl">
+        <div className="bg-slate-50 min-h-screen py-8 md:py-10 px-4 sm:px-6 lg:px-10">
             <SEO
-                title="About Us | Aspire"
-                description="Learn about Aspire's mission to provide exceptional shopping experiences, premium curated products, and innovative technology."
+                title={`About Us | ${APP_NAME}`}
+                description={`Learn about ${APP_NAME}'s mission to provide exceptional shopping experiences and reliable delivery.`}
                 canonicalUrl="/about"
                 ogType="website"
             />
-            <h1 className="text-4xl font-bold text-slate-900 mb-10 tracking-tighter uppercase">
-                About Us
-            </h1>
-            <div className="max-w-none font-medium text-slate-700 leading-relaxed [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:tracking-tight [&_h2]:mt-8 [&_h2]:mb-3 [&_p]:mb-4 [&_a]:text-blue-600">
-                <p>Welcome to our E-Commerce platform. We are dedicated to providing the best shopping experience for our customers.</p>
-                <h2>Our Mission</h2>
-                <p>Our mission is to deliver high-quality products with exceptional customer service. We believe in transparency, innovation, and customer satisfaction.</p>
-                <h2>Our Story</h2>
-                <p>Started as a small project, we have grown into a full-scale microservices-based platform, showcasing the latest in web technology and real-time features.</p>
+            <div className="w-full max-w-4xl mx-auto space-y-6">
+                <div>
+                    <p className="text-xs font-medium text-blue-600 mb-1">Company</p>
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">About Us</h1>
+                </div>
+
+                <Card className="border border-slate-200 shadow-sm rounded-xl bg-white">
+                    <CardContent className="p-6 sm:p-8 text-slate-700 leading-relaxed space-y-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-slate-900 [&_h2]:pt-2">
+                        <p>
+                            Welcome to {APP_NAME}. We are dedicated to delivering curated everyday essentials, technology, and apparel with transparent pricing and dependable doorstep delivery.
+                        </p>
+                        <div>
+                            <h2>Our Mission</h2>
+                            <p className="mt-2">
+                                Our mission is to pair quality products with attentive customer service, real-time order updates, and effortless checkout experiences.
+                            </p>
+                        </div>
+                        <div>
+                            <h2>Our Promise</h2>
+                            <p className="mt-2">
+                                Every item in our store is backed by honest inventory availability, responsive in-app support, and hassle-free returns within 30 days of delivery.
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
         </div>
     );

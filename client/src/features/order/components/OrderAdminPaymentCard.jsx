@@ -45,7 +45,7 @@ const OrderAdminPaymentCard = ({
     return (
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
             <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-widest text-slate-600">
+                <span className="text-xs font-semibold text-slate-700">
                     bKash Record
                 </span>
                 <StatusBadge variant={paymentSummary.status === "COMPLETED" ? "emerald" : "amber"}>
@@ -53,9 +53,9 @@ const OrderAdminPaymentCard = ({
                 </StatusBadge>
             </div>
             <div className="text-xs space-y-1 text-slate-600 break-all">
-                <p><span className="font-semibold">Payment ID:</span> {text(paymentSummary.paymentIntentId)}</p>
-                <p><span className="font-semibold">Trx ID:</span> {text(paymentSummary.transactionId)}</p>
-                <p><span className="font-semibold">Invoice:</span> {text(paymentSummary.merchantInvoiceNumber)}</p>
+                <p><span className="font-medium text-slate-700">Payment ID:</span> {text(paymentSummary.paymentIntentId)}</p>
+                <p><span className="font-medium text-slate-700">Trx ID:</span> {text(paymentSummary.transactionId)}</p>
+                <p><span className="font-medium text-slate-700">Invoice:</span> {text(paymentSummary.merchantInvoiceNumber)}</p>
             </div>
 
             <div className="flex flex-wrap gap-2 pt-1">

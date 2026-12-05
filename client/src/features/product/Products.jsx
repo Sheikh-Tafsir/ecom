@@ -155,20 +155,20 @@ export default function Products() {
             />
             {(isCategoriesLoading || isProductsLoading) && <PageLoadingOverlay/>}
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-8 md:py-10">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
                     <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">Explore Products</h1>
-                        <p className="text-slate-500 font-medium">
-                            Discover premium tools and resources for your journey
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Explore Products</h1>
+                        <p className="text-sm text-slate-500">
+                            Browse our catalog with filters by category, price, rating, and stock
                         </p>
                     </div>
 
-                    <div className="flex items-center bg-white px-4 py-2 rounded-2xl border border-slate-100 shadow-sm h-fit">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-r border-slate-100 pr-3 mr-3">
+                    <div className="flex items-center bg-white px-3.5 py-2 rounded-lg border border-slate-200 shadow-sm h-fit">
+                        <span className="text-xs text-slate-500 border-r border-slate-200 pr-2.5 mr-2.5">
                             Results
                         </span>
-                        <span className="text-sm font-black text-blue-600">{totalElements}</span>
+                        <span className="text-sm font-semibold text-slate-900">{totalElements}</span>
                     </div>
                 </div>
 
@@ -184,27 +184,23 @@ export default function Products() {
                 />
 
                 {products.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 mb-16 animate-in fade-in slide-in-from-bottom-8 duration-700">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6 mb-12">
                         {products.map((p) => (
                             <ProductCard key={p.id} product={p}/>
                         ))}
                     </div>
                 ) : (
-                    <div className="bg-white rounded-[3rem] border border-slate-100 shadow-sm py-32 flex flex-col items-center justify-center text-center px-4 animate-in fade-in zoom-in duration-500 mb-16">
-                        <div className="relative mb-6">
-                            <div className="absolute -inset-4 bg-slate-100/50 rounded-full blur-2xl"/>
-                            <div className="relative w-24 h-24 bg-slate-50 rounded-lg rotate-12 flex items-center justify-center border border-slate-100 shadow-sm">
-                                <Search className="h-10 w-10 text-slate-300 transform -rotate-12"/>
-                            </div>
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm py-20 flex flex-col items-center justify-center text-center px-4 mb-12">
+                        <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
+                            <Search className="h-5 w-5 text-slate-400"/>
                         </div>
-                        <h3 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">No products found</h3>
-                        <p className="text-slate-500 max-w-[320px] font-medium leading-relaxed mb-8">
-                            We couldn&apos;t find anything matching {watchedSearch ? `“${watchedSearch}”` : "your selected filters"}. Try adjusting keywords or
-                            clearing your filters.
+                        <h3 className="text-lg font-semibold text-slate-900 mb-1">No products found</h3>
+                        <p className="text-sm text-slate-500 max-w-sm mb-6">
+                            We couldn&apos;t find anything matching {watchedSearch ? `“${watchedSearch}”` : "your selected filters"}. Try adjusting keywords or clearing your filters.
                         </p>
                         <Button
                             variant="outline"
-                            className="rounded-lg h-12 px-6 font-bold text-slate-600 border-slate-200 hover:bg-slate-50"
+                            className="rounded-lg h-10 px-5 text-sm font-medium text-slate-700 border-slate-200 hover:bg-slate-50"
                             onClick={handleResetAllFilters}
                         >
                             Reset all filters

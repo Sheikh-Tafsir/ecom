@@ -1,10 +1,10 @@
-import {useState} from 'react';
-import {useNavigate, useLocation} from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import z from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
+import {Link, useLocation} from "react-router-dom";
+import {Controller, useForm} from "react-hook-form";
+import z from "zod";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {MailCheck} from "lucide-react";
 
-import {Button} from "@/components/ui/button"
+import {Button} from "@/components/ui/button";
 import {
     Card,
     CardContent,
@@ -12,108 +12,145 @@ import {
     CardFooter,
     CardHeader,
     CardTitle,
-} from "@/components/ui/card"
-import {Input} from "@/components/ui/input"
-import {PublicAxios} from '@/services/http/Axios.js';
-import {ButtonLoading} from '@/components/common/ButtonLoading';
-import { GLOBAL_ERROR, handleErrors } from '@/utils/ErrorUtils';
-import FormField from '@/components/common/FormField';
-import { useUserStore } from '@/store/useUserStore';
-import InputError from '@/components/common/InputError';
+} from "@/components/ui/card";
+import {InputOTP, InputOTPGroup, InputOTPSlot} from "@/components/ui/input-otp";
+import {ButtonLoading} from "@/components/common/ButtonLoading";
+import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
+import FormField from "@/components/common/FormField";
+import InputError from "@/components/common/InputError";
+import AuthShowcasePanel from "./components/AuthShowcasePanel";
+import {useAuthMutations} from "./hooks/useAuth";
 
 const SignupVerifySchema = z.object({
-    otp: z.string().min(1, 'OTP is required'),
+    otp: z.string().length(6, "Verification code must be 6 digits"),
 });
 
 const SignupVerify = () => {
-    const navigate = useNavigate();
     const location = useLocation();
     const email = new URLSearchParams(location.search).get("email");
 
-    const {register, handleSubmit, setError, reset, formState: {errors, isSubmitting}} = useForm({
-        resolver: zodResolver(SignupVerifySchema)
+    const {
+        control,
+        handleSubmit,
+        setError,
+        reset,
+        formState: {errors},
+    } = useForm({
+        resolver: zodResolver(SignupVerifySchema),
+        defaultValues: {otp: ""},
     });
 
-    const {login} = useUserStore();
-    
-    const [isResendOtpButtonLoading, setIsResendOtpButtonLoading] = useState(false);
+    const {verifySignupMutation, resendSignupOtpMutation} = useAuthMutations({
+        setError,
+        onReset: reset,
+    });
 
-    const handleSignupVerify = async (data) => {
-        try {
-            const response = await PublicAxios.post('/auth/signup/verify', {
-                ...data,
-                email
-            });
-
-            reset();
-            login(response.data.data);
-
-            navigate("/", {replace: true});
-        } catch (error) {
-            handleErrors(error, setError);
-        }
-    }
-
-    const handleResendOTP = async () => {
-        setIsResendOtpButtonLoading(true);
-
-        try {
-            await PublicAxios.post('/auth/signup/resend',
-                {
-                    email,
-                }
-            )
-        } catch (error) {
-            handleErrors(error, setError);
-        } finally {
-            setIsResendOtpButtonLoading(false);
-        }
-    }
+    const onSubmit = (data) => {
+        verifySignupMutation.mutate({otp: data.otp, email});
+    };
 
     return (
-        <div className='lg:flex min-h-screen pt-16 lg:pt-0'>
-            <div className='flex w-full lg:w-[50%] bg-slate-50 min-h-[calc(100vh-4rem)] lg:min-h-screen items-center justify-center p-4 sm:p-6'>
-                <Card className="w-full max-w-[420px]">
-                    <form onSubmit={handleSubmit(handleSignupVerify)}>
-                        <CardHeader>
-                            <CardTitle>Verify Email</CardTitle>
-                            <CardDescription>
-                                Enter otp to complete your registration
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                            <InputError errors={errors} field={GLOBAL_ERROR}/>
-                         
-                            <FormField label="otp" field="otp" errors={errors} required className="space-y-1">
-                                <Input type="text" {...register("otp")} required/>
-                            </FormField>
-                        </CardContent>
+        <div className="flex min-h-[calc(100vh-4rem)] bg-slate-50">
+            <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
+                <div className="w-full max-w-[440px]">
+                    <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                        <form onSubmit={handleSubmit(onSubmit)}>
+                            <CardHeader>
+                                <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mb-2">
+                                    <MailCheck className="w-5 h-5"/>
+                                </div>
+                                <CardTitle className="text-xl font-semibold text-slate-900">Verify Your Email</CardTitle>
+                                <CardDescription className="text-sm text-slate-500">
+                                    {email
+                                        ? `Enter the 6-digit verification code sent to ${email}`
+                                        : "Enter the 6-digit verification code sent to your inbox"}
+                                </CardDescription>
+                            </CardHeader>
 
-                        <CardFooter className="flex-col gap-2 ">
-                            {isSubmitting ?
-                                <ButtonLoading/>
-                                :
-                                <Button type="submit" className="w-full">Submit</Button>
-                            }
+                            <CardContent className="space-y-5">
+                                <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                            {isResendOtpButtonLoading ? 
-                                <ButtonLoading/>
-                                : 
-                                <Button variant="outline" className="w-full" onClick={handleResendOTP}>
-                                    Resend OTP?
-                                </Button>
-                            }
-                        </CardFooter>
-                    </form>
-                </Card>
+                                {!email ? (
+                                    <div className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                                        Email address is missing from the link. Please{" "}
+                                        <Link to="/auth/signup" className="font-medium underline">
+                                            start signup again
+                                        </Link>
+                                        .
+                                    </div>
+                                ) : (
+                                    <FormField
+                                        label="Verification Code"
+                                        field="otp"
+                                        errors={errors}
+                                        required
+                                        labelClassName="text-xs font-medium text-slate-700"
+                                    >
+                                        <Controller
+                                            name="otp"
+                                            control={control}
+                                            render={({field}) => (
+                                                <div className="flex justify-center pt-1">
+                                                    <InputOTP
+                                                        maxLength={6}
+                                                        value={field.value}
+                                                        onChange={field.onChange}
+                                                    >
+                                                        <InputOTPGroup>
+                                                            <InputOTPSlot index={0}/>
+                                                            <InputOTPSlot index={1}/>
+                                                            <InputOTPSlot index={2}/>
+                                                            <InputOTPSlot index={3}/>
+                                                            <InputOTPSlot index={4}/>
+                                                            <InputOTPSlot index={5}/>
+                                                        </InputOTPGroup>
+                                                    </InputOTP>
+                                                </div>
+                                            )}
+                                        />
+                                    </FormField>
+                                )}
+                            </CardContent>
+
+                            <CardFooter className="flex flex-col gap-3 pt-2">
+                                {verifySignupMutation.isPending ? (
+                                    <ButtonLoading className="w-full h-10 rounded-lg bg-blue-600"/>
+                                ) : (
+                                    <Button
+                                        type="submit"
+                                        disabled={!email || resendSignupOtpMutation.isPending}
+                                        className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                    >
+                                        Verify &amp; Continue
+                                    </Button>
+                                )}
+
+                                {resendSignupOtpMutation.isPending ? (
+                                    <ButtonLoading className="w-full h-10 rounded-lg"/>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={!email || verifySignupMutation.isPending}
+                                        className="w-full h-10 rounded-lg border-slate-200 text-slate-700 font-medium"
+                                        onClick={() => resendSignupOtpMutation.mutate(email)}
+                                    >
+                                        Resend Verification Code
+                                    </Button>
+                                )}
+                            </CardFooter>
+                        </form>
+                    </Card>
+                </div>
             </div>
 
-            <div className='hidden lg:block lg:w-[50%]'>
-                <img src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSni4W_ssx3U1KqS7a7wY_Q4NVU2hW3CP-1jA&s'
-                     className='object-cover h-full w-full' alt="signup verification visual"/>
-            </div>
+            <AuthShowcasePanel
+                badge="Email Verification"
+                title="Almost there"
+                subtitle="Confirming your email keeps your orders, notifications, and messages protected."
+            />
         </div>
-    )
-}
+    );
+};
 
-export default SignupVerify
+export default SignupVerify;

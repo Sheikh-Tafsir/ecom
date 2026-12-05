@@ -2,6 +2,7 @@ import {useEffect, useCallback} from "react";
 import {useForm, Controller} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
+import {Filter, PackageOpen} from "lucide-react";
 
 import {
     Table,
@@ -10,27 +11,26 @@ import {
     TableHead,
     TableHeader,
     TableRow,
-} from "@/components/ui/table"
+} from "@/components/ui/table";
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select"
+} from "@/components/ui/select";
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {AuthenticatedAxios} from '@/services/http/Axios';
-import PaginationButton from '@/components/common/PaginationButton';
-import PageLoadingOverlay from '@/components/common/pageLoadingOverlay/PageLoadingOverlay';
-import {hasPermission, isAdmin} from '@/utils/AuthUtils';
-import {formatDateAndTime} from '@/utils/DateUtils';
-import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
-import {FIRST_PAGE, getQueryString, ALL_SELECTED, getSelectValue} from '@/utils/PaginationUtils';
+} from "@/components/ui/dropdown-menu";
+import PaginationButton from "@/components/common/PaginationButton";
+import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import {hasPermission, isAdmin} from "@/utils/AuthUtils";
+import {formatDateAndTime} from "@/utils/DateUtils";
+import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
+import {FIRST_PAGE, getQueryString, ALL_SELECTED, getSelectValue} from "@/utils/PaginationUtils";
 import FormField from "@/components/common/FormField";
 import {
     Card,
@@ -38,23 +38,27 @@ import {
     CardFooter,
     CardHeader,
     CardTitle,
-} from '@/components/ui/card.jsx';
-import {Input} from '@/components/ui/input';
-import {Button} from '@/components/ui/button';
-import {APP_MODULE} from "@/constants/app.constants";
+} from "@/components/ui/card.jsx";
+import {Input} from "@/components/ui/input";
+import {Button} from "@/components/ui/button";
+import {AlertAction} from "@/components/common/AlertAction";
+import {APP_MODULE, ALERT_TYPE} from "@/constants/app.constants";
 import {PERMISSION} from "@/constants/auth.constants";
 import {ORDER_STATUS} from "@/constants/order.constants";
-import {TOAST_TYPE} from "@/constants/app.constants";
 import InputError from "@/components/common/InputError";
-import {toastify} from "@/common/toastify.js";
-import {queryClient} from "@/services/reactQuery/queryClient";
 import {useUserStore} from "@/store/useUserStore";
 import StatusBadge from "@/components/common/StatusBadge";
 import {ReportDialog} from "@/components/common/ReportDialog";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
-import {createListFetcher} from "@/services/api";
-import { text, price } from "@/utils/DisplayUtils";
+import {cn} from "@/lib/utils";
+import {text, price} from "@/utils/DisplayUtils";
+import {
+    DELIVERY_VISIBLE_STATUSES,
+    fetchOrders,
+    useOrderListMutations,
+    useOrderListRealtime,
+} from "./hooks/useOrders";
 
 const ORDER_STATUS_VARIANT = {
     [ORDER_STATUS.PENDING]: "amber",
@@ -97,15 +101,6 @@ const ADMIN_TRANSITIONS = {
     ],
 };
 
-const fetchOrders = createListFetcher("/orders", {
-    mapParams: (p) => ({
-        productName: p.productName || undefined,
-        fromDate: p.fromDate || undefined,
-        toDate: p.toDate || undefined,
-        status: p.status == ALL_SELECTED ? undefined : p.status,
-    }),
-});
-
 const orderFilterSchema = z.object({
     productName: z.string().optional(),
     fromDate: z.string().optional(),
@@ -116,7 +111,13 @@ const orderFilterSchema = z.object({
 const Orders = () => {
     const {user} = useUserStore();
 
-    const defaultStatus = hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS) ? ORDER_STATUS.SHIPPED : ORDER_STATUS.PENDING;
+    const userIsAdmin = isAdmin(user);
+    const isDeliveryOnly = !userIsAdmin && hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS);
+    const defaultStatus = isDeliveryOnly ? ORDER_STATUS.SHIPPED : ORDER_STATUS.PENDING;
+
+    const statusOptions = isDeliveryOnly
+        ? DELIVERY_VISIBLE_STATUSES
+        : Object.values(ORDER_STATUS);
 
     const {
         register,
@@ -131,7 +132,7 @@ const Orders = () => {
             productName: "",
             fromDate: "",
             toDate: "",
-            status: defaultStatus
+            status: defaultStatus,
         },
     });
 
@@ -155,6 +156,8 @@ const Orders = () => {
         onError: (error) => handleErrors(error, setError),
     });
 
+    const {changeStatusMutation, cancelOrderMutation} = useOrderListMutations();
+    useOrderListRealtime();
     const {productName, fromDate, toDate, status} = filters;
 
     useEffect(() => {
@@ -183,78 +186,53 @@ const Orders = () => {
         [navigate, queryParams]
     );
 
-    const changeOrderStatus = async (id, status) => {
-        try {
-            await AuthenticatedAxios.patch(`/orders/${id}/status`, {
-                status
-            });
-
-            await queryClient.invalidateQueries({queryKey: queryKeys.orders.all});
-            toastify(TOAST_TYPE.SUCCESS, `Updated order with ID ${id} status changed to ${status}`)
-        } catch (error) {
-            toastify(TOAST_TYPE.ERROR,
-                error.response?.data?.errors?.global?.[0] || error.response?.data?.message || "Failed to update order")
-        }
-    }
-
-    const cancelOrder = async (id) => {
-        try {
-            await AuthenticatedAxios.patch(`/orders/${id}/cancel`);
-
-            await queryClient.invalidateQueries({queryKey: queryKeys.orders.all});
-            toastify(TOAST_TYPE.SUCCESS, `Cancelled order with ID ${id}`)
-        } catch (error) {
-            toastify(TOAST_TYPE.ERROR, error.response?.data?.errors?.global?.[0] || error.response?.data?.message || "Failed to update order")
-        }
-    }
+    const isMutating = changeStatusMutation.isPending || cancelOrderMutation.isPending;
 
     return (
         <div className="bg-slate-50 min-h-screen">
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">
-                            {isAdmin(user)
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">
+                            {userIsAdmin
                                 ? "Manage Orders"
-                                : hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS)
+                                : isDeliveryOnly
                                     ? "Delivery Queue"
                                     : "My Orders"}
                         </h1>
-                        <p className="text-slate-500 font-medium">
-                            {isAdmin(user)
+                        <p className="text-sm text-slate-500">
+                            {userIsAdmin
                                 ? "Review, fulfill, and track customer orders"
-                                : hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS)
+                                : isDeliveryOnly
                                     ? "Manage shipped deliveries and returns"
                                     : "Track and manage your recent purchases"}
                         </p>
                     </div>
-                    {isAdmin(user)
-                        && <ReportDialog module={APP_MODULE.ORDER}/>}
+                    {userIsAdmin && <ReportDialog module={APP_MODULE.ORDER}/>}
                 </div>
 
-                <div className='grid lg:grid-cols-4 gap-10 items-start'>
+                <div className="grid lg:grid-cols-12 gap-6 items-start">
                     {/* Filter Sidebar */}
-                    <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
+                    <Card className="lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-20">
                         <form onSubmit={handleSubmit(handleFilter)}>
-                            <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
-                                <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                    <span className="p-1.5 bg-blue-600 rounded-lg text-white">
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3"
-                                                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-                                    </span>
+                            <CardHeader className="bg-white border-b border-slate-200 px-5 py-4">
+                                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                    <Filter className="w-4 h-4 text-slate-500"/>
                                     Filter Orders
                                 </CardTitle>
                             </CardHeader>
 
-                            <CardContent className="space-y-6 pt-6">
+                            <CardContent className="space-y-4 p-5">
                                 <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                                {/* Status */}
-                                <FormField label="Order Status" field="status" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField
+                                    label="Order Status"
+                                    field="status"
+                                    errors={errors}
+                                    labelClassName="text-xs font-medium text-slate-700"
+                                >
                                     <Controller
                                         name="status"
                                         control={control}
@@ -263,15 +241,14 @@ const Orders = () => {
                                                 onValueChange={field.onChange}
                                                 value={getSelectValue(field.value)}
                                             >
-                                                <SelectTrigger
-                                                    className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all">
+                                                <SelectTrigger className="h-10 rounded-lg border-slate-200">
                                                     <SelectValue placeholder="Select Status"/>
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     <SelectItem value={ALL_SELECTED}>All Status</SelectItem>
-                                                    {Object.values(ORDER_STATUS).map((status) => (
-                                                        <SelectItem key={status} value={status}>
-                                                            {status}
+                                                    {statusOptions.map((statusOption) => (
+                                                        <SelectItem key={statusOption} value={statusOption}>
+                                                            {statusOption}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>
@@ -280,38 +257,50 @@ const Orders = () => {
                                     />
                                 </FormField>
 
-                                {/* Product Name */}
-                                <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField
+                                    label="Product Name"
+                                    field="productName"
+                                    errors={errors}
+                                    labelClassName="text-xs font-medium text-slate-700"
+                                >
                                     <Input
                                         placeholder="Search by name..."
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("productName")}
                                     />
                                 </FormField>
 
-                                {/* From Date */}
-                                <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField
+                                    label="From Date"
+                                    field="fromDate"
+                                    errors={errors}
+                                    labelClassName="text-xs font-medium text-slate-700"
+                                >
                                     <Input
                                         type="date"
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("fromDate")}
                                     />
                                 </FormField>
 
-                                {/* To Date */}
-                                <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField
+                                    label="To Date"
+                                    field="toDate"
+                                    errors={errors}
+                                    labelClassName="text-xs font-medium text-slate-700"
+                                >
                                     <Input
                                         type="date"
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("toDate")}
                                     />
                                 </FormField>
                             </CardContent>
 
-                            <CardFooter className="pt-2">
+                            <CardFooter className="px-5 pb-5 pt-0">
                                 <Button
                                     type="submit"
-                                    className="w-full h-12 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-200 transition-all active:scale-95"
+                                    className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
                                 >
                                     Apply Filters
                                 </Button>
@@ -319,85 +308,75 @@ const Orders = () => {
                         </form>
                     </Card>
 
-                    <div className='lg:col-span-3 min-w-0 space-y-6'>
-                        <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
+                    <div className="lg:col-span-9 min-w-0 space-y-6">
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
-                                    <TableRow
-                                        className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Customer</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Total
-                                            Amount</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Date &
-                                            Time</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Payment
-                                            Method</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Paid</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-center">Status</TableHead>
-                                        <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Actions</TableHead>
+                                    <TableRow className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50">
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5">Customer</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5">Total Amount</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5">Date &amp; Time</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-center">Payment</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-center">Paid</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-center">Status</TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {orders && orders.length > 0 ?
+                                    {orders && orders.length > 0 ? (
                                         orders.map((item) => (
-                                            <TableRow key={item.id}
-                                                      className="group hover:bg-slate-50/50 border-b border-slate-50 transition-colors">
-                                                <TableCell className="px-6 py-4">
-                                                    <div className="flex items-center gap-3">
-                                                        <div
-                                                            className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-[10px] font-black text-blue-600">
-                                                            {item.userName?.slice(0, 1)}
+                                            <TableRow
+                                                key={item.id}
+                                                className="group hover:bg-slate-50 border-b border-slate-100 transition-colors"
+                                            >
+                                                <TableCell className="px-5 py-3.5">
+                                                    <div className="flex items-center gap-2.5">
+                                                        <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-700 shrink-0">
+                                                            {(item.userName || "U").slice(0, 1).toUpperCase()}
                                                         </div>
-                                                        <span
-                                                            className="font-bold text-slate-700">{text(item.userName)}</span>
+                                                        <span className="text-sm font-medium text-slate-900">{text(item.userName)}</span>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4">
-                                                    <span
-                                                        className="font-semibold text-slate-900">{price(item.totalPrice)}</span>
+                                                <TableCell className="px-5 py-3.5">
+                                                    <span className="text-sm font-semibold text-slate-900">{price(item.totalPrice)}</span>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4">
-                                                    <span
-                                                        className="text-xs font-semibold text-slate-500">{formatDateAndTime(item.createdAt)}</span>
+                                                <TableCell className="px-5 py-3.5">
+                                                    <span className="text-xs text-slate-500">{formatDateAndTime(item.createdAt)}</span>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4 text-center">
-                                                    <span
-                                                        className="text-xs font-semibold text-slate-500">{text(item.paymentMethod)}</span>
+                                                <TableCell className="px-5 py-3.5 text-center">
+                                                    <span className="text-xs text-slate-600">{text(item.paymentMethod)}</span>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4 text-center">
-                                                    <span
-                                                        className="text-xs font-semibold text-slate-500">{item.paid ? 'Yes' : 'No'}</span>
+                                                <TableCell className="px-5 py-3.5 text-center">
+                                                    <span className="text-xs text-slate-600">{item.paid ? "Yes" : "No"}</span>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4 text-center">
-                                                    <StatusBadge variant={ORDER_STATUS_VARIANT[item.status]} className="font-black px-2.5">
+                                                <TableCell className="px-5 py-3.5 text-center">
+                                                    <StatusBadge variant={ORDER_STATUS_VARIANT[item.status]}>
                                                         {item.status}
                                                     </StatusBadge>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4 text-right">
+                                                <TableCell className="px-5 py-3.5 text-right">
                                                     <div className="flex justify-end gap-2">
                                                         <Button
+                                                            type="button"
                                                             variant="outline"
                                                             size="sm"
-                                                            className="h-9 px-4 rounded-lg font-bold text-xs text-blue-600 hover:bg-blue-50"
+                                                            className="h-8 px-3 rounded-lg font-medium text-xs text-slate-700 border-slate-200 hover:bg-slate-50"
                                                             onClick={() => navigate(`/orders/${item.id}`)}
                                                         >
                                                             View
                                                         </Button>
 
-                                                        {/* Admin Actions */}
-                                                        {isAdmin(user) ? (
+                                                        {userIsAdmin ? (
                                                             ADMIN_TRANSITIONS[item.status]?.length > 0 && (
                                                                 <DropdownMenu>
                                                                     <DropdownMenuTrigger asChild>
-                                                                        <Button variant="outline" size="sm"
-                                                                                className="h-9 px-4 rounded-lg font-bold text-xs text-slate-600 hover:bg-slate-50">
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            disabled={isMutating}
+                                                                            className="h-8 px-3 rounded-lg font-medium text-xs text-slate-700 border-slate-200 hover:bg-slate-50"
+                                                                        >
                                                                             Actions
                                                                         </Button>
                                                                     </DropdownMenuTrigger>
@@ -405,8 +384,13 @@ const Orders = () => {
                                                                         {ADMIN_TRANSITIONS[item.status].map((action) => (
                                                                             <DropdownMenuItem
                                                                                 key={action.status}
-                                                                                className={`font-bold text-xs ${action.className}`}
-                                                                                onClick={() => changeOrderStatus(item.id, action.status)}
+                                                                                className={cn("font-medium text-xs", action.className)}
+                                                                                onClick={() =>
+                                                                                    changeStatusMutation.mutate({
+                                                                                        id: item.id,
+                                                                                        status: action.status,
+                                                                                    })
+                                                                                }
                                                                             >
                                                                                 {action.label}
                                                                             </DropdownMenuItem>
@@ -414,65 +398,68 @@ const Orders = () => {
                                                                     </DropdownMenuContent>
                                                                 </DropdownMenu>
                                                             )
-                                                        ) : hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS) ? (
-                                                            /* Delivery Man Actions */
+                                                        ) : isDeliveryOnly ? (
                                                             item.status === ORDER_STATUS.SHIPPED && (
                                                                 <div className="flex gap-2">
                                                                     <Button
+                                                                        type="button"
                                                                         variant="outline"
                                                                         size="sm"
-                                                                        className="h-9 px-3 rounded-lg font-bold text-xs text-emerald-600 hover:bg-emerald-50"
-                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.DELIVERED)}
+                                                                        disabled={isMutating}
+                                                                        className="h-8 px-3 rounded-lg font-medium text-xs text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                                                        onClick={() =>
+                                                                            changeStatusMutation.mutate({
+                                                                                id: item.id,
+                                                                                status: ORDER_STATUS.DELIVERED,
+                                                                            })
+                                                                        }
                                                                     >
                                                                         Deliver
                                                                     </Button>
                                                                     <Button
+                                                                        type="button"
                                                                         variant="outline"
                                                                         size="sm"
-                                                                        className="h-9 px-3 rounded-lg font-bold text-xs text-orange-600 hover:bg-orange-50"
-                                                                        onClick={() => changeOrderStatus(item.id, ORDER_STATUS.RETURNED)}
+                                                                        disabled={isMutating}
+                                                                        className="h-8 px-3 rounded-lg font-medium text-xs text-orange-700 border-orange-200 hover:bg-orange-50"
+                                                                        onClick={() =>
+                                                                            changeStatusMutation.mutate({
+                                                                                id: item.id,
+                                                                                status: ORDER_STATUS.RETURNED,
+                                                                            })
+                                                                        }
                                                                     >
                                                                         Return
                                                                     </Button>
                                                                 </div>
                                                             )
                                                         ) : (
-                                                            /* Customer Actions */
                                                             item.status === ORDER_STATUS.PENDING && (
-                                                                <Button
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    className="h-9 px-4 rounded-lg font-bold text-xs text-red-600 hover:bg-red-50"
-                                                                    onClick={() => cancelOrder(item.id)}
-                                                                >
-                                                                    Cancel
-                                                                </Button>
+                                                                <AlertAction
+                                                                    onConfirm={() => cancelOrderMutation.mutate(item.id)}
+                                                                    type={ALERT_TYPE.DELETE}
+                                                                    description="Cancel this pending order? Reserved items will be returned to inventory."
+                                                                    css="h-8 px-3 rounded-lg font-medium text-xs"
+                                                                />
                                                             )
                                                         )}
                                                     </div>
                                                 </TableCell>
                                             </TableRow>
                                         ))
-                                        :
+                                    ) : (
                                         <TableRow>
-                                            <TableCell colSpan={7} className="py-20 text-center">
-                                                <div className="flex flex-col items-center gap-2 opacity-40">
-                                                    <div
-                                                        className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-2">
-                                                        <svg className="w-6 h-6" fill="none" stroke="currentColor"
-                                                             viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round"
-                                                                  strokeWidth="2"
-                                                                  d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
-                                                        </svg>
+                                            <TableCell colSpan={7} className="py-16 text-center">
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
+                                                        <PackageOpen className="w-5 h-5 text-slate-400"/>
                                                     </div>
-                                                    <p className="text-sm font-black uppercase tracking-widest">No
-                                                        orders found</p>
-                                                    <p className="text-xs font-medium">Try adjusting your filters</p>
+                                                    <p className="text-sm font-medium text-slate-700">No orders found</p>
+                                                    <p className="text-xs text-slate-500">Try adjusting your filters</p>
                                                 </div>
                                             </TableCell>
                                         </TableRow>
-                                    }
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>

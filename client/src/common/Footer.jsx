@@ -49,15 +49,15 @@ const Footer = () => {
   };
 
   return (
-    <footer className="text-gray-300 bg-blue-900">
-      <div className="max-w-6xl mx-auto px-4 py-10">
+    <footer className="text-slate-300 bg-slate-900 border-t border-slate-800">
+      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="mb-4 md:mb-0">
             <div className="flex items-center mb-4">
-              <img src="/navbar/icon3.png" className="h-12 w-12" alt="logo" />
-              <p className="text-white my-auto ml-2 text-2xl font-bold">{APP_NAME}</p>
+              <img src="/navbar/icon3.png" className="h-10 w-10" alt="logo" />
+              <p className="text-white my-auto ml-2.5 text-lg font-semibold">{APP_NAME}</p>
             </div>
-            <p className="text-sm text-blue-100 leading-relaxed">
+            <p className="text-sm text-slate-400 leading-relaxed">
               Quality products, transparent pricing, and reliable doorstep delivery for your everyday shopping.
             </p>
           </div>
@@ -99,27 +99,27 @@ const Footer = () => {
             </div>
           </div>
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-white">Newsletter</h3>
-            <p className="text-sm mb-4 text-blue-100">Stay informed on new arrivals, curated guides, and seasonal offers.</p>
+            <h3 className="text-sm font-semibold mb-4 text-white">Newsletter</h3>
+            <p className="text-sm mb-4 text-slate-400">Stay informed on new arrivals, curated guides, and seasonal offers.</p>
             <form onSubmit={handleSubscribe} noValidate className="flex flex-col sm:flex-row gap-2">
               <Input
                 type="email"
                 aria-label="Newsletter email"
                 placeholder="Enter your email"
-                className="bg-white text-slate-900 border-blue-200 focus:border-blue-400"
+                className="bg-slate-800 text-white placeholder:text-slate-400 border-slate-700 focus:border-blue-500"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
               <Button
                 type="submit"
-                className="bg-blue-600 hover:bg-blue-500 text-white font-semibold shrink-0"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium shrink-0"
               >
                 Subscribe
               </Button>
             </form>
           </div>
         </div>
-        <div className="border-t border-blue-800 mt-8 pt-8 text-sm text-center text-blue-100">
+        <div className="border-t border-slate-800 mt-8 pt-8 text-sm text-center text-slate-400">
           <p>&copy; {new Date().getFullYear()} {APP_NAME}. All rights reserved.</p>
         </div>
       </div>

@@ -102,10 +102,10 @@ export default function ProductDetails() {
 
     if (!isProductLoading && !product) {
         return (
-            <div className="container mx-auto px-4 py-8 bg-gradient-to-br from-blue-50 to-indigo-100 ">
-                <div className="text-center">
-                    <h1 className="text-2xl font-bold mb-4">Product Not Found</h1>
-                    <p className="text-gray-600">The product you&apos;re looking for doesn&apos;t exist.</p>
+            <div className="bg-slate-50 min-h-[60vh] flex items-center justify-center px-4 py-12">
+                <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-8 text-center max-w-md w-full space-y-2">
+                    <h1 className="text-xl font-semibold text-slate-900">Product Not Found</h1>
+                    <p className="text-sm text-slate-500">The product you&apos;re looking for doesn&apos;t exist.</p>
                 </div>
             </div>
         )
@@ -138,45 +138,43 @@ export default function ProductDetails() {
             />
             {isProductLoading && <PageLoadingOverlay/>}
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-10">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-10">
                 <BackButton url="/products"/>
 
-                <div className="grid md:grid-cols-2 gap-12 lg:gap-20 items-start mb-20 pt-4">
+                <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-start mb-16 pt-3">
                     {/* Left: Image Gallery */}
-                    <div className="space-y-6 animate-in fade-in slide-in-from-left duration-700">
-                        <div
-                            className="relative group overflow-hidden rounded-[2.5rem] bg-white p-4 shadow-xl shadow-slate-200/50 border border-slate-100">
+                    <div>
+                        <div className="relative group overflow-hidden rounded-xl bg-white p-3 shadow-sm border border-slate-200">
                             <Carousel className="w-full">
                                 <CarouselContent>
                                     {product?.images?.map((image) => (
                                         <CarouselItem key={image.id}>
-                                            <div
-                                                className="aspect-[4/5] md:aspect-square flex items-center justify-center overflow-hidden rounded-3xl">
+                                            <div className="aspect-[4/3] md:aspect-square flex items-center justify-center overflow-hidden rounded-lg bg-slate-50">
                                                 <img
                                                     src={img(image.image)}
                                                     alt={alt(product.name)}
-                                                    className="object-cover w-full h-full transition-transform duration-700 group-hover:scale-110"
+                                                    className="object-cover w-full h-full"
                                                 />
                                             </div>
                                         </CarouselItem>
                                     ))}
                                 </CarouselContent>
-                                <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-2">
+                                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2">
                                     <CarouselPrevious
-                                        className="relative left-0 top-auto translate-x-0 translate-y-0 h-10 w-10 border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white"/>
+                                        className="relative left-0 top-auto translate-x-0 translate-y-0 h-9 w-9 border-slate-200 bg-white hover:bg-slate-50"/>
                                     <CarouselNext
-                                        className="relative right-0 top-auto translate-x-0 translate-y-0 h-10 w-10 border-slate-200 bg-white/80 backdrop-blur-md hover:bg-white"/>
+                                        className="relative right-0 top-auto translate-x-0 translate-y-0 h-9 w-9 border-slate-200 bg-white hover:bg-slate-50"/>
                                 </div>
                             </Carousel>
                         </div>
                     </div>
 
                     {/* Right: Product Info */}
-                    <div className="flex flex-col animate-in fade-in slide-in-from-right duration-700">
-                        <div className="mb-8">
-                            <div className="flex flex-wrap items-center gap-3 mb-6">
+                    <div className="flex flex-col">
+                        <div className="mb-6">
+                            <div className="flex flex-wrap items-center gap-2 mb-4">
                                 {product?.categories?.map((category) => (
-                                    <StatusBadge key={category.id} variant="blueSoft" className="hover:bg-blue-100">
+                                    <StatusBadge key={category.id} variant="blueSoft">
                                         {category.name}
                                     </StatusBadge>
                                 ))}
@@ -190,87 +188,82 @@ export default function ProductDetails() {
                                 )}
                             </div>
 
-                            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tight leading-tight break-words">{product?.name}</h1>
+                            <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 mb-3 tracking-tight leading-snug break-words">{product?.name}</h1>
 
-                            <div className="flex items-center gap-4 mb-8">
-                                <div
-                                    className="flex items-center bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-100 shadow-sm">
+                            <div className="flex items-center gap-3 mb-5">
+                                <div className="flex items-center bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200">
                                     <div className="flex items-center gap-0.5">
                                         {[...Array(5)].map((_, i) => (
                                             <Star
                                                 key={i}
                                                 className={cn(
-                                                    "h-4 w-4",
+                                                    "h-3.5 w-3.5",
                                                     i < Math.floor(product?.rating) ? "text-amber-400 fill-current" : "text-slate-200"
                                                 )}
                                             />
                                         ))}
                                     </div>
-                                    <span className="text-amber-800 font-black text-sm ml-2">
+                                    <span className="text-amber-800 font-medium text-xs ml-1.5">
                                         {num(product?.rating)}
                                     </span>
                                 </div>
-                                <span className="text-slate-400 font-bold text-sm">
+                                <span className="text-slate-500 text-sm">
                                     {num(product?.reviewCount)} customer reviews
                                 </span>
                             </div>
 
-                            <div className="flex items-baseline gap-1 mb-6">
-                                    <span className="text-3xl font-black text-slate-900 tracking-tighter">
-                                        {price(product?.price)}
-                                    </span>
+                            <div className="flex items-baseline gap-1 mb-5">
+                                <span className="text-2xl font-semibold text-slate-900">
+                                    {price(product?.price)}
+                                </span>
                             </div>
 
-                            <p className="text-slate-600 font-medium leading-relaxed text-lg mb-10">
+                            <p className="text-slate-600 leading-relaxed text-base mb-8">
                                 {product?.description}
                             </p>
                         </div>
 
-                        <Separator className="mb-10 opacity-50"/>
+                        <Separator className="mb-8 opacity-60"/>
 
-                        <div className="space-y-8">
+                        <div className="space-y-6">
                             {product?.quantity > 0 ? (
                                 <>
                                     <div className="flex items-center justify-between">
-                                        <div className="space-y-1">
-                                            <p className="text-sm font-bold text-slate-900 uppercase tracking-widest">Quantity</p>
-                                            <p className="text-xs font-medium text-slate-500">{product?.quantity} items
-                                                available</p>
+                                        <div>
+                                            <p className="text-sm font-medium text-slate-900">Quantity</p>
+                                            <p className="text-xs text-slate-500">{product?.quantity} items available</p>
                                         </div>
-                                        <div
-                                            className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/50">
+                                        <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-200">
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={decrementQuantity}
                                                 disabled={quantity <= 1 || maxAvailable <= 0}
-                                                className="h-10 w-10 rounded-xl hover:bg-white hover:shadow-sm transition-all"
+                                                className="h-8 w-8 rounded-md hover:bg-slate-100"
                                             >
-                                                <Minus className="h-4 w-4"/>
+                                                <Minus className="h-3.5 w-3.5"/>
                                             </Button>
-                                            <span
-                                                className="w-10 text-center font-black text-slate-800">{maxAvailable <= 0 ? 0 : quantity}</span>
+                                            <span className="w-9 text-center font-medium text-sm text-slate-900">{maxAvailable <= 0 ? 0 : quantity}</span>
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={incrementQuantity}
                                                 disabled={quantity >= maxAvailable}
-                                                className="h-10 w-10 rounded-xl hover:bg-white hover:shadow-sm transition-all"
+                                                className="h-8 w-8 rounded-md hover:bg-slate-100"
                                             >
-                                                <Plus className="h-4 w-4"/>
+                                                <Plus className="h-3.5 w-3.5"/>
                                             </Button>
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-col sm:flex-row gap-4">
+                                    <div className="flex flex-col sm:flex-row gap-3">
                                         <Button
                                             onClick={handleAddToCart}
                                             size="lg"
-                                            className="flex-1 h-16 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-lg shadow-xl shadow-blue-600/20 transition-all hover:scale-[1.02] active:scale-95 group"
+                                            className="flex-1 h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm"
                                             disabled={maxAvailable <= 0}
                                         >
-                                            <ShoppingCart
-                                                className="h-6 w-6 mr-3 group-hover:rotate-12 transition-transform"/>
+                                            <ShoppingCart className="h-4 w-4 mr-2"/>
                                             {maxAvailable <= 0 ? 'Limit Reached' : 'Add to Cart'}
                                         </Button>
                                         <Button
@@ -280,24 +273,21 @@ export default function ProductDetails() {
                                             aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
                                             onClick={() => product?.id && toggleWishlist(product.id)}
                                             className={cn(
-                                                "h-16 w-16 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all",
-                                                wishlisted ? "text-red-500 border-red-200 bg-red-50" : "text-slate-400 hover:text-red-500"
+                                                "h-11 w-11 rounded-lg border-slate-200 hover:bg-slate-50",
+                                                wishlisted ? "text-red-500 border-red-200 bg-red-50" : "text-slate-500 hover:text-red-500"
                                             )}
                                         >
-                                            <Heart className={cn("h-6 w-6", wishlisted && "fill-current")}/>
+                                            <Heart className={cn("h-5 w-5", wishlisted && "fill-current")}/>
                                         </Button>
                                     </div>
                                 </>
                             ) : (
-                                <div
-                                    className="p-8 rounded-[2.5rem] bg-red-50 border border-red-100 flex flex-col items-center text-center">
-                                    <div
-                                        className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-600 mb-4">
-                                        <ShoppingCart className="h-6 w-6 opacity-50"/>
+                                <div className="p-6 rounded-xl bg-red-50 border border-red-200 flex flex-col items-center text-center">
+                                    <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center text-red-600 mb-3">
+                                        <ShoppingCart className="h-5 w-5"/>
                                     </div>
-                                    <h3 className="text-xl font-black text-red-900 mb-1">Out of Stock</h3>
-                                    <p className="text-sm font-medium text-red-700/70">This item is currently
-                                        unavailable. Check back soon!</p>
+                                    <h3 className="text-base font-semibold text-red-900 mb-1">Out of Stock</h3>
+                                    <p className="text-sm text-red-700">This item is currently unavailable.</p>
                                 </div>
                             )}
                         </div>
@@ -305,13 +295,13 @@ export default function ProductDetails() {
                 </div>
 
                 <>
-                    <div className="flex items-center justify-between mb-8">
-                        <h2 className="text-2xl font-black text-slate-900 tracking-tight">Customer Reviews</h2>
-                        <div className="h-px flex-1 bg-slate-100 mx-6"/>
+                    <div className="flex items-center justify-between mb-6">
+                        <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Customer Reviews</h2>
+                        <div className="h-px flex-1 bg-slate-200 mx-6"/>
                     </div>
-                    <div className="grid lg:grid-cols-5 gap-12">
-                        <div className="lg:col-span-3 min-w-0">
-                            <div className="space-y-6">
+                    <div className="grid lg:grid-cols-12 gap-8">
+                        <div className="lg:col-span-7 min-w-0">
+                            <div className="space-y-4">
                                 {reviews?.length > 0 ? (
                                     <>
                                         {reviews.map((review) => (
@@ -328,7 +318,7 @@ export default function ProductDetails() {
                                                 >
                                                     Previous
                                                 </Button>
-                                                <span className="text-xs font-semibold text-slate-500">
+                                                <span className="text-xs text-slate-500">
                                                     Page {reviewsPage + 1} of {reviewsTotalPages}
                                                 </span>
                                                 <Button
@@ -344,27 +334,24 @@ export default function ProductDetails() {
                                         )}
                                     </>
                                 ) : (
-                                    <div
-                                        className="bg-white rounded-3xl p-12 border border-slate-100 text-center shadow-sm">
-                                        <div
-                                            className="w-16 h-16 rounded-full bg-slate-50 flex items-center justify-center text-slate-200 mx-auto mb-4">
-                                            <Star className="h-8 w-8"/>
+                                    <div className="bg-white rounded-xl p-10 border border-slate-200 text-center shadow-sm">
+                                        <div className="w-12 h-12 rounded-lg bg-slate-50 flex items-center justify-center text-slate-300 mx-auto mb-3">
+                                            <Star className="h-6 w-6"/>
                                         </div>
-                                        <h3 className="text-lg font-bold text-slate-800 mb-1">No reviews yet</h3>
-                                        <p className="text-sm font-medium text-slate-500">Be the first to share your
-                                            thoughts about this product!</p>
+                                        <h3 className="text-base font-medium text-slate-800 mb-1">No reviews yet</h3>
+                                        <p className="text-sm text-slate-500">Be the first to share your thoughts about this product.</p>
                                     </div>
                                 )}
                             </div>
                         </div>
 
-                        <div className="lg:col-span-2 min-w-0 space-y-8">
+                        <div className="lg:col-span-5 min-w-0 space-y-6">
                             {user?.id ? (
                                 <ReviewSave/>
                             ) : (
-                                <div className="bg-white rounded-3xl p-8 border border-slate-100 text-center shadow-sm">
-                                    <p className="text-slate-600 font-medium mb-3">Want to share your thoughts?</p>
-                                    <Link to="/auth/login" state={{ from: location }} className="text-blue-600 font-bold hover:underline">Login to write a review</Link>
+                                <div className="bg-white rounded-xl p-6 border border-slate-200 text-center shadow-sm">
+                                    <p className="text-sm text-slate-600 mb-2">Want to share your thoughts?</p>
+                                    <Link to="/auth/login" state={{ from: location }} className="text-sm text-blue-600 font-medium hover:underline">Login to write a review</Link>
                                 </div>
                             )}
                         </div>

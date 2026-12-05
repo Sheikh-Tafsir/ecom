@@ -1,9 +1,10 @@
-import {Link, useNavigate} from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import z from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
+import {Link} from "react-router-dom";
+import {useForm} from "react-hook-form";
+import z from "zod";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {KeyRound} from "lucide-react";
 
-import {Button} from "@/components/ui/button"
+import {Button} from "@/components/ui/button";
 import {
     Card,
     CardContent,
@@ -11,81 +12,107 @@ import {
     CardFooter,
     CardHeader,
     CardTitle,
-} from "@/components/ui/card"
-import {Input} from "@/components/ui/input"
-import {PublicAxios} from '@/services/http/Axios.js';
-import {ButtonLoading} from '@/components/common/ButtonLoading';
-import { GLOBAL_ERROR, handleErrors } from '@/utils/ErrorUtils';
-import FormField from '@/components/common/FormField';
-import InputError from '@/components/common/InputError';
-
+} from "@/components/ui/card";
+import {Input} from "@/components/ui/input";
+import {ButtonLoading} from "@/components/common/ButtonLoading";
+import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
+import FormField from "@/components/common/FormField";
+import InputError from "@/components/common/InputError";
+import AuthShowcasePanel from "./components/AuthShowcasePanel";
+import {useAuthMutations} from "./hooks/useAuth";
 
 const ForgetPasswordSchema = z.object({
     email: z
         .string()
-        .min(1, 'Email is required')
-        .max(31, 'Email must be shorter than 31 characters')
-        .email('Please enter a valid email address'),
+        .min(1, "Email is required")
+        .max(31, "Email must be shorter than 31 characters")
+        .email("Please enter a valid email address"),
 });
 
 const ForgetPassword = () => {
-    const navigate = useNavigate();
-
-    const {register, handleSubmit, setError, reset, formState: {errors, isSubmitting}} = useForm({
-        resolver: zodResolver(ForgetPasswordSchema)
+    const {
+        register,
+        handleSubmit,
+        setError,
+        reset,
+        formState: {errors},
+    } = useForm({
+        resolver: zodResolver(ForgetPasswordSchema),
     });
 
-    const handleForgetPassword = async (data) => {
-        try {
-            await PublicAxios.post(`/auth/forget-password`, data)
-
-            const email = data.email;
-            reset();
-
-            navigate(`/auth/forget-password/verify?email=${email}`);
-        } catch (error) {
-            handleErrors(error, setError);
-        }
-    }
+    const {forgetPasswordMutation} = useAuthMutations({
+        setError,
+        onReset: reset,
+    });
 
     return (
-        <div className='lg:flex min-h-screen pt-16 lg:pt-0'>
-            <div className='flex w-full lg:w-[50%] bg-slate-50 min-h-[calc(100vh-4rem)] lg:min-h-screen items-center justify-center p-4 sm:p-6'>
-                <Card className="w-full max-w-[420px]">
-                    <form onSubmit={handleSubmit(handleForgetPassword)}>
-                        <CardHeader>
-                            <CardTitle>Forgot Password</CardTitle>
-                            <CardDescription>
-                                Good to see you again
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                            <InputError errors={errors} field={GLOBAL_ERROR}/>
+        <div className="flex min-h-[calc(100vh-4rem)] bg-slate-50">
+            <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
+                <div className="w-full max-w-[440px]">
+                    <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                        <form onSubmit={handleSubmit((data) => forgetPasswordMutation.mutate(data))}>
+                            <CardHeader>
+                                <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mb-2">
+                                    <KeyRound className="w-5 h-5"/>
+                                </div>
+                                <CardTitle className="text-xl font-semibold text-slate-900">Forgot Password</CardTitle>
+                                <CardDescription className="text-sm text-slate-500">
+                                    Enter your registered email and we&apos;ll send you a 6-digit reset code
+                                </CardDescription>
+                            </CardHeader>
 
-                            <FormField label="Email" field="email" errors={errors} required className="space-y-1">
-                                <Input type="email" placeholder="ex something12@gmail.com" {...register('email')} required/>
-                            </FormField>
-                        </CardContent>
+                            <CardContent className="space-y-4">
+                                <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                        <CardFooter className="flex-col gap-2 ">
-                            {isSubmitting ? 
-                                <ButtonLoading/>
-                                : 
-                                <Button type="submit" className="w-full">Reset Password</Button>
-                            }
+                                <FormField
+                                    label="Email Address"
+                                    field="email"
+                                    errors={errors}
+                                    required
+                                    labelClassName="text-xs font-medium text-slate-700"
+                                >
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        placeholder="name@example.com"
+                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        {...register("email")}
+                                        required
+                                    />
+                                </FormField>
+                            </CardContent>
 
-                            <Link to="/auth/login" className='text-sm'>Remember Password?</Link>
-                        </CardFooter>
-                    </form>
-                </Card>
+                            <CardFooter className="flex flex-col gap-3.5 pt-2">
+                                {forgetPasswordMutation.isPending ? (
+                                    <ButtonLoading className="w-full h-10 rounded-lg bg-blue-600"/>
+                                ) : (
+                                    <Button
+                                        type="submit"
+                                        className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                    >
+                                        Send Reset Code
+                                    </Button>
+                                )}
+
+                                <p className="text-center text-sm text-slate-600">
+                                    Remembered your password?{" "}
+                                    <Link to="/auth/login" className="text-blue-600 font-medium hover:underline">
+                                        Back to login
+                                    </Link>
+                                </p>
+                            </CardFooter>
+                        </form>
+                    </Card>
+                </div>
             </div>
 
-            <div className='hidden lg:block lg:w-[50%]'>
-                <img src='https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSni4W_ssx3U1KqS7a7wY_Q4NVU2hW3CP-1jA&s'
-                     className='object-cover h-full w-full' alt={""}/>
-            </div>
+            <AuthShowcasePanel
+                badge="Account Recovery"
+                title="Recover access safely"
+                subtitle="We use short-lived one-time verification codes so only you can reset your password."
+            />
         </div>
-    )
-}
+    );
+};
 
-export default ForgetPassword
+export default ForgetPassword;

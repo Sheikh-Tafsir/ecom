@@ -42,16 +42,16 @@ const ChatSearch = ({ setSearchedUser }) => {
     return (
         <div className="w-full relative mb-4">
             <div className="relative group">
-                <Command shouldFilter={false} className="bg-white border border-slate-200 rounded-2xl shadow-sm group-focus-within:border-blue-300 group-focus-within:ring-4 group-focus-within:ring-blue-50 transition-all duration-200">
+                <Command shouldFilter={false} className="bg-white border border-slate-200 rounded-lg shadow-sm group-focus-within:border-blue-500 group-focus-within:ring-2 group-focus-within:ring-blue-500/15 transition-colors">
                     <CommandInput
                         placeholder="Search for people..."
                         value={searchTerm}
                         onValueChange={setSearchTerm}
-                        className="h-11 text-sm border-none focus:ring-0"
+                        className="h-10 text-sm border-none focus:ring-0"
                     />
                     <div className={cn(
-                        "absolute top-full left-0 w-full bg-white border border-slate-100 rounded-2xl mt-2 shadow-xl z-50 overflow-hidden transition-all duration-200 origin-top",
-                        showList ? "scale-100 opacity-100" : "scale-95 opacity-0 pointer-events-none"
+                        "absolute top-full left-0 w-full bg-white border border-slate-200 rounded-xl mt-2 shadow-lg z-50 overflow-hidden transition-all duration-150 origin-top",
+                        showList ? "opacity-100" : "opacity-0 pointer-events-none"
                     )}>
                         <CommandList className="max-h-[300px]">
                             <CommandEmpty className="py-6 text-center">
@@ -62,27 +62,27 @@ const ChatSearch = ({ setSearchedUser }) => {
                                     </div>
                                     :
                                     <div className="flex flex-col items-center gap-1">
-                                        <span className="text-sm font-semibold text-slate-700">No one found</span>
+                                        <span className="text-sm font-medium text-slate-700">No one found</span>
                                         <span className="text-xs text-slate-500">Try a different name</span>
                                     </div>
                                 }
                             </CommandEmpty>
-                            <CommandGroup heading={<span className="px-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">People</span>}>
+                            <CommandGroup heading={<span className="px-2 text-xs font-medium text-slate-400">People</span>}>
                                 {!isLoading && users.length > 0 && users.map((user) => (
                                     <CommandItem
                                         key={user.id}
                                         onSelect={() => {
                                             handleUserSelect(user);
                                         }}
-                                        className="flex items-center gap-3 p-3 mx-1 my-1 rounded-xl cursor-pointer hover:bg-slate-50 aria-selected:bg-blue-50 transition-colors"
+                                        className="flex items-center gap-3 p-2.5 mx-1 my-1 rounded-lg cursor-pointer hover:bg-slate-50 aria-selected:bg-blue-50 transition-colors"
                                     >
-                                        <Avatar className="h-9 w-9 shrink-0 border border-slate-100">
+                                        <Avatar className="h-9 w-9 shrink-0 border border-slate-200">
                                             <AvatarImage src={user.image} alt={user.name} />
                                             <AvatarFallback className="bg-slate-100 text-slate-600 text-xs">{user.name?.slice(0, 1)}</AvatarFallback>
                                         </Avatar>
                                         <div className="flex flex-col min-w-0 flex-1">
-                                            <span className="text-sm font-semibold text-slate-900 truncate">{user.name}</span>
-                                            <span className="text-[10px] text-slate-500">Click to start chatting</span>
+                                            <span className="text-sm font-medium text-slate-900 truncate">{user.name}</span>
+                                            <span className="text-xs text-slate-500">Click to start chatting</span>
                                         </div>
                                     </CommandItem>
                                 ))}

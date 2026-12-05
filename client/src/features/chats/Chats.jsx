@@ -208,67 +208,71 @@ const Chat = () => {
     };
 
     return (
-        <div
-            className="h-[calc(100vh-5.5rem)] min-h-[480px] flex bg-white rounded-3xl overflow-hidden border border-slate-200 shadow-sm mx-4 my-2 relative">
-            {(isChatsLoading || isSelectedChatLoading || !user?.id) && <PageLoadingOverlay/>}
+        <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-3">
+            <div
+                className="h-[calc(100vh-5.5rem)] min-h-[480px] flex bg-white rounded-xl overflow-hidden border border-slate-200 shadow-sm relative">
+                {(isChatsLoading || isSelectedChatLoading || !user?.id) && <PageLoadingOverlay/>}
 
-            {/* Sidebar - Hidden on mobile when a chat is selected */}
-            <div className={cn(
-                "w-full md:w-[300px] xl:w-[320px] 2xl:w-[380px] flex-shrink-0 flex flex-col border-r border-slate-100 bg-slate-50/50 transition-all duration-300",
-                (id || newChat) ? "hidden md:flex" : "flex"
-            )}>
-                <div className="p-6 pb-2">
-                    <div className="flex items-center justify-between mb-6">
-                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Messages</h1>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="rounded-full bg-white shadow-sm border border-slate-100 text-blue-600 hover:bg-blue-50"
-                            onClick={() => setIsUserSelectionDrawerOpen(true)}
-                        >
-                            <span className="text-xl">+</span>
-                        </Button>
+                {/* Sidebar - Hidden on mobile when a chat is selected */}
+                <div className={cn(
+                    "w-full md:w-[300px] xl:w-[340px] 2xl:w-[380px] flex-shrink-0 flex flex-col border-r border-slate-200 bg-slate-50/50 transition-all duration-300",
+                    (id || newChat) ? "hidden md:flex" : "flex"
+                )}>
+                    <div className="p-5 pb-3">
+                        <div className="flex items-center justify-between mb-4">
+                            <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Messages</h1>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                aria-label="Start new conversation"
+                                className="h-9 w-9 rounded-lg bg-white border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
+                                onClick={() => setIsUserSelectionDrawerOpen(true)}
+                            >
+                                <span className="text-lg leading-none">+</span>
+                            </Button>
+                        </div>
+                        <ChatSearch setSearchedUser={setSearchedUser}/>
                     </div>
-                    <ChatSearch setSearchedUser={setSearchedUser}/>
+
+                    <div className="flex-1 overflow-hidden">
+                        <ChatList chats={chats || []} handleUserSelectorDialogOpen={handleUserSelectorDialogOpen} isOnline={isOnline}/>
+                    </div>
                 </div>
 
-                <div className="flex-1 overflow-hidden">
-                    <ChatList chats={chats || []} handleUserSelectorDialogOpen={handleUserSelectorDialogOpen} isOnline={isOnline}/>
+                {/* Main Chat Area - Hidden on mobile when no chat is selected */}
+                <div className={cn(
+                    "flex-1 flex flex-col min-w-0 bg-white transition-all duration-300",
+                    !id && !newChat ? "hidden md:flex" : "flex"
+                )}>
+                    <ChatMessages
+                        onSendMessage={onSendMessage}
+                        chat={newChat || selectedChat || {}}
+                        handleUserSelectorDialogOpen={handleUserSelectorDialogOpen}
+                        isMobileView={!!(id || newChat)}
+                        fetchNextPage={fetchNextPage}
+                        hasNextPage={hasNextPage}
+                        isFetchingNextPage={isFetchingNextPage}
+                        isOnline={isOnline}
+                        lastSeenAt={lastSeenAt}
+                        presenceMap={presenceMap}
+                        getTypingUsers={getTypingUsers}
+                        emitTyping={emitTyping}
+                        blockStatus={blockStatus}
+                        toggleBlock={toggleBlock}
+                        isBlockLoading={isBlockLoading}
+                        isSending={isSending}
+                    />
                 </div>
-            </div>
 
-            {/* Main Chat Area - Hidden on mobile when no chat is selected */}
-            <div className={cn(
-                "flex-1 flex flex-col min-w-0 bg-white transition-all duration-300",
-                !id && !newChat ? "hidden md:flex" : "flex"
-            )}>
-                <ChatMessages
-                    onSendMessage={onSendMessage}
-                    chat={newChat || selectedChat || {}}
-                    handleUserSelectorDialogOpen={handleUserSelectorDialogOpen}
-                    isMobileView={!!(id || newChat)}
-                    fetchNextPage={fetchNextPage}
-                    hasNextPage={hasNextPage}
-                    isFetchingNextPage={isFetchingNextPage}
-                    isOnline={isOnline}
-                    lastSeenAt={lastSeenAt}
-                    presenceMap={presenceMap}
-                    getTypingUsers={getTypingUsers}
-                    emitTyping={emitTyping}
-                    blockStatus={blockStatus}
-                    toggleBlock={toggleBlock}
-                    isBlockLoading={isBlockLoading}
-                    isSending={isSending}
+                <UserSelectorDialog
+                    isOpen={isUserSelectionDrawerOpen}
+                    onClose={() => setIsUserSelectionDrawerOpen(false)}
+                    preSelecteedUserIds={preSelectedUserIds}
+                    avoidUserIds={avoidUserIds}
+                    confirmUsersSelection={handleGroupAction}
                 />
             </div>
-
-            <UserSelectorDialog
-                isOpen={isUserSelectionDrawerOpen}
-                onClose={() => setIsUserSelectionDrawerOpen(false)}
-                preSelecteedUserIds={preSelectedUserIds}
-                avoidUserIds={avoidUserIds}
-                confirmUsersSelection={handleGroupAction}
-            />
         </div>
     );
 };

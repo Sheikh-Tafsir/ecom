@@ -31,16 +31,8 @@ import InputError from "@/components/common/InputError";
 import {cn} from "@/lib/utils";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
-import {createListFetcher} from "@/services/api";
 import { price, text } from "@/utils/DisplayUtils";
-
-const fetchStockItems = createListFetcher("/stocks/items", {
-    mapParams: (p) => ({
-        productName: p.productName || undefined,
-        fromDate: p.fromDate || undefined,
-        toDate: p.toDate || undefined,
-    }),
-});
+import {fetchStockItems} from "./hooks/useStocks";
 
 const stockItemFilterSchema = z.object({
     productName: z.string().optional(),
@@ -114,24 +106,24 @@ const StockItems = () => {
         <div className="bg-slate-50 min-h-screen">
             {isPageLoading && <PageLoadingOverlay/>}
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-8">
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                     <div>
-                        <h1 className="text-4xl font-bold text-slate-900 tracking-tight mb-2">Detailed Stock
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1.5">Detailed Stock
                             Inventory</h1>
                         <p className="text-slate-500 font-medium">Granular view of item-level stock purchases and
                             remaining quantities</p>
                     </div>
                 </div>
 
-                <div className='grid lg:grid-cols-4 gap-10 items-start'>
+                <div className='grid lg:grid-cols-12 gap-6 items-start'>
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-1 border-slate-100 shadow-xl shadow-slate-200/50 rounded-lg overflow-hidden lg:sticky lg:top-24'>
+                        className='lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-24'>
                         <form onSubmit={handleSubmit(handleFilter)}>
                             <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
-                                <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                    <span className="p-1.5 bg-blue-600 rounded-lg text-white">
+                                <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                                    <span className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
                                         <Filter className="w-4 h-4"/>
                                     </span>
                                     Filter Items
@@ -142,7 +134,7 @@ const StockItems = () => {
                                 <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                                 {/* Product Name */}
-                                <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         placeholder="Search by product..."
                                         className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
@@ -151,7 +143,7 @@ const StockItems = () => {
                                 </FormField>
 
                                 {/* From Date */}
-                                <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         type="date"
                                         className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
@@ -160,7 +152,7 @@ const StockItems = () => {
                                 </FormField>
 
                                 {/* To Date */}
-                                <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-base font-semibold uppercase tracking-widest ml-1">
+                                <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
                                         type="date"
                                         className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
@@ -172,7 +164,7 @@ const StockItems = () => {
                             <CardFooter className="pt-2">
                                 <Button
                                     type="submit"
-                                    className="w-full h-12 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-200 transition-all active:scale-95"
+                                    className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
                                 >
                                     Apply Filters
                                 </Button>
@@ -180,21 +172,21 @@ const StockItems = () => {
                         </form>
                     </Card>
 
-                    <div className='lg:col-span-3 min-w-0 space-y-6'>
+                    <div className='lg:col-span-9 min-w-0 space-y-6'>
                         <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
                                     <TableRow
                                         className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
                                         <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Item
+                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Item
                                             Details</TableHead>
                                         <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Financials</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Financials</TableHead>
                                         <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4">Inventory</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Inventory</TableHead>
                                         <TableHead
-                                            className="text-xs font-semibold uppercase tracking-widest px-6 py-4 text-right">Date</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">Date</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -205,14 +197,14 @@ const StockItems = () => {
                                                 <TableCell className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
                                                         <div
-                                                            className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-[10px] font-black text-blue-600">
+                                                            className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-600">
                                                             #{stockItem.id}
                                                         </div>
                                                         <div className="flex flex-col">
                                                             <span
-                                                                className="font-bold text-slate-700">{text(stockItem.productName)}</span>
+                                                                className="font-medium text-slate-900">{text(stockItem.productName)}</span>
                                                             <span
-                                                                className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">Purchase Entry</span>
+                                                                className="text-xs text-slate-500">Purchase Entry</span>
                                                         </div>
                                                     </div>
                                                 </TableCell>
@@ -221,17 +213,17 @@ const StockItems = () => {
                                                         <span
                                                             className="font-semibold text-slate-900">{price(stockItem.purchasePrice)} / unit</span>
                                                         <span
-                                                            className="text-[10px] text-slate-400 font-bold uppercase">Total: {price(stockItem.subtotal)}</span>
+                                                            className="text-xs text-slate-500">Total: {price(stockItem.subtotal)}</span>
                                                     </div>
                                                 </TableCell>
                                                 <TableCell className="px-6 py-4">
                                                     <div className="flex items-center gap-2">
                                                         <span
-                                                            className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 uppercase">
+                                                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
                                                             Qty: {stockItem.quantity}
                                                         </span>
                                                         <span className={cn(
-                                                            "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-widest",
+                                                            "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium",
                                                             stockItem.remaining <= 5 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"
                                                         )}>
                                                             Rem: {stockItem.remaining}
@@ -249,12 +241,11 @@ const StockItems = () => {
                                             <TableCell colSpan={4} className="py-20 text-center">
                                                 <div className="flex flex-col items-center gap-2 opacity-40">
                                                     <div
-                                                        className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-2">
-                                                        <Layers className="w-6 h-6 text-slate-400"/>
+                                                        className="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
+                                                        <Layers className="w-5 h-5 text-slate-400"/>
                                                     </div>
-                                                    <p className="text-sm font-black uppercase tracking-widest">No stock
-                                                        items found</p>
-                                                    <p className="text-xs font-medium">Try adjusting your filters</p>
+                                                    <p className="text-sm font-medium text-slate-700">No stock items found</p>
+                                                    <p className="text-xs text-slate-500">Try adjusting your filters</p>
                                                 </div>
                                             </TableCell>
                                         </TableRow>

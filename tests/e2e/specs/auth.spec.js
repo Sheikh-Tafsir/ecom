@@ -36,7 +36,7 @@ test.describe('Authentication and route protection', () => {
 
     const userMenuButton = page.locator('nav button').filter({ hasText: /\w+/ }).last();
     await userMenuButton.click();
-    await page.getByRole('button', { name: /logout/i }).click();
+    await page.getByRole('menuitem', { name: /logout/i }).or(page.getByRole('button', { name: /logout/i })).click();
 
     await expect(page.getByRole('link', { name: 'Login', exact: true })).toBeVisible();
   });
