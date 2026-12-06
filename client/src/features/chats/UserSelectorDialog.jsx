@@ -18,7 +18,8 @@ import {Badge} from "@/components/ui/badge"
 import {AuthenticatedAxios} from "@/services/http/Axios";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import {REGULAR_ACTION} from "@/constants/app.constants";
-import {img, alt, str} from "@/utils/DisplayUtils";
+import {img, alt} from "@/utils/DisplayUtils";
+import {Skeleton} from "@/components/ui/skeleton";
 
 const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds, confirmUsersSelection}) => {
     const [open, setOpen] = useState(isOpen);
@@ -28,17 +29,16 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
     const [isButtonLoading, setIsButtonLoading] = useState(false);
 
     const fetchUsers = async () => {
-        const response = await AuthenticatedAxios.get(`/users`, {
+        const response = await AuthenticatedAxios.get(`/users/search`, {
             params: {
-                name: searchTerm,
-                size: 50
+                name: searchTerm.trim() || undefined,
             }
         });
-        return response.data.data?.content || [];
+        return response.data?.data || [];
     };
 
     const {data: users = [], isLoading} = useQuery({
-        queryKey: ['searchUsers', searchTerm],
+        queryKey: ['groupSearchUsers', searchTerm],
         queryFn: fetchUsers,
         enabled: open,
     })
@@ -53,7 +53,6 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
     }, [preSelecteedUserIds, users, avoidUserIds]);
 
     const clearValues = () => {
-        setOpen(false);
         setSearchTerm("");
         setSelectedUsers([]);
         setErrorMessage("");
@@ -64,23 +63,15 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
         setOpen(isOpen);
 
         if (!isOpen) {
-            // Delay clearValues slightly to ensure the Dialog closes cleanly
-            setTimeout(() => {
+            const timer = setTimeout(() => {
                 clearValues();
-            }, 100); // small delay helps avoid UI flicker
+            }, 100);
+            return () => clearTimeout(timer);
         }
+        return undefined;
     }, [isOpen]);
 
-    const filteredUsers = users?.filter(
-        (user) => {
-            const matchesSearch =
-                str(user.name).toLowerCase().includes(searchTerm.toLowerCase()) ||
-                str(user.email).toLowerCase().includes(searchTerm.toLowerCase());
-
-            const isAvoided = avoidUserIds?.includes(user.id);
-            return matchesSearch && !isAvoided;
-        }
-    );
+    const filteredUsers = users?.filter((user) => !avoidUserIds?.includes(user.id));
 
     // Handle user selection
     const handleUserToggle = (user) => {
@@ -141,7 +132,6 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                     <DialogDescription>Search and select users from the list below.</DialogDescription>
                 </DialogHeader>
 
-                {isLoading && <div className="flex justify-center p-4">Loading...</div>}
                 <div className="space-y-4">
                     {/* Search Input */}
                     <div className="relative">
@@ -154,14 +144,14 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                             className="pl-10"
                         />
                     </div>
-                    <p className="text-red-500 text-sm">{errorMessage}</p>
+                    {errorMessage && <p className="text-red-500 text-sm">{errorMessage}</p>}
 
                     {/* Selected Users Display */}
                     {selectedUsers.length > 0 && (
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-sm font-medium">Selected ({selectedUsers.length})</span>
-                                <Button variant="ghost" size="sm" onClick={clearAllSelections}
+                                <Button type="button" variant="ghost" size="sm" onClick={clearAllSelections}
                                         className="h-auto p-1 text-xs">
                                     Clear all
                                 </Button>
@@ -182,8 +172,18 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
 
                     {/* User List */}
                     <div className="max-h-60 overflow-y-auto space-y-2">
-                        {filteredUsers.length == 0 ? (
-                            <div className="text-center py-4 text-muted-foreground">No users found</div>
+                        {isLoading ? (
+                            <div className="space-y-2 py-1">
+                                {[1, 2, 3].map((idx) => (
+                                    <div key={idx} className="flex items-center space-x-3 p-2">
+                                        <Skeleton className="h-4 w-4 rounded"/>
+                                        <Skeleton className="h-8 w-8 rounded-full"/>
+                                        <Skeleton className="h-4 flex-1"/>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : filteredUsers.length == 0 ? (
+                            <div className="text-center py-4 text-muted-foreground text-sm">No users found</div>
                         ) : (
                             filteredUsers.map((user) => {
                                 const isSelected = selectedUsers.some((u) => u.id == user.id)
@@ -195,7 +195,7 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                                     >
                                         <Checkbox checked={isSelected} onCheckedChange={() => handleUserToggle(user)}/>
                                         <Avatar className="h-8 w-8">
-                                            <AvatarImage src={img(user.avatar)} alt={alt(user.name)}/>
+                                            <AvatarImage src={img(user.image)} alt={alt(user.name)}/>
                                             <AvatarFallback>
                                                 {user.name
                                                     ? user.name.split(" ").map((n) => n[0]).join("")
@@ -204,7 +204,6 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                                         </Avatar>
                                         <div className="flex-1 min-w-0">
                                             <p className="text-sm font-medium truncate">{user.name}</p>
-                                            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                                         </div>
                                     </div>
                                 )
@@ -214,13 +213,13 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                 </div>
 
                 <DialogFooter className="gap-2">
-                    <Button variant="outline" onClick={() => handleCancel()}>
+                    <Button type="button" variant="outline" onClick={() => handleCancel()}>
                         Cancel
                     </Button>
                     {isButtonLoading ?
                         <ButtonLoading/>
                         :
-                        <Button onClick={handleConfirm} disabled={selectedUsers.length == 0}>
+                        <Button type="button" onClick={handleConfirm} disabled={selectedUsers.length == 0}>
                             Confirm ({selectedUsers.length})
                         </Button>
                     }
