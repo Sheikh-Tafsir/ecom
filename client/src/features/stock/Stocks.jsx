@@ -1,5 +1,6 @@
 import {useEffect, useCallback} from 'react';
-import {Filter, ArrowRight, Database} from "lucide-react";
+import {Link} from 'react-router-dom';
+import {Filter, ArrowRight, Database, Plus} from "lucide-react";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -22,12 +23,16 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 import PaginationButton from '@/components/common/PaginationButton.jsx';
-import PageLoadingOverlay from '@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx';
+import TableSkeleton from '@/components/common/TableSkeleton';
+import {cn} from '@/lib/utils';
 import {formatDateAndTime} from '@/utils/DateUtils';
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
 import {FIRST_PAGE, getQueryString} from '@/utils/PaginationUtils';
 import {Button} from '@/components/ui/button.jsx';
 import InputError from "@/components/common/InputError";
+import {PERMISSION} from "@/constants/auth.constants";
+import {hasPermission} from "@/utils/AuthUtils";
+import {useUserStore} from "@/store/useUserStore";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
 import { price } from "@/utils/DisplayUtils";
@@ -55,12 +60,15 @@ const Stocks = () => {
         },
     });
 
+    const user = useUserStore((state) => state.user);
+    const canManageStock = hasPermission(user, PERMISSION.SUPER_ADMIN_ACCESS);
+
     const {
         items: stocks,
         totalPages,
         filters,
         queryParams,
-        query: {isPending: isPageLoading},
+        query: {isPending: isPageLoading, isFetching},
         navigate,
     } = useListPage({
         queryKey: (f) => queryKeys.stocks.list(f),
@@ -102,8 +110,6 @@ const Stocks = () => {
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
-
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                     <div>
@@ -111,6 +117,14 @@ const Stocks = () => {
                         <p className="text-slate-500 font-medium">Manage and track your product stock levels and
                             history</p>
                     </div>
+                    {canManageStock && (
+                        <Button asChild className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg h-10 px-4">
+                            <Link to="/stocks/create">
+                                <Plus className="w-4 h-4 mr-2"/>
+                                Add Stock Batch
+                            </Link>
+                        </Button>
+                    )}
                 </div>
 
                 <div className='grid lg:grid-cols-12 gap-6 items-start'>
@@ -183,8 +197,10 @@ const Stocks = () => {
                                             className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
-                                    {stocks.length > 0 ?
+                                <TableBody className={cn(isFetching && !isPageLoading && "opacity-60 transition-opacity")}>
+                                    {isPageLoading ? (
+                                        <TableSkeleton columns={3} rows={6} cellClassName="px-6 py-4"/>
+                                    ) : stocks.length > 0 ?
                                         stocks.map((stock) => (
                                             <TableRow key={stock.id}
                                                       className="group hover:bg-slate-50 border-b border-slate-100 transition-colors cursor-pointer"

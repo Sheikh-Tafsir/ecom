@@ -47,6 +47,40 @@ export const useStockDetails = (id) =>
         },
     });
 
+const invalidateAllStockDependents = (queryClient) =>
+    Promise.all([
+        queryClient.invalidateQueries({queryKey: queryKeys.stocks.all}),
+        queryClient.invalidateQueries({queryKey: queryKeys.stockItems.all}),
+        queryClient.invalidateQueries({queryKey: queryKeys.products.all}),
+        queryClient.invalidateQueries({queryKey: queryKeys.sales.all}),
+    ]);
+
+const useStockDetailMutation = (
+    stockId,
+    {mutationFn, successMessage, errorMessage, setError, onSuccess}
+) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn,
+        onSuccess: async (updatedStock) => {
+            if (updatedStock && stockId) {
+                queryClient.setQueryData(queryKeys.stocks.detail(stockId), updatedStock);
+            }
+            toastify(TOAST_TYPE.SUCCESS, successMessage);
+            await invalidateAllStockDependents(queryClient);
+            onSuccess?.(updatedStock);
+        },
+        onError: (error) => {
+            if (setError) {
+                handleErrors(error, setError);
+            } else {
+                toastify(TOAST_TYPE.ERROR, error?.response?.data?.message || errorMessage);
+            }
+        },
+    });
+};
+
 /**
  * Provides stock batch creation mutation with idempotency header and cache invalidation.
  */
@@ -77,11 +111,7 @@ export const useCreateStock = ({setError} = {}) => {
         onSuccess: async (stockId) => {
             removeStockIdempotencyKey();
             toastify(TOAST_TYPE.SUCCESS, "Successfully created stock");
-            await Promise.all([
-                queryClient.invalidateQueries({queryKey: queryKeys.stock.all}),
-                queryClient.invalidateQueries({queryKey: queryKeys.stockItems.all}),
-                queryClient.invalidateQueries({queryKey: queryKeys.products.all}),
-            ]);
+            await invalidateAllStockDependents(queryClient);
             navigate(`/stocks/${stockId}`);
         },
         onError: (error) => {
@@ -91,6 +121,104 @@ export const useCreateStock = ({setError} = {}) => {
             if (error?.response) {
                 removeStockIdempotencyKey();
             }
+        },
+    });
+};
+
+/**
+ * Updates an entire stock batch (quantities, unit purchase prices, or item removals).
+ */
+export const useUpdateStock = (stockId, {setError, onSuccess} = {}) =>
+    useStockDetailMutation(stockId, {
+        mutationFn: async (items) => {
+            const response = await AuthenticatedAxios.put(`/stocks/${stockId}`, {
+                items: items.map((item) => ({
+                    id: item.id,
+                    quantity: Number(item.quantity),
+                    purchasePrice: Number(item.purchasePrice),
+                })),
+            });
+            return response.data.data;
+        },
+        successMessage: "Stock batch updated",
+        errorMessage: "Failed to update stock batch",
+        setError,
+        onSuccess,
+    });
+
+/**
+ * Adds a new product item to an existing stock batch.
+ */
+export const useAddStockItem = (stockId, {setError, onSuccess} = {}) =>
+    useStockDetailMutation(stockId, {
+        mutationFn: async ({productId, quantity, purchasePrice}) => {
+            const response = await AuthenticatedAxios.post(`/stocks/${stockId}/items`, {
+                productId,
+                quantity: Number(quantity),
+                purchasePrice: Number(purchasePrice),
+            });
+            return response.data.data;
+        },
+        successMessage: "Item added to stock batch",
+        errorMessage: "Failed to add item to stock batch",
+        setError,
+        onSuccess,
+    });
+
+/**
+ * Updates an individual stock batch item's quantity or purchase price.
+ */
+export const useUpdateStockItem = (stockId, {setError, onSuccess} = {}) =>
+    useStockDetailMutation(stockId, {
+        mutationFn: async ({itemId, quantity, purchasePrice}) => {
+            const response = await AuthenticatedAxios.put(
+                `/stocks/${stockId}/items/${itemId}`,
+                {
+                    id: itemId,
+                    quantity: Number(quantity),
+                    purchasePrice: Number(purchasePrice),
+                }
+            );
+            return response.data.data;
+        },
+        successMessage: "Stock item updated",
+        errorMessage: "Failed to update stock item",
+        setError,
+        onSuccess,
+    });
+
+/**
+ * Removes an individual item from a stock batch.
+ */
+export const useRemoveStockItem = (stockId, {onSuccess} = {}) =>
+    useStockDetailMutation(stockId, {
+        mutationFn: async (itemId) => {
+            const response = await AuthenticatedAxios.delete(`/stocks/${stockId}/items/${itemId}`);
+            return response.data.data;
+        },
+        successMessage: "Item removed from stock batch",
+        errorMessage: "Failed to remove item from stock batch",
+        onSuccess,
+    });
+
+/**
+ * Deletes an entire stock batch and returns to the stock list.
+ */
+export const useDeleteStock = () => {
+    const queryClient = useQueryClient();
+    const navigate = useNavigate();
+
+    return useMutation({
+        mutationFn: async (stockId) => {
+            await AuthenticatedAxios.delete(`/stocks/${stockId}`);
+        },
+        onSuccess: async () => {
+            toastify(TOAST_TYPE.SUCCESS, "Stock batch deleted");
+            await invalidateAllStockDependents(queryClient);
+            navigate("/stocks");
+        },
+        onError: (error) => {
+            toastify(TOAST_TYPE.ERROR, error?.response?.data?.message || "Failed to delete stock batch");
         },
     });
 };
