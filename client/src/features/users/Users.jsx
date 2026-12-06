@@ -20,7 +20,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import PaginationButton from "@/components/common/PaginationButton";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import TableSkeleton from "@/components/common/TableSkeleton";
+import {cn} from "@/lib/utils";
 import FormField from "@/components/common/FormField";
 import {handleErrors, GLOBAL_ERROR} from "@/utils/ErrorUtils";
 import {FIRST_PAGE, getQueryString, ALL_SELECTED, getSelectValue} from "@/utils/PaginationUtils";
@@ -88,7 +89,7 @@ const Users = () => {
         totalPages,
         filters,
         queryParams,
-        query: {isPending: isPageLoading},
+        query: {isPending: isUsersPending, isFetching: isUsersFetching},
         navigate,
     } = useListPage({
         queryKey: (f) => queryKeys.users.list(f),
@@ -139,9 +140,10 @@ const Users = () => {
         updateUser.mutate({id: user.id, status: nextStatus});
     };
 
+    const showUsersSkeleton = isUsersPending || (isUsersFetching && users.length === 0);
+
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
@@ -250,8 +252,10 @@ const Users = () => {
                                         )}
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
-                                    {users && users.length > 0 ? (
+                                <TableBody className={cn(isUsersFetching && users.length > 0 && "opacity-60 transition-opacity")}>
+                                    {showUsersSkeleton ? (
+                                        <TableSkeleton columns={canManageUsers ? 5 : 4} rows={6} cellClassName="px-5 py-3.5"/>
+                                    ) : users && users.length > 0 ? (
                                         users.map((user) => {
                                             const isSelf = currentUser?.id && String(currentUser.id) === String(user.id);
                                             return (

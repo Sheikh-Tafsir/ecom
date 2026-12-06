@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/dialog";
 import {toastify} from "@/common/toastify";
 import {TOAST_TYPE} from "@/constants/app.constants";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import TableSkeleton from "@/components/common/TableSkeleton";
+import {Table, TableBody} from "@/components/ui/table";
 import FaqForm from "./FaqForm";
 import FaqTable from "./FaqTable";
 import {useFaqMutations, useFaqs} from "./hooks/useFaqs";
@@ -82,7 +83,6 @@ const FaqManager = () => {
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-6">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -131,7 +131,13 @@ const FaqManager = () => {
                 </div>
 
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
-                    {!isPageLoading && faqs.length === 0 ? (
+                    {isPageLoading ? (
+                        <Table>
+                            <TableBody>
+                                <TableSkeleton columns={3} rows={4} cellClassName="px-6 py-4"/>
+                            </TableBody>
+                        </Table>
+                    ) : faqs.length === 0 ? (
                         <div className="py-16 text-center flex flex-col items-center gap-2 text-slate-500">
                             <div className="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
                                 <HelpCircle className="w-5 h-5 text-slate-400"/>

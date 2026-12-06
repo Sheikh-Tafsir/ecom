@@ -2,9 +2,10 @@ import { Link, useLocation } from "react-router-dom"
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, ShieldCheck, LogIn } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import ImageWithSkeleton from "@/components/common/ImageWithSkeleton"
 import { useUserStore } from '@/store/useUserStore';
 import { useCartStore } from "@/store/useCartStore"
-import { price, num, img } from "@/utils/DisplayUtils";
+import { price, num } from "@/utils/DisplayUtils";
 
 export default function Cart() {
   const { user } = useUserStore();
@@ -56,13 +57,13 @@ export default function Cart() {
                 className="bg-white rounded-xl border border-slate-200 p-4 md:p-5 shadow-sm"
               >
                 <div className="flex flex-col sm:flex-row items-center gap-5">
-                  <div className="relative w-24 h-24 flex-shrink-0 overflow-hidden rounded-lg bg-slate-50 border border-slate-200">
-                    <img
-                      src={img(item.image || item.images?.[0])}
-                      alt={item.name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <ImageWithSkeleton
+                    src={item.image || item.images?.[0]}
+                    alt={item.name}
+                    width={200}
+                    containerClassName="relative w-24 h-24 flex-shrink-0 rounded-lg bg-slate-50 border border-slate-200"
+                    className="w-full h-full object-cover"
+                  />
 
                   <div className="flex-1 min-w-0 w-full text-center sm:text-left">
                     <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 mb-1">

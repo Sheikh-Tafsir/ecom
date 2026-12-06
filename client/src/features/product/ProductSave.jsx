@@ -25,9 +25,9 @@ import {
 } from "@/components/ui/select";
 import {BackButton} from "@/components/common/BackButton";
 import FormField from "@/components/common/FormField";
+import FormCardSkeleton from "@/components/common/FormCardSkeleton";
 import MultiImageInput from "@/components/common/MultiImageInput";
 import InputError from "@/components/common/InputError";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import {MultiSelect} from "@/components/common/MultiSelect.jsx";
 import UploadProgress from "@/components/common/UploadProgress";
@@ -90,14 +90,14 @@ const ProductSave = () => {
 
     const {
         data: categories = [],
-        isFetching: isCategoriesLoading,
+        isPending: isCategoriesLoading,
         isError: isCategoriesError,
         error: categoriesError,
     } = useProductCategories();
 
     const {
         data: product,
-        isLoading: isProductLoading,
+        isPending: isProductLoading,
         isError: isProductError,
         error: productError,
     } = useProductForEdit(id);
@@ -146,10 +146,19 @@ const ProductSave = () => {
         }
     }, [isProductError, productError]);
 
+    if ((isCategoriesLoading && categories.length === 0) || (isEditPage && isProductLoading && !product)) {
+        return (
+            <FormCardSkeleton
+                backUrl={isEditPage ? `/products/${id}` : "/products"}
+                backLabel={isEditPage ? "Back to Product" : "Back to Products"}
+                fields={5}
+                maxWidthClass="max-w-5xl"
+            />
+        );
+    }
+
     return (
         <div className="bg-slate-50 min-h-screen">
-            {(isCategoriesLoading || (isEditPage && isProductLoading)) && <PageLoadingOverlay/>}
-
             <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
                 <BackButton url={isEditPage ? `/products/${id}` : "/products"} label={isEditPage ? "Back to Product" : "Back to Products"}/>
 

@@ -49,6 +49,32 @@ export const price = (value, currency = CURRENCY_SYMBOL, decimals = 2) => {
     return `${currency}${safe.toFixed(decimals)}`;
 };
 
+const CLOUDINARY_UPLOAD_RE = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/;
+
+/**
+ * Inserts responsive Cloudinary CDN resize/format transforms (`w_<width>,c_limit,q_auto,f_auto`)
+ * when the URL points to Cloudinary and has no existing width transform.
+ * Leaves Supabase, relative, data, and blob URLs untouched.
+ *
+ * @param {*} url
+ * @param {number} [width]
+ * @returns {*}
+ */
+export const optimizeImageUrl = (url, width) => {
+    if (!url || typeof url !== "string" || !width || width <= 0) {
+        return url;
+    }
+    const match = CLOUDINARY_UPLOAD_RE.exec(url);
+    if (!match) {
+        return url;
+    }
+    const [, prefix, rest] = match;
+    if (/^([^/]*,)?w_\d+/.test(rest)) {
+        return url;
+    }
+    return `${prefix}w_${Math.round(width)},c_limit,q_auto,f_auto/${rest}`;
+};
+
 /**
  * Safe image src — returns a placeholder when the URL is falsy.
  * @param {*} url

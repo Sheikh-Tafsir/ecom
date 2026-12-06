@@ -8,7 +8,8 @@ import ProductCard from "./ProductCard";
 import ProductFilterToolbar from "./components/ProductFilterToolbar";
 import ProductFilterChatbot from "./components/ProductFilterChatbot";
 import PaginationButton from "@/components/common/PaginationButton";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import CardGridSkeleton from "@/components/common/CardGridSkeleton";
+import {cn} from "@/lib/utils";
 import {Button} from "@/components/ui/button";
 import SEO from "@/common/SEO";
 import {toastify} from "@/common/toastify.js";
@@ -56,7 +57,7 @@ export default function Products() {
         totalPages,
         totalElements,
         filters,
-        query: {isPending: isProductsLoading},
+        query: {isPending: isProductsPending, isFetching: isProductsFetching},
         updateQuery,
     } = useListPage({
         queryKey: (f) => queryKeys.products.list(f),
@@ -136,7 +137,6 @@ export default function Products() {
 
     const {
         data: categories = [],
-        isFetching: isCategoriesLoading,
         isError: isCategoriesError,
     } = useProductCategories();
 
@@ -153,7 +153,6 @@ export default function Products() {
                 canonicalUrl="/products"
                 ogType="website"
             />
-            {(isCategoriesLoading || isProductsLoading) && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-8 md:py-10">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
@@ -183,8 +182,15 @@ export default function Products() {
                     onOpenAiFilter={() => setIsChatOpen(true)}
                 />
 
-                {products.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6 mb-12">
+                {(isProductsPending || (isProductsFetching && products.length === 0)) ? (
+                    <CardGridSkeleton count={10}/>
+                ) : products.length > 0 ? (
+                    <div
+                        className={cn(
+                            "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6 mb-12 transition-opacity",
+                            isProductsFetching && "opacity-60 pointer-events-none"
+                        )}
+                    >
                         {products.map((p) => (
                             <ProductCard key={p.id} product={p}/>
                         ))}

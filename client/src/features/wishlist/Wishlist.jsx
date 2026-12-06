@@ -2,7 +2,7 @@ import {Link} from "react-router-dom";
 import {Heart, ShoppingBag} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import ProductCard from "@/features/product/ProductCard";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import CardGridSkeleton from "@/components/common/CardGridSkeleton";
 import {BackButton} from "@/components/common/BackButton";
 import {useWishlistItems} from "./hooks/useWishlist";
 import SEO from "@/common/SEO";
@@ -18,7 +18,6 @@ export default function Wishlist() {
                 canonicalUrl="/wishlist"
                 ogType="website"
             />
-            {isLoading && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-10">
                 <BackButton url="/products"/>
@@ -35,7 +34,9 @@ export default function Wishlist() {
                     </div>
                 </div>
 
-                {products.length > 0 ? (
+                {isLoading ? (
+                    <CardGridSkeleton count={5}/>
+                ) : products.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
                         {products.map((product) => (
                             <ProductCard key={product.id} product={product}/>

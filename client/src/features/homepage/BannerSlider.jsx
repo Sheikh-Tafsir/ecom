@@ -7,7 +7,7 @@ import {
     CarouselPrevious,
 } from "@/components/ui/carousel";
 import {Skeleton} from "@/components/ui/skeleton";
-import {img} from "@/utils/DisplayUtils";
+import ImageWithSkeleton from "@/components/common/ImageWithSkeleton";
 import {useActiveBanners} from "@/features/banner/hooks/useBanners";
 
 const BannerSlider = () => {
@@ -25,18 +25,19 @@ const BannerSlider = () => {
         <section className="w-full">
             <Carousel className="w-full" opts={{loop: true}}>
                 <CarouselContent>
-                    {banners.map((banner) => {
+                    {banners.map((banner, idx) => {
                         const isInternal = banner.linkUrl?.startsWith("/");
                         return (
                             <CarouselItem key={banner.id}>
                                 <div className="relative min-h-[280px] h-[300px] md:h-[400px] w-full overflow-hidden rounded-xl bg-slate-900">
-                                    <img
-                                        src={img(banner.imageUrl)}
+                                    <ImageWithSkeleton
+                                        src={banner.imageUrl}
                                         alt={banner.title}
-                                        onError={(e) => {
-                                            e.currentTarget.src = "/placeholder.svg";
-                                        }}
+                                        width={1400}
+                                        containerClassName="h-full w-full bg-slate-900"
+                                        skeletonClassName="bg-slate-800"
                                         className="h-full w-full object-cover"
+                                        loading={idx === 0 ? "eager" : "lazy"}
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-transparent flex flex-col justify-center px-14 md:px-16 text-white">
                                         <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold mb-2 md:mb-3">

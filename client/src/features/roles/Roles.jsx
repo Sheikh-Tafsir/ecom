@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/table";
 import {Button} from "@/components/ui/button";
 import {AlertAction} from "@/components/common/AlertAction";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import TableSkeleton from "@/components/common/TableSkeleton";
 import StatusBadge from "@/components/common/StatusBadge";
 import {ALERT_TYPE, TOAST_TYPE} from "@/constants/app.constants";
 import {toastify} from "@/common/toastify.js";
@@ -32,7 +32,6 @@ const Roles = () => {
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
@@ -60,7 +59,9 @@ const Roles = () => {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {roles.length > 0 ? (
+                            {isPageLoading ? (
+                                <TableSkeleton columns={3} rows={4} cellClassName="px-5 py-3.5"/>
+                            ) : roles.length > 0 ? (
                                 roles.map((role) => {
                                     const isSystemRole = SYSTEM_ROLE_NAMES.has(role.name);
                                     return (

@@ -14,6 +14,7 @@ import {Button} from "@/components/ui/button";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
 import {Label} from "@/components/ui/label";
 import {Separator} from "@/components/ui/separator";
+import {Skeleton} from "@/components/ui/skeleton";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -25,7 +26,6 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
 import {ORDER_STATUS} from "@/constants/order.constants";
 import {BackButton} from "@/components/common/BackButton";
 import {getTimeAgo} from "@/utils/DateUtils";
@@ -34,6 +34,7 @@ import {text, num, price, img, alt, str} from "@/utils/DisplayUtils";
 import {useOrderDetails} from "./hooks/useOrderDetails";
 import {useOrderTracking} from "./hooks/useOrderTracking";
 import LiveDeliveryMap from "@/components/common/map/LiveDeliveryMap";
+import ImageWithSkeleton from "@/components/common/ImageWithSkeleton";
 import OrderStatusTimeline from "./components/OrderStatusTimeline";
 import OrderAdminPaymentCard from "./components/OrderAdminPaymentCard";
 
@@ -57,7 +58,8 @@ export default function OrderDetails() {
     const {
         order,
         paymentSummary,
-        isPageLoading,
+        isInitialLoading,
+        isPageFetching,
         userIsAdmin,
         userIsDelivery,
         isOwner,
@@ -105,12 +107,42 @@ export default function OrderDetails() {
         !order?.paid &&
         [ORDER_STATUS.PENDING, ORDER_STATUS.ACCEPTED].includes(order?.status);
 
-    return (
-        <>
-            {isPageLoading && <PageLoadingOverlay/>}
-
-            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-8">
+    if (isInitialLoading && !order?.id) {
+        return (
+            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-8 space-y-6">
                 <BackButton url="/orders"/>
+                <Card className="border border-slate-200 shadow-sm rounded-xl bg-white p-6 space-y-6">
+                    <div className="flex justify-between items-center">
+                        <div className="space-y-2">
+                            <Skeleton className="h-7 w-64"/>
+                            <Skeleton className="h-3.5 w-32"/>
+                        </div>
+                        <Skeleton className="h-7 w-28 rounded-lg"/>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 py-2">
+                        {Array.from({length: 4}).map((_, idx) => (
+                            <Skeleton key={idx} className="h-14 rounded-lg"/>
+                        ))}
+                    </div>
+                </Card>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <Card className="lg:col-span-8 border border-slate-200 rounded-xl bg-white p-6 space-y-4">
+                        <Skeleton className="h-6 w-40"/>
+                        <Skeleton className="h-20 w-full rounded-lg"/>
+                        <Skeleton className="h-20 w-full rounded-lg"/>
+                    </Card>
+                    <Card className="lg:col-span-4 border border-slate-200 rounded-xl bg-white p-6 space-y-4">
+                        <Skeleton className="h-6 w-36"/>
+                        <Skeleton className="h-44 w-full rounded-lg"/>
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className={cn("w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-8 transition-opacity", isPageFetching && !isInitialLoading && "opacity-75")}>
+            <BackButton url="/orders"/>
 
                 <div className="mt-3 space-y-6">
                     {/* Status Dashboard */}
@@ -295,13 +327,13 @@ export default function OrderDetails() {
                                         {order?.items?.map((item) => (
                                             <div key={item.id}
                                                  className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-                                                <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-slate-200">
-                                                    <img
-                                                        src={img(item.productImage)}
-                                                        alt={alt(item.productName)}
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                </div>
+                                                <ImageWithSkeleton
+                                                    src={img(item.productImage)}
+                                                    alt={alt(item.productName)}
+                                                    width={160}
+                                                    containerClassName="w-16 h-16 rounded-lg flex-shrink-0 bg-white border border-slate-200"
+                                                    className="w-full h-full object-cover"
+                                                />
                                                 <div className="flex-1 min-w-0">
                                                     <h4 className="text-sm font-medium text-slate-900 truncate">{item.productName}</h4>
                                                     <p className="text-xs text-slate-500 mt-0.5">
@@ -486,6 +518,5 @@ export default function OrderDetails() {
                     </div>
                 </div>
             </div>
-        </>
     );
 }

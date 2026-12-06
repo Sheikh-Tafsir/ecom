@@ -36,7 +36,8 @@ export const useOrderDetails = (id) => {
 
     const {
         data: order = {},
-        isFetching: isPageLoading,
+        isPending: isInitialLoading,
+        isFetching: isPageFetching,
         isError,
     } = useQuery({
         enabled: Boolean(id),
@@ -170,7 +171,8 @@ export const useOrderDetails = (id) => {
     return {
         order,
         paymentSummary,
-        isPageLoading,
+        isInitialLoading,
+        isPageFetching,
         userIsAdmin,
         userIsDelivery,
         isOwner,

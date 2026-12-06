@@ -26,6 +26,7 @@ import {useWishlistToggle} from "@/features/wishlist/hooks/useWishlist";
 import {useDeleteProduct} from "./hooks/useProducts";
 
 import {cn} from "@/lib/utils"
+import ImageWithSkeleton from "@/components/common/ImageWithSkeleton"
 
 const ProductCard = ({product}) => {
     const {user} = useUserStore();
@@ -73,9 +74,11 @@ const ProductCard = ({product}) => {
             <Card
                 className="h-full bg-white border border-slate-200 rounded-xl shadow-sm hover:border-slate-300 overflow-hidden transition-colors cursor-pointer flex flex-col">
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-50 border-b border-slate-100">
-                    <img
+                    <ImageWithSkeleton
                         src={img(product.image)}
                         alt={alt(product.name)}
+                        width={480}
+                        containerClassName="w-full h-full bg-slate-50"
                         className="w-full h-full object-cover"
                         loading="lazy"
                     />

@@ -60,7 +60,7 @@ const Wishlist = lazy(() => import("@/features/wishlist/Wishlist"));
 const CategoryManager = lazy(() => import("@/features/category/CategoryManager"));
 
 import {useUserStore} from "@/store/useUserStore";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx";
+import {AppBootstrapSkeleton} from "@/components/common/RouteShellSkeleton";
 
 const App = () => {
 
@@ -114,12 +114,12 @@ const InnerApp = () => {
     }, [socket]);
 
     if (isLoading) {
-        return <PageLoadingOverlay/>;
+        return <AppBootstrapSkeleton/>;
     }
 
     return (
         <ErrorBoundary resetKey={`${location.pathname}${location.search}`}>
-            <Suspense fallback={<PageLoadingOverlay/>}>
+            <Suspense fallback={<AppBootstrapSkeleton/>}>
                 <Routes>
                     <Route element={<PublicRoute/>}>
                         <Route path="/" element={<Homepage/>}/>

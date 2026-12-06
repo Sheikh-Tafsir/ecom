@@ -1,10 +1,11 @@
+import {Suspense} from 'react';
 import {Outlet, Navigate, useLocation} from 'react-router-dom'
 
 import NavigationBar from '@/common/NavigationBar.jsx';
 import {useUserStore} from '@/store/useUserStore';
 import Footer from "@/common/Footer.jsx";
 import {hasPermission} from "@/utils/AuthUtils";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx";
+import {PageContentSkeleton} from "@/components/common/RouteShellSkeleton";
 
 const ProtectedRoute = ({allowedPermissions}) => {
     const location = useLocation();
@@ -12,7 +13,14 @@ const ProtectedRoute = ({allowedPermissions}) => {
     const isLoading = useUserStore(state => state.isLoading);
 
     if (isLoading) {
-        return <PageLoadingOverlay />;
+        return (
+            <div className="min-h-screen flex flex-col bg-slate-50">
+                <NavigationBar/>
+                <main className="flex-1 pb-8">
+                    <PageContentSkeleton/>
+                </main>
+            </div>
+        );
     }
     
     if (!user) {
@@ -41,7 +49,9 @@ const ProtectedRoute = ({allowedPermissions}) => {
         <div className="min-h-screen flex flex-col bg-slate-50">
             <NavigationBar/>
                 <main className="flex-1 pb-8">
-                    <Outlet/>
+                    <Suspense fallback={<PageContentSkeleton/>}>
+                        <Outlet/>
+                    </Suspense>
                 </main>
             {!hideFooter && <Footer />}
         </div>

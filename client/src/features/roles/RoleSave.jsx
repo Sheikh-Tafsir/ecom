@@ -20,7 +20,7 @@ import {ButtonLoading} from "@/components/common/ButtonLoading";
 import FormField from "@/components/common/FormField";
 import InputError from "@/components/common/InputError";
 import {MultiSelect} from "@/components/common/MultiSelect";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import FormCardSkeleton from "@/components/common/FormCardSkeleton";
 import StatusBadge from "@/components/common/StatusBadge";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {toastify} from "@/common/toastify.js";
@@ -90,12 +90,21 @@ const RoleSave = () => {
         value: permission,
     }));
 
-    const isLoading = (isEditMode && isRoleLoading) || isPermissionsLoading;
+    const isLoading = (isEditMode && isRoleLoading && !role) || (isPermissionsLoading && availablePermissions.length === 0);
+
+    if (isLoading) {
+        return (
+            <FormCardSkeleton
+                backUrl="/roles"
+                backLabel="Back to Roles"
+                fields={2}
+                maxWidthClass="max-w-4xl"
+            />
+        );
+    }
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isLoading && <PageLoadingOverlay/>}
-
             <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
                 <BackButton url="/roles" label="Back to Roles"/>
 

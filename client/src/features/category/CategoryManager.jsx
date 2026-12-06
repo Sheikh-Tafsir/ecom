@@ -25,7 +25,8 @@ import FormField from "@/components/common/FormField";
 import InputError from "@/components/common/InputError";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import {AlertAction} from "@/components/common/AlertAction";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import TableSkeleton from "@/components/common/TableSkeleton";
+import {cn} from "@/lib/utils";
 import {ALERT_TYPE} from "@/constants/app.constants";
 import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
 import {formatDateAndTime} from "@/utils/DateUtils";
@@ -50,7 +51,7 @@ const CategoryManager = () => {
         defaultValues: {name: ""},
     });
 
-    const {data: categories = [], isLoading} = useCategories();
+    const {data: categories = [], isPending, isFetching} = useCategories();
 
     const handleClose = () => {
         setIsDialogOpen(false);
@@ -79,9 +80,7 @@ const CategoryManager = () => {
     const isSubmitting = saveMutation.isPending;
 
     return (
-<div className="bg-slate-50 min-h-screen">
-            {isLoading && <PageLoadingOverlay/>}
-
+        <div className="bg-slate-50 min-h-screen">
             <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-6">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div>
@@ -136,7 +135,7 @@ const CategoryManager = () => {
                 </Dialog>
             </div>
 
-                {categories.length > 0 ? (
+                {isPending || categories.length > 0 ? (
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                         <Table>
                             <TableHeader>
@@ -152,8 +151,10 @@ const CategoryManager = () => {
                                     </TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
-                                {categories.map((category) => (
+                            <TableBody className={cn(isFetching && !isPending && "opacity-60 transition-opacity")}>
+                                {isPending ? (
+                                    <TableSkeleton columns={3} rows={5} cellClassName="px-6 py-4"/>
+                                ) : categories.map((category) => (
                                     <TableRow key={category.id} className="hover:bg-slate-50 border-b border-slate-100 transition-colors">
                                         <TableCell className="px-6 py-4 font-medium text-slate-900">
                                             {category.name}

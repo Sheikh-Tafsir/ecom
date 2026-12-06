@@ -13,7 +13,8 @@ import {
     CarouselPrevious,
 } from "@/components/ui/carousel"
 import {useCartStore} from '@/store/useCartStore'
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay"
+import {Skeleton} from "@/components/ui/skeleton"
+import ImageWithSkeleton from "@/components/common/ImageWithSkeleton"
 import ReviewCard from "./ReviewCard"
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {PRODUCT_STATUS} from "@/constants/product.constants";
@@ -51,13 +52,16 @@ export default function ProductDetails() {
 
     const {
         data: product,
-        isFetching: isProductLoading,
+        isPending: isProductPending,
+        isFetching: isProductFetching,
         isError: isProductError,
         error: productError,
     } = useProductDetail(id);
 
     const {
         data: reviewsData,
+        isPending: isReviewsPending,
+        isFetching: isReviewsFetching,
         isError: isReviewsError,
         error: reviewsError,
     } = useProductReviewsList(id, reviewsPage);
@@ -100,7 +104,37 @@ export default function ProductDetails() {
         toastify(TOAST_TYPE.ERROR, "Failed to show reviews");
     }, [isReviewsError, reviewsError]);
 
-    if (!isProductLoading && !product) {
+    if (isProductPending && !product) {
+        return (
+            <div className="bg-slate-50 min-h-screen">
+                <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-10">
+                    <BackButton url="/products"/>
+                    <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-start mb-16 pt-3">
+                        <div className="rounded-xl bg-white p-3 shadow-sm border border-slate-200">
+                            <Skeleton className="aspect-[4/3] md:aspect-square w-full rounded-lg"/>
+                        </div>
+                        <div className="space-y-5">
+                            <div className="flex gap-2">
+                                <Skeleton className="h-6 w-20 rounded-md"/>
+                                <Skeleton className="h-6 w-24 rounded-md"/>
+                            </div>
+                            <Skeleton className="h-9 w-3/4"/>
+                            <Skeleton className="h-7 w-40"/>
+                            <Skeleton className="h-8 w-28"/>
+                            <div className="space-y-2.5 pt-2">
+                                <Skeleton className="h-4 w-full"/>
+                                <Skeleton className="h-4 w-full"/>
+                                <Skeleton className="h-4 w-4/5"/>
+                            </div>
+                            <Skeleton className="h-12 w-full rounded-xl mt-6"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    if (!isProductPending && !product) {
         return (
             <div className="bg-slate-50 min-h-[60vh] flex items-center justify-center px-4 py-12">
                 <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-8 text-center max-w-md w-full space-y-2">
@@ -136,9 +170,8 @@ export default function ProductDetails() {
                     }
                 } : null}
             />
-            {isProductLoading && <PageLoadingOverlay/>}
 
-            <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-10">
+            <div className={cn("w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-10 transition-opacity", isProductFetching && !isProductPending && "opacity-75")}>
                 <BackButton url="/products"/>
 
                 <div className="grid md:grid-cols-2 gap-10 lg:gap-14 items-start mb-16 pt-3">
@@ -147,13 +180,16 @@ export default function ProductDetails() {
                         <div className="relative group overflow-hidden rounded-xl bg-white p-3 shadow-sm border border-slate-200">
                             <Carousel className="w-full">
                                 <CarouselContent>
-                                    {product?.images?.map((image) => (
+                                    {product?.images?.map((image, idx) => (
                                         <CarouselItem key={image.id}>
                                             <div className="aspect-[4/3] md:aspect-square flex items-center justify-center overflow-hidden rounded-lg bg-slate-50">
-                                                <img
+                                                <ImageWithSkeleton
                                                     src={img(image.image)}
                                                     alt={alt(product.name)}
+                                                    width={960}
+                                                    containerClassName="w-full h-full bg-slate-50"
                                                     className="object-cover w-full h-full"
+                                                    loading={idx === 0 ? "eager" : "lazy"}
                                                 />
                                             </div>
                                         </CarouselItem>
@@ -301,8 +337,25 @@ export default function ProductDetails() {
                     </div>
                     <div className="grid lg:grid-cols-12 gap-8">
                         <div className="lg:col-span-7 min-w-0">
-                            <div className="space-y-4">
-                                {reviews?.length > 0 ? (
+                            <div className={cn("space-y-4 transition-opacity", isReviewsFetching && !isReviewsPending && "opacity-60")}>
+                                {isReviewsPending && reviews.length === 0 ? (
+                                    Array.from({length: 3}).map((_, idx) => (
+                                        <div key={idx} className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-3">
+                                                    <Skeleton className="h-9 w-9 rounded-full"/>
+                                                    <div className="space-y-1.5">
+                                                        <Skeleton className="h-4 w-28"/>
+                                                        <Skeleton className="h-3 w-20"/>
+                                                    </div>
+                                                </div>
+                                                <Skeleton className="h-4 w-20"/>
+                                            </div>
+                                            <Skeleton className="h-4 w-full"/>
+                                            <Skeleton className="h-4 w-4/5"/>
+                                        </div>
+                                    ))
+                                ) : reviews?.length > 0 ? (
                                     <>
                                         {reviews.map((review) => (
                                             <ReviewCard key={review.id} review={review} productId={id}/>

@@ -27,8 +27,8 @@ import {ButtonLoading} from "@/components/common/ButtonLoading";
 import {AlertAction} from "@/components/common/AlertAction";
 import {BackButton} from "@/components/common/BackButton";
 import FormField from "@/components/common/FormField";
+import FormCardSkeleton from "@/components/common/FormCardSkeleton";
 import InputError from "@/components/common/InputError";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
 import StatusBadge from "@/components/common/StatusBadge";
 
 import {ALERT_TYPE, TOAST_TYPE} from "@/constants/app.constants";
@@ -116,13 +116,23 @@ const UserEdit = () => {
         });
     };
 
-    const isPageLoading = isUserPending || isRolesPending;
+    const isPageLoading = (isUserPending || isRolesPending) && !user;
     const initials = (user?.name || user?.email || "U").slice(0, 2).toUpperCase();
+
+    if (isPageLoading) {
+        return (
+            <FormCardSkeleton
+                backUrl="/users"
+                backLabel="Back to Users"
+                showAvatar
+                fields={3}
+                maxWidthClass="max-w-4xl"
+            />
+        );
+    }
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
-
             <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
                 <div className="flex items-center justify-between gap-4">
                     <BackButton url="/users" label="Back to Users"/>

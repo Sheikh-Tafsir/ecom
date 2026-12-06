@@ -9,7 +9,7 @@ import ChatSearch from './ChatSearch';
 import {TOAST_TYPE} from "@/constants/app.constants";
 import UserSelectorDialog from './UserSelectorDialog';
 
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx";
+import {Skeleton} from "@/components/ui/skeleton";
 import {useUserStore} from "@/store/useUserStore.js";
 import {AuthenticatedAxios} from "@/services/http/Axios.js";
 
@@ -211,8 +211,6 @@ const Chat = () => {
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-3">
             <div
                 className="h-[calc(100vh-5.5rem)] min-h-[480px] flex bg-white rounded-xl overflow-hidden border border-slate-200 shadow-sm relative">
-                {(isChatsLoading || isSelectedChatLoading || !user?.id) && <PageLoadingOverlay/>}
-
                 {/* Sidebar - Hidden on mobile when a chat is selected */}
                 <div className={cn(
                     "w-full md:w-[300px] xl:w-[340px] 2xl:w-[380px] flex-shrink-0 flex flex-col border-r border-slate-200 bg-slate-50/50 transition-all duration-300",
@@ -236,7 +234,21 @@ const Chat = () => {
                     </div>
 
                     <div className="flex-1 overflow-hidden">
-                        <ChatList chats={chats || []} handleUserSelectorDialogOpen={handleUserSelectorDialogOpen} isOnline={isOnline}/>
+                        {(isChatsLoading || !user?.id) ? (
+                            <div className="px-4 py-2 space-y-3">
+                                {Array.from({length: 6}).map((_, idx) => (
+                                    <div key={idx} className="flex items-center gap-3 p-2">
+                                        <Skeleton className="h-10 w-10 rounded-full shrink-0"/>
+                                        <div className="flex-1 space-y-2">
+                                            <Skeleton className="h-3.5 w-32"/>
+                                            <Skeleton className="h-3 w-44"/>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <ChatList chats={chats || []} handleUserSelectorDialogOpen={handleUserSelectorDialogOpen} isOnline={isOnline}/>
+                        )}
                     </div>
                 </div>
 
@@ -245,24 +257,41 @@ const Chat = () => {
                     "flex-1 flex flex-col min-w-0 bg-white transition-all duration-300",
                     !id && !newChat ? "hidden md:flex" : "flex"
                 )}>
-                    <ChatMessages
-                        onSendMessage={onSendMessage}
-                        chat={newChat || selectedChat || {}}
-                        handleUserSelectorDialogOpen={handleUserSelectorDialogOpen}
-                        isMobileView={!!(id || newChat)}
-                        fetchNextPage={fetchNextPage}
-                        hasNextPage={hasNextPage}
-                        isFetchingNextPage={isFetchingNextPage}
-                        isOnline={isOnline}
-                        lastSeenAt={lastSeenAt}
-                        presenceMap={presenceMap}
-                        getTypingUsers={getTypingUsers}
-                        emitTyping={emitTyping}
-                        blockStatus={blockStatus}
-                        toggleBlock={toggleBlock}
-                        isBlockLoading={isBlockLoading}
-                        isSending={isSending}
-                    />
+                    {isSelectedChatLoading || !user?.id ? (
+                        <div className="flex-1 flex flex-col">
+                            <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-3">
+                                <Skeleton className="h-10 w-10 rounded-full"/>
+                                <div className="space-y-1.5">
+                                    <Skeleton className="h-4 w-36"/>
+                                    <Skeleton className="h-3 w-20"/>
+                                </div>
+                            </div>
+                            <div className="flex-1 p-5 space-y-4">
+                                <Skeleton className="h-12 w-60 rounded-xl"/>
+                                <Skeleton className="h-12 w-72 rounded-xl ml-auto"/>
+                                <Skeleton className="h-12 w-52 rounded-xl"/>
+                            </div>
+                        </div>
+                    ) : (
+                        <ChatMessages
+                            onSendMessage={onSendMessage}
+                            chat={newChat || selectedChat || {}}
+                            handleUserSelectorDialogOpen={handleUserSelectorDialogOpen}
+                            isMobileView={!!(id || newChat)}
+                            fetchNextPage={fetchNextPage}
+                            hasNextPage={hasNextPage}
+                            isFetchingNextPage={isFetchingNextPage}
+                            isOnline={isOnline}
+                            lastSeenAt={lastSeenAt}
+                            presenceMap={presenceMap}
+                            getTypingUsers={getTypingUsers}
+                            emitTyping={emitTyping}
+                            blockStatus={blockStatus}
+                            toggleBlock={toggleBlock}
+                            isBlockLoading={isBlockLoading}
+                            isSending={isSending}
+                        />
+                    )}
                 </div>
 
                 <UserSelectorDialog

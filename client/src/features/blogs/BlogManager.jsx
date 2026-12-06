@@ -23,7 +23,13 @@ import {
 import {toastify} from "@/common/toastify";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {BLOG_STATUS} from "@/constants/blog.constants";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import TableSkeleton from "@/components/common/TableSkeleton";
+import {
+    Table,
+    TableBody,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
 import BlogForm from "./BlogForm";
 import BlogTable from "./BlogTable";
 import {useAdminBlogs, useBlogMutations} from "./hooks/useBlogs";
@@ -62,7 +68,7 @@ const BlogManager = () => {
         defaultValues: EMPTY_BLOG,
     });
 
-    const {data, isLoading: isPageLoading, isError} = useAdminBlogs({
+    const {data, isPending: isPageLoading, isFetching, isError} = useAdminBlogs({
         search: searchTerm,
         sort: sortBy,
     });
@@ -111,7 +117,6 @@ const BlogManager = () => {
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8 space-y-6">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -186,7 +191,16 @@ const BlogManager = () => {
                 </div>
 
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
-                    {!isPageLoading && posts.length === 0 ? (
+                    {(isPageLoading || (isFetching && posts.length === 0)) ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="bg-slate-50 border-b border-slate-200"/>
+                            </TableHeader>
+                            <TableBody>
+                                <TableSkeleton columns={5} rows={5} cellClassName="px-6 py-4"/>
+                            </TableBody>
+                        </Table>
+                    ) : posts.length === 0 ? (
                         <div className="py-16 text-center flex flex-col items-center gap-2 text-slate-500">
                             <div className="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
                                 <FileText className="w-5 h-5 text-slate-400"/>

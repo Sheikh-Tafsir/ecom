@@ -26,7 +26,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import PaginationButton from "@/components/common/PaginationButton";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import TableSkeleton from "@/components/common/TableSkeleton";
 import {hasPermission, isAdmin} from "@/utils/AuthUtils";
 import {formatDateAndTime} from "@/utils/DateUtils";
 import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
@@ -141,7 +141,7 @@ const Orders = () => {
         totalPages,
         filters,
         queryParams,
-        query: {isPending: isPageLoading},
+        query: {isPending: isOrdersPending, isFetching: isOrdersFetching},
         navigate,
     } = useListPage({
         queryKey: (f) => queryKeys.orders.list(f),
@@ -187,10 +187,10 @@ const Orders = () => {
     );
 
     const isMutating = changeStatusMutation.isPending || cancelOrderMutation.isPending;
+    const showOrdersSkeleton = isOrdersPending || (isOrdersFetching && orders.length === 0);
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
@@ -322,8 +322,10 @@ const Orders = () => {
                                         <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
-                                    {orders && orders.length > 0 ? (
+                                <TableBody className={cn(isOrdersFetching && orders.length > 0 && "opacity-60 transition-opacity")}>
+                                    {showOrdersSkeleton ? (
+                                        <TableSkeleton columns={7} rows={6} cellClassName="px-5 py-3.5"/>
+                                    ) : orders && orders.length > 0 ? (
                                         orders.map((item) => (
                                             <TableRow
                                                 key={item.id}

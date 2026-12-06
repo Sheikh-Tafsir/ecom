@@ -15,7 +15,9 @@ import PaginationButton from '@/components/common/PaginationButton';
 import {formatDate} from '@/utils/DateUtils';
 import {FIRST_PAGE} from '@/utils/PaginationUtils';
 import {Search, SortAsc} from 'lucide-react';
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import CardGridSkeleton from "@/components/common/CardGridSkeleton";
+import ImageWithSkeleton from "@/components/common/ImageWithSkeleton";
+import {cn} from "@/lib/utils";
 import SEO from "@/common/SEO";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
@@ -35,7 +37,7 @@ const BlogList = () => {
         items: posts,
         totalPages,
         filters,
-        query: {isPending: isLoading},
+        query: {isPending: isPostsPending, isFetching: isPostsFetching},
         updateQuery,
         navigate,
     } = useListPage({
@@ -87,7 +89,6 @@ const BlogList = () => {
                 canonicalUrl="/blogs"
                 ogType="website"
             />
-            {isLoading && !posts.length && <PageLoadingOverlay />}
             
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
                 <div>
@@ -143,23 +144,29 @@ const BlogList = () => {
                 </div>
             </div>
 
-            {!isLoading && posts.length == 0 ? (
+            {(isPostsPending || (isPostsFetching && posts.length === 0)) ? (
+                <CardGridSkeleton
+                    count={8}
+                    gridClassName="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10"
+                />
+            ) : posts.length == 0 ? (
                 <div className="text-center py-16 bg-white rounded-xl border border-dashed border-slate-300">
                     <p className="text-sm font-medium text-slate-600">No articles found{search ? ` for "${search}"` : ''}.</p>
                 </div>
             ) : (
                 <>
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10">
+                    <div className={cn("grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10 transition-opacity", isPostsFetching && "opacity-60 pointer-events-none")}>
                         {posts.map((post) => (
                             <Card key={post.id} className="overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition-shadow rounded-xl group flex flex-col bg-white">
                                 {post.imageUrl && (
-                                    <div className="h-44 overflow-hidden bg-slate-100">
-                                        <img 
-                                            src={post.imageUrl} 
-                                            alt={post.title} 
-                                            className="w-full h-full object-cover"
-                                        />
-                                    </div>
+                                    <ImageWithSkeleton
+                                        src={post.imageUrl}
+                                        alt={post.title}
+                                        width={600}
+                                        containerClassName="h-44 bg-slate-100"
+                                        className="w-full h-full object-cover"
+                                        loading="lazy"
+                                    />
                                 )}
                                 <CardHeader className="flex-none pb-2">
                                     <div className="text-xs font-medium text-blue-600 mb-1.5">

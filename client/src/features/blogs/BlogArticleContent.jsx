@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify';
 import { User, Calendar } from 'lucide-react';
 import { formatDate } from '@/utils/DateUtils';
 import StatusBadge from '@/components/common/StatusBadge';
+import ImageWithSkeleton from '@/components/common/ImageWithSkeleton';
 import { BLOG_STATUS } from '@/constants/blog.constants';
 import { cn } from '@/lib/utils';
 
@@ -41,13 +42,14 @@ const BlogArticleContent = ({
         </div>
 
         {post.imageUrl && (
-            <div className={imageWrapperClassName}>
-                <img
-                    src={post.imageUrl}
-                    alt={post.title}
-                    className={imageClassName}
-                />
-            </div>
+            <ImageWithSkeleton
+                src={post.imageUrl}
+                alt={post.title}
+                width={960}
+                containerClassName={imageWrapperClassName}
+                className={imageClassName}
+                loading="eager"
+            />
         )}
 
         <div

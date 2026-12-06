@@ -23,7 +23,7 @@ import {Input} from "@/components/ui/input";
 import FormField from "@/components/common/FormField";
 import {Button} from '@/components/ui/button.jsx';
 import PaginationButton from '@/components/common/PaginationButton.jsx';
-import PageLoadingOverlay from '@/components/common/pageLoadingOverlay/PageLoadingOverlay.jsx';
+import TableSkeleton from '@/components/common/TableSkeleton';
 import {formatDate} from '@/utils/DateUtils';
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
 import {FIRST_PAGE, getQueryString} from '@/utils/PaginationUtils';
@@ -61,7 +61,7 @@ const StockItems = () => {
         totalPages,
         filters,
         queryParams,
-        query: {isPending: isPageLoading},
+        query: {isPending: isItemsPending, isFetching: isItemsFetching},
         navigate,
     } = useListPage({
         queryKey: (f) => queryKeys.stockItems.list(f),
@@ -102,9 +102,10 @@ const StockItems = () => {
         [navigate, queryParams]
     );
 
+    const showItemsSkeleton = isItemsPending || (isItemsFetching && stockItems.length === 0);
+
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
 
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
@@ -189,8 +190,10 @@ const StockItems = () => {
                                             className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">Date</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
-                                    {stockItems.length > 0 ?
+                                <TableBody className={cn(isItemsFetching && stockItems.length > 0 && "opacity-60 transition-opacity")}>
+                                    {showItemsSkeleton ? (
+                                        <TableSkeleton columns={4} rows={6} cellClassName="px-6 py-4"/>
+                                    ) : stockItems.length > 0 ?
                                         stockItems.map((stockItem) => (
                                             <TableRow key={stockItem.id}
                                                       className="group hover:bg-slate-50/50 border-b border-slate-50 transition-colors">

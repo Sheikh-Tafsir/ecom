@@ -15,7 +15,7 @@ import {AuthenticatedAxios} from "@/services/http/Axios";
 import {AlertAction} from "@/components/common/AlertAction";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import ImageInput from "@/components/common/ImageInput";
-import PageLoadingOverlay from "@/components/common/pageLoadingOverlay/PageLoadingOverlay";
+import FormCardSkeleton from "@/components/common/FormCardSkeleton";
 import StatusBadge from "@/components/common/StatusBadge";
 import FormField from "@/components/common/FormField";
 
@@ -86,7 +86,8 @@ const Profile = () => {
 
     const {
         data: profile,
-        isFetching: isPageLoading,
+        isPending,
+        isFetching,
         isError
     } = useQuery({
         queryKey: queryKeys.profile.all,
@@ -170,17 +171,19 @@ const Profile = () => {
         }
     }, [isError, errors])
 
+    if (isPending && !profile) {
+        return <FormCardSkeleton showAvatar fields={3} maxWidthClass="max-w-4xl"/>;
+    }
+
     return (
         <div className="bg-slate-50 min-h-screen">
-            {isPageLoading && <PageLoadingOverlay/>}
-
             <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
                 <div className="mb-6">
                     <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Account Settings</h1>
                     <p className="text-sm text-slate-500">Manage your personal information and security preferences</p>
                 </div>
 
-                <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
+                <Card className={cn("border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white transition-opacity", isFetching && "opacity-75")}>
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <CardHeader className="bg-white border-b border-slate-200 p-6">
                             <div className="flex flex-col md:flex-row items-center gap-6">

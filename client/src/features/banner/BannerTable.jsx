@@ -9,9 +9,10 @@ import {
 import {Button} from "@/components/ui/button";
 import {Pencil} from "lucide-react";
 import {AlertAction} from "@/components/common/AlertAction";
+import ImageWithSkeleton from "@/components/common/ImageWithSkeleton";
 import StatusBadge from "@/components/common/StatusBadge";
 import {ALERT_TYPE} from "@/constants/app.constants";
-import {alt, img, text} from "@/utils/DisplayUtils";
+import {alt, text} from "@/utils/DisplayUtils";
 
 const BannerTable = ({banners, handleEdit, deleteMutation}) => {
     return (
@@ -29,9 +30,14 @@ const BannerTable = ({banners, handleEdit, deleteMutation}) => {
                 {banners?.map((banner) => (
                     <TableRow key={banner.id} className="hover:bg-slate-50 border-b border-slate-100 transition-colors">
                         <TableCell className="px-6 py-4">
-                            <div className="w-24 h-12 rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
-                                <img src={img(banner.imageUrl)} alt={alt(banner.title, "Banner preview")} className="w-full h-full object-cover"/>
-                            </div>
+                            <ImageWithSkeleton
+                                src={banner.imageUrl}
+                                alt={alt(banner.title, "Banner preview")}
+                                width={240}
+                                containerClassName="w-24 h-12 rounded-lg border border-slate-200 bg-slate-50"
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                            />
                         </TableCell>
                         <TableCell className="px-6 py-4">
                             <div className="flex flex-col">
