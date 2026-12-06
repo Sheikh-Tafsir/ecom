@@ -47,6 +47,7 @@ export const queryKeys = {
     sales: {
         all: ['sales'],
         list: (filters) => ['sales', { ...filters }],
+        analytics: (filters) => ['sales', 'analytics', { ...filters }],
     },
     stockItems: {
         all: ['stockItems'],

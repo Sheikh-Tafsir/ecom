@@ -2,6 +2,7 @@ package com.example.ecom.product.product.repository;
 
 import com.example.ecom.product.product.enums.ProductStatus;
 import com.example.ecom.product.product.model.Product;
+import com.example.ecom.product.sale.dto.LowStockProductItem;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -81,4 +82,20 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                   AND p.deleted = false
             """)
     int increaseStock(@Param("id") UUID id, @Param("qty") int qty);
+
+    @Query("""
+                SELECT new com.example.ecom.product.sale.dto.LowStockProductItem(
+                    p.id,
+                    p.name,
+                    p.quantity,
+                    p.price,
+                    p.status
+                )
+                FROM Product p
+                WHERE p.deleted = false
+                  AND p.status <> com.example.ecom.product.product.enums.ProductStatus.DISCONTINUED
+                  AND p.quantity <= :threshold
+                ORDER BY p.quantity ASC, p.name ASC
+            """)
+    List<LowStockProductItem> findLowStockProducts(@Param("threshold") int threshold, Pageable pageable);
 }

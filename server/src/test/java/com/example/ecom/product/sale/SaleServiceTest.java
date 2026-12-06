@@ -1,7 +1,15 @@
 package com.example.ecom.product.sale;
 
+import com.example.ecom.order.enums.OrderStatus;
 import com.example.ecom.order.model.Order;
+import com.example.ecom.order.repository.OrderRepository;
+import com.example.ecom.product.product.enums.ProductStatus;
 import com.example.ecom.product.product.model.Product;
+import com.example.ecom.product.product.repository.ProductRepository;
+import com.example.ecom.product.sale.dto.LowStockProductItem;
+import com.example.ecom.product.sale.dto.OrderFunnelItem;
+import com.example.ecom.product.sale.dto.SaleAnalyticsResponse;
+import com.example.ecom.product.sale.dto.SaleAnalyticsRow;
 import com.example.ecom.product.sale.model.Sale;
 import com.example.ecom.product.sale.dto.SaleResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +42,12 @@ class SaleServiceTest {
 
     @Mock
     private SaleRepository saleRepository;
+
+    @Mock
+    private OrderRepository orderRepository;
+
+    @Mock
+    private ProductRepository productRepository;
 
     @InjectMocks
     private SaleService saleService;
@@ -162,5 +176,75 @@ class SaleServiceTest {
         saleService.createAll(List.of());
 
         verify(saleRepository).saveAll(List.of());
+    }
+
+    @Test
+    @DisplayName("getAnalytics should aggregate KPIs, top products, daily trend, order funnel, and low stock alerts")
+    void getAnalytics_withData_returnsFullAggregatedAnalytics() {
+        UUID product2Id = UUID.fromString("d4d4d4d4-e5e5-f6f6-a7a7-b8b8b8b8b8b8");
+        List<SaleAnalyticsRow> rows = List.of(
+                new SaleAnalyticsRow(PRODUCT_ID, "Bluetooth Speaker", 2, new BigDecimal("30.00"), new BigDecimal("50.00"), Instant.parse("2026-12-01T10:00:00Z")),
+                new SaleAnalyticsRow(product2Id, "Mechanical Keyboard", 1, new BigDecimal("40.00"), new BigDecimal("120.00"), Instant.parse("2026-12-01T14:00:00Z")),
+                new SaleAnalyticsRow(PRODUCT_ID, "Bluetooth Speaker", 1, new BigDecimal("15.00"), new BigDecimal("50.00"), Instant.parse("2026-12-02T09:00:00Z"))
+        );
+
+        when(saleRepository.findAnalyticsRows(any(Instant.class), any(Instant.class), eq(null), eq("Speaker")))
+                .thenReturn(rows);
+        when(orderRepository.countFunnelByDateRange(any(Instant.class), any(Instant.class)))
+                .thenReturn(List.of(
+                        new OrderFunnelItem(OrderStatus.PENDING, 3L, new BigDecimal("300.00")),
+                        new OrderFunnelItem(OrderStatus.DELIVERED, 5L, new BigDecimal("500.00"))
+                ));
+        when(productRepository.findLowStockProducts(eq(10), any(Pageable.class)))
+                .thenReturn(List.of(new LowStockProductItem(PRODUCT_ID, "Bluetooth Speaker", 4, new BigDecimal("49.99"), ProductStatus.AVAILABLE)));
+
+        SaleAnalyticsResponse result = saleService.getAnalytics(
+                LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 5),
+                null,
+                "  Speaker  ",
+                10
+        );
+
+        assertEquals(new BigDecimal("85.00"), result.totalProfit());
+        assertEquals(new BigDecimal("270.00"), result.totalRevenue());
+        assertEquals(new BigDecimal("28.33"), result.avgProfit());
+        assertEquals(4L, result.totalUnits());
+        assertEquals(3L, result.saleCount());
+
+        assertEquals(2, result.topProducts().size());
+        assertEquals("Bluetooth Speaker", result.topProducts().get(0).name());
+        assertEquals(new BigDecimal("45.00"), result.topProducts().get(0).profit());
+
+        assertEquals(2, result.profitTrend().size());
+        assertEquals("2026-12-01", result.profitTrend().get(0).date());
+        assertEquals(new BigDecimal("70.00"), result.profitTrend().get(0).profit());
+        assertEquals("2026-12-02", result.profitTrend().get(1).date());
+
+        assertTrue(result.orderFunnel().stream().anyMatch(f -> f.status() == OrderStatus.DELIVERED && f.count() == 5L));
+        assertTrue(result.orderFunnel().stream().anyMatch(f -> f.status() == OrderStatus.CANCELLED && f.count() == 0L));
+
+        assertEquals(1, result.lowStockAlerts().size());
+        assertEquals(4, result.lowStockAlerts().get(0).quantity());
+    }
+
+    @Test
+    @DisplayName("getAnalytics should handle empty dataset gracefully")
+    void getAnalytics_emptyDataset_returnsZeroTotals() {
+        when(saleRepository.findAnalyticsRows(any(), any(), any(), any())).thenReturn(List.of());
+        when(orderRepository.countFunnelByDateRange(any(), any())).thenReturn(List.of());
+        when(productRepository.findLowStockProducts(eq(1), any(Pageable.class))).thenReturn(List.of());
+
+        SaleAnalyticsResponse result = saleService.getAnalytics(null, null, null, "   ", 0);
+
+        assertEquals(new BigDecimal("0.00"), result.totalProfit());
+        assertEquals(new BigDecimal("0.00"), result.totalRevenue());
+        assertEquals(BigDecimal.ZERO, result.avgProfit());
+        assertEquals(0L, result.totalUnits());
+        assertEquals(0L, result.saleCount());
+        assertTrue(result.topProducts().isEmpty());
+        assertTrue(result.profitTrend().isEmpty());
+        assertFalse(result.orderFunnel().isEmpty());
+        assertTrue(result.lowStockAlerts().isEmpty());
     }
 }

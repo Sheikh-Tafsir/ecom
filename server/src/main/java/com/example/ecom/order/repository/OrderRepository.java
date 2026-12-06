@@ -2,6 +2,7 @@ package com.example.ecom.order.repository;
 
 import com.example.ecom.order.enums.OrderStatus;
 import com.example.ecom.order.model.Order;
+import com.example.ecom.product.sale.dto.OrderFunnelItem;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -43,4 +44,19 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     );
 
     List<Order> findAllByStatusAndCreatedAtBefore(OrderStatus status, Instant dateTime);
+
+    @Query("""
+            SELECT new com.example.ecom.product.sale.dto.OrderFunnelItem(
+                o.status,
+                COUNT(o),
+                SUM(o.totalPrice)
+            )
+            FROM Order o
+            WHERE o.createdAt BETWEEN :fromDate AND :toDate
+            GROUP BY o.status
+            """)
+    List<OrderFunnelItem> countFunnelByDateRange(
+            @Param("fromDate") Instant fromDate,
+            @Param("toDate") Instant toDate
+    );
 }
