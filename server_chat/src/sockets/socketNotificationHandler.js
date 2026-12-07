@@ -7,11 +7,13 @@ const { NOTIFICATION_CHANNEL } = require('../constants/redis.constants');
 const handleNotificationMessage = (message) => {
     try {
         const payload = typeof message === 'string' ? JSON.parse(message) : message;
-        const { recipientType, recipientId, targetPermissions, type, message: notifMessage, createdAt } = payload || {};
+        const { id, recipientType, recipientId, targetPermissions, type, message: notifMessage, link, createdAt } = payload || {};
 
         const notificationData = {
+            id: id || null,
             type,
             message: notifMessage,
+            link: link || null,
             createdAt: createdAt || new Date().toISOString()
         };
 
@@ -23,15 +25,15 @@ const handleNotificationMessage = (message) => {
             handled = true;
         }
 
-        // 2. Broadcast to users by target permissions
-        // No need to also emit to admin_room — admin users already join perm_admin:access
-        // and perm_super_admin:access rooms on connect (socketConnectionHandler.js)
+        // 2. Broadcast once across all target permission rooms (Socket.IO deduplicates per socket)
         if (Array.isArray(targetPermissions) && targetPermissions.length > 0) {
-            targetPermissions.forEach(perm => {
-                const permStr = typeof perm === 'object' && perm ? (perm.value || perm.name || String(perm)) : String(perm);
-                RealtimeService.emitToPermission(permStr, NOTIFICATION_EVENT, notificationData);
-            });
-            handled = true;
+            const permStrings = targetPermissions
+                .map((perm) => (typeof perm === 'object' && perm ? (perm.value || perm.name || String(perm)) : String(perm)))
+                .filter(Boolean);
+            if (permStrings.length > 0) {
+                RealtimeService.emitToPermissions(permStrings, NOTIFICATION_EVENT, notificationData);
+                handled = true;
+            }
         }
 
         // 3. Backward compatibility for legacy recipientType if not yet handled

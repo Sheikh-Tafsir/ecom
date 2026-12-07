@@ -18,6 +18,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,6 +41,23 @@ class GlobalExceptionHandlerTest {
         IllegalArgumentException ex = new IllegalArgumentException("Invalid product ID format");
 
         ResponseEntity<?> response = handler.handleIllegalArgumentException(ex);
+
+        assertEquals(HttpStatusCode.valueOf(400), response.getStatusCode());
+        assertNotNull(response.getBody());
+    }
+
+    @Test
+    @DisplayName("MethodArgumentTypeMismatchException returns 400")
+    void handleMethodArgumentTypeMismatch_returns400() {
+        MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
+                "not-a-uuid",
+                java.util.UUID.class,
+                "id",
+                null,
+                new IllegalArgumentException("Invalid UUID string")
+        );
+
+        ResponseEntity<?> response = handler.handleMethodArgumentTypeMismatchException(ex);
 
         assertEquals(HttpStatusCode.valueOf(400), response.getStatusCode());
         assertNotNull(response.getBody());

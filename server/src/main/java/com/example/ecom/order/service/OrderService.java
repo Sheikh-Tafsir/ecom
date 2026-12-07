@@ -190,9 +190,11 @@ public class OrderService {
         Order savedOrder = orderRepository.save(order);
         recordStatusChange(savedOrder, null, OrderStatus.PENDING, user, "Order created");
 
+        String orderLink = "/orders/" + savedOrder.getId();
         notificationService.sendToAdmins(
                 "New order #" + savedOrder.getId() + " placed (" + savedOrder.getPaymentMethod().getValue() + ")",
-                NotificationType.INFO
+                NotificationType.INFO,
+                orderLink
         );
         sendOrderEmail(
                 user,
@@ -201,6 +203,7 @@ public class OrderService {
                         + "\nTotal: " + savedOrder.getTotalPrice() + " BDT"
                         + "\nPayment Method: " + savedOrder.getPaymentMethod().getValue()
                         + "\nStatus: " + savedOrder.getStatus().getValue()
+                        + "\nTrack Order: " + orderLink
         );
 
         return new CreateOrderResponse(savedOrder.getId(), savedOrder.getTotalPrice());
@@ -227,14 +230,16 @@ public class OrderService {
         Order savedOrder = orderRepository.save(order);
         syncDeliveryChat(savedOrder, null, actor.getId());
         orderTrackingService.notifyOrderStatusUpdated(savedOrder);
+        String orderLink = "/orders/" + savedOrder.getId();
         notificationService.sendToAdmins(
                 "Order #" + savedOrder.getId() + " was cancelled by the customer.",
-                NotificationType.WARNING
+                NotificationType.WARNING,
+                orderLink
         );
         sendOrderEmail(
                 savedOrder.getUser(),
                 "Order Cancelled #" + savedOrder.getId(),
-                "Your order #" + savedOrder.getId() + " has been cancelled as requested."
+                "Your order #" + savedOrder.getId() + " has been cancelled as requested.\nOrder link: " + orderLink
         );
 
         return new OrderResponse(savedOrder);
@@ -297,16 +302,19 @@ public class OrderService {
         if (savedOrder.getDeliveryMan() != null
                 && !savedOrder.getDeliveryMan().getId().equals(previousDeliveryManId)
                 && !savedOrder.getStatus().isDeliveryChatClosedStatus()) {
+            String orderLink = "/orders/" + savedOrder.getId();
             notificationService.sendToUser(
                     savedOrder.getDeliveryMan().getId(),
                     "You have been assigned to deliver Order #" + savedOrder.getId() + ".",
-                    NotificationType.INFO
+                    NotificationType.INFO,
+                    orderLink
             );
             if (previousDeliveryManId != null) {
                 notificationService.sendToUser(
                         previousDeliveryManId,
                         "Order #" + savedOrder.getId() + " has been reassigned to another courier.",
-                        NotificationType.WARNING
+                        NotificationType.WARNING,
+                        "/orders"
                 );
             }
         }
@@ -341,16 +349,19 @@ public class OrderService {
         recordStatusChange(order, order.getStatus(), order.getStatus(), actor, comment);
 
         Order savedOrder = orderRepository.save(order);
+        String orderLink = "/orders/" + savedOrder.getId();
         notificationService.sendToUser(
                 newCourier.getId(),
                 "You have been assigned to deliver Order #" + savedOrder.getId() + ".",
-                NotificationType.INFO
+                NotificationType.INFO,
+                orderLink
         );
         if (previousDeliveryManId != null) {
             notificationService.sendToUser(
                     previousDeliveryManId,
                     "Order #" + savedOrder.getId() + " has been reassigned to another courier.",
-                    NotificationType.WARNING
+                    NotificationType.WARNING,
+                    "/orders"
             );
         }
         syncDeliveryChat(savedOrder, previousDeliveryManId, actor.getId());
@@ -394,7 +405,7 @@ public class OrderService {
         List<Order> ordersToNotify = orderRepository.findAllByStatusAndCreatedAtBefore(OrderStatus.PENDING, oneDayAgo);
         if (!ordersToNotify.isEmpty()) {
             String message = "There are " + ordersToNotify.size() + " orders pending for more than 1 day.";
-            notificationService.sendToAdmins(message, NotificationType.WARNING);
+            notificationService.sendToAdmins(message, NotificationType.WARNING, "/orders");
             log.info("Notified connected admins about {} pending orders", ordersToNotify.size());
         }
 
@@ -447,12 +458,16 @@ public class OrderService {
             case LOST -> NotificationType.ERROR;
             case PENDING, SHIPPED -> NotificationType.INFO;
         };
-        String message = "Order #" + order.getId() + " is now " + status.getValue() + ".";
-        notificationService.sendToUser(order.getUser().getId(), message, notificationType);
+        String orderLink = "/orders/" + order.getId();
+        String message = status == OrderStatus.ACCEPTED
+                ? "Your order #" + order.getId() + " has been approved! View status & track your order."
+                : "Order #" + order.getId() + " is now " + status.getValue() + ".";
+        notificationService.sendToUser(order.getUser().getId(), message, notificationType, orderLink);
         sendOrderEmail(
                 order.getUser(),
                 "Order Update #" + order.getId() + " — " + status.getValue(),
-                message + (detail != null && !detail.isBlank() ? "\n\nDetails: " + detail : "")
+                message + "\nOrder link: " + orderLink
+                        + (detail != null && !detail.isBlank() ? "\n\nDetails: " + detail : "")
         );
     }
 

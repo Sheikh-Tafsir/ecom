@@ -17,6 +17,11 @@ export const queryKeys = {
     faqs: {
         all: ['faqs'],
     },
+    notifications: {
+        all: ['notifications'],
+        list: (page = 0) => ['notifications', 'list', page],
+        unreadCount: ['notifications', 'unread-count'],
+    },
     orders: {
         all: ['orders'],
         list: (filters) => ['orders', { ...filters }],

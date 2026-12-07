@@ -114,6 +114,21 @@ class RealtimeService {
     }
 
     /**
+     * Emit an event once per unique connected socket across multiple permission rooms.
+     * @param {string[]} permissions - Permission names/values
+     * @param {string} event - Event name
+     * @param {any} payload - Event data payload
+     * @returns {boolean} True if emitted, false if io is unavailable or rooms empty
+     */
+    emitToPermissions(permissions, event, payload) {
+        if (!this._io || !Array.isArray(permissions) || permissions.length === 0) return false;
+        const rooms = Array.from(new Set(permissions.filter(Boolean).map((p) => permRoom(p))));
+        if (rooms.length === 0) return false;
+        this._io.to(rooms).emit(event, payload);
+        return true;
+    }
+
+    /**
      * Emit an event to all administrators.
      * @param {string} event - Event name
      * @param {any} payload - Event data payload

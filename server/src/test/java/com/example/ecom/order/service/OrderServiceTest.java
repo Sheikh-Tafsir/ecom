@@ -226,10 +226,53 @@ class OrderServiceTest {
         verify(notificationService).sendToUser(
                 eq(USER_ID),
                 contains("Shipped"),
-                eq(com.example.ecom.common.enums.NotificationType.INFO)
+                eq(com.example.ecom.common.enums.NotificationType.INFO),
+                eq("/orders/" + ORDER_ID)
         );
         verify(mailEventPublisher).send(any(com.example.ecom.common.dto.MailMessageDto.class));
         verify(orderDeliveryChatClient, never()).syncOrderDeliveryChat(any(), any(), any());
+    }
+
+    @Test
+    void updateStatus_toAccepted_sendsApprovalNotificationAndOrderLink() {
+        User owner = new User();
+        owner.setId(USER_ID);
+        owner.setName("Buyer");
+        owner.setEmail("buyer@example.com");
+
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(owner);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.PENDING);
+
+        UUID adminId = UUID.randomUUID();
+        User admin = new User();
+        admin.setId(adminId);
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                adminId,
+                "admin@example.com",
+                true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(userService.findByIdHelper(adminId)).thenReturn(admin);
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(com.example.ecom.order.enums.OrderStatus.ACCEPTED, "Approved"),
+                adminDetails
+        );
+
+        verify(notificationService).sendToUser(
+                eq(USER_ID),
+                contains("has been approved"),
+                eq(com.example.ecom.common.enums.NotificationType.SUCCESS),
+                eq("/orders/" + ORDER_ID)
+        );
+        verify(mailEventPublisher).send(any(com.example.ecom.common.dto.MailMessageDto.class));
     }
 
     @Test
@@ -520,12 +563,14 @@ class OrderServiceTest {
         verify(notificationService).sendToUser(
                 eq(newCourierId),
                 contains("assigned to deliver Order #" + ORDER_ID),
-                eq(com.example.ecom.common.enums.NotificationType.INFO)
+                eq(com.example.ecom.common.enums.NotificationType.INFO),
+                eq("/orders/" + ORDER_ID)
         );
         verify(notificationService).sendToUser(
                 eq(oldCourierId),
                 eq("Order #" + ORDER_ID + " has been reassigned to another courier."),
-                eq(com.example.ecom.common.enums.NotificationType.WARNING)
+                eq(com.example.ecom.common.enums.NotificationType.WARNING),
+                eq("/orders")
         );
         verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, oldCourierId, adminId);
         verify(orderTrackingService).notifyOrderStatusUpdated(order, oldCourierId);

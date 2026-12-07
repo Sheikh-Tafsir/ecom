@@ -73,7 +73,10 @@ export const getLastMessageTime = (timestamp) => {
 
 export const getTimeAgo = (dateStr) => {
     if (!dateStr) return "-";
-    const normalized = dateStr.replace(" ", "T").split(".")[0];
+    const normalized = String(dateStr)
+        .trim()
+        .replace(" ", "T")
+        .replace(/\.\d+(?=(Z|[+-]\d{2}:?\d{2}|$))/, "");
     const date = new Date(normalized);
     if (isNaN(date.getTime())) return "-";
     return formatDistanceToNow(date, { addSuffix: true });
