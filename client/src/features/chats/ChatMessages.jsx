@@ -609,7 +609,7 @@ const ChatMessages = ({
                         </h3>
                         <p className="text-slate-500 max-w-[340px] text-sm leading-relaxed mb-6">
                             {userIsAdmin
-                                ? 'Select a conversation, check the Support Inbox to claim customer inquiries, or start a staff chat.'
+                                ? 'Select a conversation, check the Support Inbox to claim customer inquiries, or start a staff group chat.'
                                 : userIsDelivery
                                     ? 'Message admins or team members from the sidebar, or open a delivery chat directly from an assigned order.'
                                     : 'Need help with a product or order? Message Aspire Care below or select an existing conversation.'}
@@ -632,7 +632,7 @@ const ChatMessages = ({
                                     className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-5 font-medium transition-colors"
                                     onClick={() => handleUserSelectorDialogOpen([], null)}
                                 >
-                                    Start New Conversation
+                                    New Staff Group
                                 </Button>
                             </div>
                         ) : !userIsDelivery ? (

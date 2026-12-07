@@ -21,12 +21,11 @@ import {useChatSync} from './hooks/useChatSync';
 import {useChatActions} from './hooks/useChatActions';
 import {
     useSupportInbox,
-    useAdminStaff,
+    useStoreTeamDirectory,
     useOpenSupportChat,
     useResolveTargetConversation,
     useSupportWorkflowActions,
 } from './hooks/useSupportQueue';
-import {useDeliveryMen} from '@/features/order/hooks/useOrders';
 import {usePresence} from './hooks/usePresence';
 import {useTypingIndicator} from './hooks/useTypingIndicator';
 import {useBlockUser} from './hooks/useBlockUser';
@@ -41,6 +40,7 @@ const Chat = () => {
     const navigate = useNavigate();
     const skipNextLocationResetRef = useRef(false);
     const prevIdRef = useRef(id);
+    const targetResolveInFlightRef = useRef(false);
     const {user} = useUserStore();
     const socket = useUserStore(state => state.socket);
     const queryClient = useQueryClient();
@@ -72,33 +72,14 @@ const Chat = () => {
         enabled: Boolean(user?.id && userIsAdmin),
     });
 
-    const {data: adminStaff = []} = useAdminStaff({
+    const {adminStaff, teamDirectory, isLoading: isTeamLoading} = useStoreTeamDirectory({
         enabled: Boolean(user?.id && (userIsAdmin || userIsDelivery)),
-    });
-
-    const {data: deliveryStaff = []} = useDeliveryMen({
-        enabled: Boolean(user?.id && userIsDelivery),
+        excludeUserId: user?.id,
     });
 
     const {mutate: openSupport, isPending: isOpeningSupport} = useOpenSupportChat();
     const {mutateAsync: resolveTargetConversation} = useResolveTargetConversation();
     const supportActions = useSupportWorkflowActions(id);
-
-    const teamDirectory = useMemo(() => {
-        if (!userIsDelivery) return [];
-        const byId = new Map();
-        adminStaff.forEach((staff) => {
-            if (staff?.id && String(staff.id) !== String(user?.id)) {
-                byId.set(String(staff.id), {...staff, roleLabel: 'Admin'});
-            }
-        });
-        deliveryStaff.forEach((courier) => {
-            if (courier?.id && String(courier.id) !== String(user?.id) && !byId.has(String(courier.id))) {
-                byId.set(String(courier.id), {...courier, roleLabel: 'Courier'});
-            }
-        });
-        return Array.from(byId.values());
-    }, [userIsDelivery, adminStaff, deliveryStaff, user?.id]);
 
     const {presenceMap, isOnline, lastSeenAt, mergePresence} = usePresence(socket, chats);
     const {emitTyping, getTypingUsers} = useTypingIndicator(socket);
@@ -163,10 +144,12 @@ const Chat = () => {
     const handleSelectTargetUser = useCallback(async (person) => {
         if (!person?.id || !user?.id || String(person.id) === String(user.id)) return;
         if (!userIsAdmin && !userIsDelivery) return;
+        if (targetResolveInFlightRef.current) return;
 
+        targetResolveInFlightRef.current = true;
         try {
             const resolved = await resolveTargetConversation(person.id);
-            if ((resolved?.mode === 'support' || resolved?.mode === 'existing') && resolved.chatId) {
+            if (resolved?.mode === 'existing' && resolved.chatId) {
                 setSearchedUser(null);
                 setNewChat(null);
                 navigate(`/chats/${resolved.chatId}`, {replace: true});
@@ -177,6 +160,8 @@ const Chat = () => {
             }
         } catch {
             // Error toast handled by useResolveTargetConversation
+        } finally {
+            targetResolveInFlightRef.current = false;
         }
     }, [user?.id, userIsAdmin, userIsDelivery, resolveTargetConversation, navigate]);
 
@@ -242,13 +227,12 @@ const Chat = () => {
 
     const handleUserSelectorDialogOpen = (alreadyParticipants, preSelectedUserId) => {
         if (!userIsAdmin) return;
-        if (preSelectedUserId) {
-            setPreSelectedUserIds([preSelectedUserId]);
-        }
-        if (alreadyParticipants?.length) {
-            const ids = alreadyParticipants.map((participant) => participant.userId);
-            setAvoidUserIds(ids);
-        }
+        setPreSelectedUserIds(preSelectedUserId ? [preSelectedUserId] : []);
+        setAvoidUserIds(
+            alreadyParticipants?.length
+                ? alreadyParticipants.map((participant) => participant.userId ?? participant.id).filter(Boolean)
+                : []
+        );
         setIsUserSelectionDrawerOpen(true);
     };
 
@@ -263,9 +247,8 @@ const Chat = () => {
         if (!id) navigate(`/chats/${data.data}`);
     };
 
-    const handleGroupAction = (users, action) => {
+    const handleGroupAction = (users, action) =>
         handleGroupManagementRequest(users, action, onGroupManagementSuccess);
-    };
 
     const onSendMessage = (content, image) => {
         handleSendMessage(content, image, searchedUser);
@@ -290,7 +273,8 @@ const Chat = () => {
                                     type="button"
                                     variant="outline"
                                     size="icon"
-                                    aria-label="Start new conversation"
+                                    aria-label="Start new staff group"
+                                    title="New staff group"
                                     className="h-9 w-9 rounded-lg bg-white border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
                                     onClick={() => handleUserSelectorDialogOpen([], null)}
                                 >
@@ -336,9 +320,10 @@ const Chat = () => {
                         {((userIsAdmin && sidebarTab === 'chats') || userIsDelivery) && (
                             <ChatSearch
                                 setSearchedUser={handleSelectTargetUser}
-                                localDirectory={userIsDelivery ? teamDirectory : null}
-                                placeholder={userIsDelivery ? "Message admin or courier..." : "Search for people..."}
-                                groupHeading={userIsDelivery ? "Store Team" : "People"}
+                                localDirectory={teamDirectory}
+                                isLoading={isTeamLoading}
+                                placeholder={userIsDelivery ? "Message admin or courier..." : "Search store team..."}
+                                groupHeading="Store Team"
                             />
                         )}
                     </div>

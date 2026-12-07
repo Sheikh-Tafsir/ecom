@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 
@@ -31,6 +31,8 @@ export const useOrderDetails = (id) => {
     const [isPaying, setIsPaying] = useState(false);
     const [isSupportLoading, setIsSupportLoading] = useState(false);
     const [isDeliveryChatLoading, setIsDeliveryChatLoading] = useState(false);
+    const isSupportLoadingRef = useRef(false);
+    const isDeliveryChatLoadingRef = useRef(false);
     const [bkashQueryResult, setBkashQueryResult] = useState(null);
 
     const userIsAdmin = isAdmin(user);
@@ -168,31 +170,57 @@ export const useOrderDetails = (id) => {
         }
     };
 
-    const handleContactSupport = async () => {
+    const openOrderSupportChat = async (payload, fallbackErrorMessage) => {
+        if (isSupportLoading || isSupportLoadingRef.current) return Promise.resolve();
+        isSupportLoadingRef.current = true;
         setIsSupportLoading(true);
         try {
-            const response = await AuthenticatedAxios.post("/chats/support", id ? {orderId: id} : {});
+            const response = await AuthenticatedAxios.post("/chats/support", payload);
             const chat = response.data?.data;
-            await queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+            await Promise.all([
+                queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
+                queryClient.invalidateQueries({queryKey: ["chats", "support-inbox"]}),
+                ...(chat?.id
+                    ? [queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(chat.id)})]
+                    : []),
+            ]);
             if (chat?.id) {
                 navigate(`/chats/${chat.id}`);
             } else {
                 navigate("/chats");
             }
         } catch (err) {
-            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to open support chat"));
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, fallbackErrorMessage));
         } finally {
+            isSupportLoadingRef.current = false;
             setIsSupportLoading(false);
         }
     };
 
+    const handleContactSupport = () =>
+        openOrderSupportChat(id ? {orderId: id} : {}, "Failed to open support chat");
+
+    const handleContactCustomer = () => {
+        if (!id || !order?.userId) return Promise.resolve();
+        return openOrderSupportChat(
+            {orderId: id, customerId: order.userId},
+            "Failed to open customer support chat"
+        );
+    };
+
     const handleOpenDeliveryChat = async () => {
-        if (!id) return;
+        if (!id || isDeliveryChatLoading || isDeliveryChatLoadingRef.current) return;
+        isDeliveryChatLoadingRef.current = true;
         setIsDeliveryChatLoading(true);
         try {
             const response = await AuthenticatedAxios.post(`/chats/delivery/order/${id}`);
             const chat = response.data?.data;
-            await queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+            await Promise.all([
+                queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
+                ...(chat?.id
+                    ? [queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(chat.id)})]
+                    : []),
+            ]);
             if (chat?.id) {
                 navigate(`/chats/${chat.id}`);
             } else {
@@ -201,6 +229,7 @@ export const useOrderDetails = (id) => {
         } catch (err) {
             toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to open delivery chat"));
         } finally {
+            isDeliveryChatLoadingRef.current = false;
             setIsDeliveryChatLoading(false);
         }
     };
@@ -225,6 +254,7 @@ export const useOrderDetails = (id) => {
         refundMutation,
         handlePayNow,
         handleContactSupport,
+        handleContactCustomer,
         handleOpenDeliveryChat,
     };
 };

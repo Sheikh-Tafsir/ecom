@@ -163,12 +163,14 @@ export const useChatActions = (id, userId, updateChatOnMessage, onNewChat) => {
             if (onSuccess && typeof onSuccess === 'function') {
                 onSuccess(res.data);
             }
+            return true;
         } catch (err) {
             const errorMsg = err.response?.data?.error?.global ||
                              err.response?.data?.message ||
                              err.message ||
                              'Failed to update group';
             toastify(TOAST_TYPE.ERROR, errorMsg);
+            return false;
         }
     }, [id]);
 

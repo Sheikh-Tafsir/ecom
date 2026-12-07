@@ -1,5 +1,4 @@
 import React, { useState } from "react"
-import { useQuery } from '@tanstack/react-query';
 
 import { cn } from "@/lib/utils"
 import {
@@ -10,39 +9,22 @@ import {
     CommandItem,
     CommandList,
 } from "@/components/ui/command"
-import { AuthenticatedAxios } from "@/services/http/Axios";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 const ChatSearch = ({
     setSearchedUser,
-    localDirectory = null,
-    placeholder = "Search for people...",
-    groupHeading = "People",
+    localDirectory = [],
+    isLoading = false,
+    placeholder = "Search store team...",
+    groupHeading = "Store Team",
 }) => {
     const [searchTerm, setSearchTerm] = useState("");
     const [isFocused, setIsFocused] = useState(false);
-    const isLocalMode = Array.isArray(localDirectory);
-
-    const fetchUsers = async () => {
-        const response = await AuthenticatedAxios.get(`/users/search`, {
-            params: {
-                name: searchTerm,
-            }
-        });
-
-        return response.data?.data || [];
-    };
-
-    const { data: remoteUsers = [], isLoading } = useQuery({
-        queryKey: ['searchUsers', searchTerm],
-        queryFn: fetchUsers,
-        enabled: !isLocalMode && searchTerm.length > 0,
-    });
 
     const normalizedQuery = searchTerm.trim().toLowerCase();
-    const users = isLocalMode
-        ? localDirectory.filter((u) => !normalizedQuery || String(u.name || "").toLowerCase().includes(normalizedQuery))
-        : remoteUsers;
+    const users = (Array.isArray(localDirectory) ? localDirectory : []).filter(
+        (u) => !normalizedQuery || String(u.name || "").toLowerCase().includes(normalizedQuery)
+    );
 
     const handleUserSelect = (user) => {
         setSearchedUser(user);
@@ -50,7 +32,7 @@ const ChatSearch = ({
         setIsFocused(false);
     };
 
-    const showList = isLocalMode ? (isFocused || searchTerm.length > 0) : searchTerm.length > 0;
+    const showList = isFocused || searchTerm.length > 0;
 
     return (
         <div className="w-full relative mb-4">
@@ -70,49 +52,50 @@ const ChatSearch = ({
                     )}>
                         <CommandList className="max-h-[300px]">
                             <CommandEmpty className="py-6 text-center">
-                                {!isLocalMode && isLoading ?
+                                {isLoading ? (
                                     <div className="flex flex-col items-center gap-2">
                                         <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                                        <span className="text-xs text-slate-500 font-medium">Searching people...</span>
+                                        <span className="text-xs text-slate-500 font-medium">Loading store team...</span>
                                     </div>
-                                    :
+                                ) : (
                                     <div className="flex flex-col items-center gap-1">
-                                        <span className="text-sm font-medium text-slate-700">No one found</span>
+                                        <span className="text-sm font-medium text-slate-700">No team member found</span>
                                         <span className="text-xs text-slate-500">Try a different name</span>
                                     </div>
-                                }
+                                )}
                             </CommandEmpty>
-                            <CommandGroup heading={<span className="px-2 text-xs font-medium text-slate-400">{groupHeading}</span>}>
-                                {(!isLoading || isLocalMode) && users.length > 0 && users.map((user) => (
-                                    <CommandItem
-                                        key={user.id}
-                                        onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            handleUserSelect(user);
-                                        }}
-                                        onSelect={() => {
-                                            handleUserSelect(user);
-                                        }}
-                                        className="flex items-center gap-3 p-2.5 mx-1 my-1 rounded-lg cursor-pointer hover:bg-slate-50 aria-selected:bg-blue-50 transition-colors"
-                                    >
-                                        <Avatar className="h-9 w-9 shrink-0 border border-slate-200">
-                                            <AvatarImage src={user.image} alt={user.name} />
-                                            <AvatarFallback className="bg-slate-100 text-slate-600 text-xs">{user.name?.slice(0, 1)}</AvatarFallback>
-                                        </Avatar>
-                                        <div className="flex flex-col min-w-0 flex-1">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-sm font-medium text-slate-900 truncate">{user.name}</span>
-                                                {user.roleLabel && (
-                                                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
-                                                        {user.roleLabel}
-                                                    </span>
-                                                )}
+                            {users.length > 0 && (
+                                <CommandGroup heading={<span className="px-2 text-xs font-medium text-slate-400">{groupHeading}</span>}>
+                                    {users.map((user) => (
+                                        <CommandItem
+                                            key={user.id}
+                                            onMouseDown={(e) => {
+                                                e.preventDefault();
+                                            }}
+                                            onSelect={() => {
+                                                handleUserSelect(user);
+                                            }}
+                                            className="flex items-center gap-3 p-2.5 mx-1 my-1 rounded-lg cursor-pointer hover:bg-slate-50 aria-selected:bg-blue-50 transition-colors"
+                                        >
+                                            <Avatar className="h-9 w-9 shrink-0 border border-slate-200">
+                                                <AvatarImage src={user.image} alt={user.name} />
+                                                <AvatarFallback className="bg-slate-100 text-slate-600 text-xs">{user.name?.slice(0, 1)}</AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex flex-col min-w-0 flex-1">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-sm font-medium text-slate-900 truncate">{user.name}</span>
+                                                    {user.roleLabel && (
+                                                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                                                            {user.roleLabel}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <span className="text-xs text-slate-500">Click to start chatting</span>
                                             </div>
-                                            <span className="text-xs text-slate-500">Click to start chatting</span>
-                                        </div>
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            )}
                         </CommandList>
                     </div>
                 </Command>

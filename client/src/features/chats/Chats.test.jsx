@@ -1,5 +1,5 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, waitFor, fireEvent, act} from '@testing-library/react';
+import {render, screen, waitFor, fireEvent, act, within} from '@testing-library/react';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import Chats from './Chats';
@@ -118,8 +118,8 @@ describe('Role-Scoped Chats Page', () => {
         renderChats();
 
         expect(await screen.findByText('Aspire Care & Order Messaging')).toBeInTheDocument();
-        expect(screen.queryByPlaceholderText('Search for people...')).not.toBeInTheDocument();
-        expect(screen.queryByLabelText('Start new conversation')).not.toBeInTheDocument();
+        expect(screen.queryByPlaceholderText('Search store team...')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Start new staff group')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', {name: /contact support/i})).not.toBeInTheDocument();
 
         const supportButtons = screen.getAllByRole('button', {name: /message aspire care/i});
@@ -470,7 +470,7 @@ describe('Role-Scoped Chats Page', () => {
             if (url === '/users/staff/admins') {
                 return Promise.resolve({data: {data: [{id: 'admin-1', name: 'Support Admin'}]}});
             }
-            if (url === '/users/search') {
+            if (url === '/users/staff/delivery-men') {
                 return Promise.resolve({
                     data: {data: [{id: 'staff-2', name: 'New Draft Target', image: null}]},
                 });
@@ -496,7 +496,8 @@ describe('Role-Scoped Chats Page', () => {
 
         expect(await screen.findByText('Original thread message')).toBeInTheDocument();
 
-        const searchInput = screen.getByPlaceholderText('Search for people...');
+        const searchInput = screen.getByPlaceholderText('Search store team...');
+        fireEvent.focus(searchInput);
         fireEvent.change(searchInput, {target: {value: 'New'}});
         const draftOption = await screen.findByText('New Draft Target');
         fireEvent.click(draftOption);
@@ -554,8 +555,8 @@ describe('Role-Scoped Chats Page', () => {
         renderChats();
 
         expect(await screen.findByText('Delivery Messaging')).toBeInTheDocument();
-        expect(screen.queryByPlaceholderText('Search for people...')).not.toBeInTheDocument();
-        expect(screen.queryByLabelText('Start new conversation')).not.toBeInTheDocument();
+        expect(screen.queryByPlaceholderText('Search store team...')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Start new staff group')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', {name: /message aspire care/i})).not.toBeInTheDocument();
         expect(screen.queryByRole('button', {name: /^support inbox/i})).not.toBeInTheDocument();
 
@@ -570,7 +571,7 @@ describe('Role-Scoped Chats Page', () => {
         expect(mockGet).not.toHaveBeenCalledWith('/users/search', expect.anything());
     });
 
-    it('routes Admin searching a customer directly to their canonical Support ticket without creating a second direct chat', async () => {
+    it('limits Admin My Chats sidebar search strictly to Store Team without exposing customers via /users/search', async () => {
         mockStoreState.user = {
             id: 'admin-1',
             name: 'Support Admin',
@@ -584,26 +585,19 @@ describe('Role-Scoped Chats Page', () => {
             if (url === '/chats/support/inbox') {
                 return Promise.resolve({data: {data: {chats: [], counts: {}, pagination: {}}}});
             }
-            if (url === '/users/search') {
-                return Promise.resolve({data: {data: [{id: 'cust-1', name: 'Alice Customer', image: null}]}});
-            }
-            if (url === '/chats/sup-canonical') {
+            if (url === '/users/staff/admins') {
                 return Promise.resolve({
                     data: {
-                        data: {
-                            id: 'sup-canonical',
-                            type: 'support',
-                            status: 'open',
-                            assignedTo: 'admin-1',
-                            name: 'Alice Customer',
-                            participants: [
-                                {id: 'cust-1', userId: 'cust-1', name: 'Alice Customer', role: 'member'},
-                                {id: 'admin-1', userId: 'admin-1', name: 'Support Admin', role: 'admin'},
-                            ],
-                            messages: [],
-                            pagination: {hasMore: false},
-                        },
+                        data: [
+                            {id: 'admin-1', name: 'Support Admin', image: null},
+                            {id: 'admin-2', name: 'Second Agent', image: null},
+                        ],
                     },
+                });
+            }
+            if (url === '/users/staff/delivery-men') {
+                return Promise.resolve({
+                    data: {data: [{id: 'courier-1', name: 'David Courier', image: null}]},
                 });
             }
             return Promise.resolve({data: {data: []}});
@@ -611,21 +605,225 @@ describe('Role-Scoped Chats Page', () => {
         mockPost.mockResolvedValue({
             data: {
                 data: {
-                    mode: 'support',
-                    chatId: 'sup-canonical',
+                    mode: 'direct_draft',
+                    chatId: null,
+                    receiver: {id: 'courier-1', name: 'David Courier', image: null},
                 },
             },
         });
 
         renderChats();
 
-        const searchInput = await screen.findByPlaceholderText('Search for people...');
-        fireEvent.change(searchInput, {target: {value: 'Alice'}});
-        const customerOption = await screen.findByText('Alice Customer');
-        fireEvent.click(customerOption);
+        const searchInput = await screen.findByPlaceholderText('Search store team...');
+        fireEvent.focus(searchInput);
+
+        expect(await screen.findByText('Second Agent')).toBeInTheDocument();
+        expect(screen.getByText('David Courier')).toBeInTheDocument();
+        expect(mockGet).not.toHaveBeenCalledWith('/users/search', expect.anything());
+
+        fireEvent.change(searchInput, {target: {value: 'David'}});
+        fireEvent.click(await screen.findByText('David Courier'));
 
         await waitFor(() => {
-            expect(mockPost).toHaveBeenCalledWith('/chats/conversations/open', {targetUserId: 'cust-1'});
+            expect(mockPost).toHaveBeenCalledWith('/chats/conversations/open', {targetUserId: 'courier-1'});
         });
+    });
+
+    it('resets avoidUserIds and preSelectedUserIds when opening New staff group after Add Participants on an existing group', async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Support Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+
+        mockGet.mockImplementation((url) => {
+            if (url === '/chats') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            chats: [
+                                {
+                                    id: 'grp-1',
+                                    type: 'group',
+                                    name: 'Ops Team',
+                                    lastMessage: 'Hello',
+                                    lastSent: '2026-12-06T12:00:00Z',
+                                    participants: [
+                                        {id: 'admin-1', userId: 'admin-1', name: 'Support Admin', role: 'admin'},
+                                        {id: 'staff-1', userId: 'staff-1', name: 'Second Agent', role: 'member'},
+                                    ],
+                                },
+                            ],
+                        },
+                    },
+                });
+            }
+            if (url === '/chats/grp-1') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            id: 'grp-1',
+                            type: 'group',
+                            name: 'Ops Team',
+                            participants: [
+                                {id: 'admin-1', userId: 'admin-1', name: 'Support Admin', role: 'admin'},
+                                {id: 'staff-1', userId: 'staff-1', name: 'Second Agent', role: 'member'},
+                            ],
+                            messages: [],
+                            pagination: {hasMore: false},
+                        },
+                    },
+                });
+            }
+            if (url === '/chats/support/inbox') {
+                return Promise.resolve({data: {data: {chats: [], counts: {}, pagination: {}}}});
+            }
+            if (url === '/users/staff/admins') {
+                return Promise.resolve({
+                    data: {
+                        data: [
+                            {id: 'admin-1', name: 'Support Admin'},
+                            {id: 'staff-1', name: 'Second Agent'},
+                        ],
+                    },
+                });
+            }
+            if (url === '/users/staff/delivery-men') {
+                return Promise.resolve({
+                    data: {data: [{id: 'courier-1', name: 'David Courier'}]},
+                });
+            }
+            return Promise.resolve({data: {data: []}});
+        });
+        mockPost.mockResolvedValue({data: {message: 'Group created', data: 'grp-2'}});
+
+        renderChats('/chats/grp-1');
+
+        const addParticipantsBtn = await screen.findByRole('button', {name: /^add$/i});
+        fireEvent.click(addParticipantsBtn);
+
+        let dialog = await screen.findByRole('dialog');
+        expect(await within(dialog).findByText('David Courier')).toBeInTheDocument();
+        expect(within(dialog).queryByText('Second Agent')).not.toBeInTheDocument();
+
+        fireEvent.click(within(dialog).getByRole('button', {name: /cancel/i}));
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByLabelText('Start new staff group'));
+        dialog = await screen.findByRole('dialog');
+
+        expect(await within(dialog).findByText('Second Agent')).toBeInTheDocument();
+        expect(within(dialog).getByText('David Courier')).toBeInTheDocument();
+
+        fireEvent.click(within(dialog).getByText('Second Agent'));
+        fireEvent.click(within(dialog).getByText('David Courier'));
+        fireEvent.click(within(dialog).getByRole('button', {name: /confirm \(2\)/i}));
+
+        await waitFor(() => {
+            expect(mockPost).toHaveBeenCalledWith('/chats/groups', {
+                users: [
+                    {id: 'staff-1', name: 'Second Agent'},
+                    {id: 'courier-1', name: 'David Courier'},
+                ],
+            });
+        });
+        expect(mockPost).not.toHaveBeenCalledWith('/chats/groups/grp-1/participants', expect.anything());
+    });
+
+    it('renders Loading store team... in ChatSearch while team directory is loading', async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Support Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+
+        mockGet.mockImplementation((url) => {
+            if (url === '/chats') {
+                return Promise.resolve({data: {data: {chats: []}}});
+            }
+            if (url === '/chats/support/inbox') {
+                return Promise.resolve({data: {data: {chats: [], counts: {}, pagination: {}}}});
+            }
+            if (url === '/users/staff/admins' || url === '/users/staff/delivery-men') {
+                return new Promise(() => {});
+            }
+            return Promise.resolve({data: {data: []}});
+        });
+
+        renderChats();
+
+        const searchInput = await screen.findByPlaceholderText('Search store team...');
+        fireEvent.focus(searchInput);
+
+        expect(await screen.findByText('Loading store team...')).toBeInTheDocument();
+        expect(screen.queryByText('No team member found')).not.toBeInTheDocument();
+    });
+
+    it('fires /chats/conversations/open only once on mousedown + click and resets UserSelectorDialog loading on group failure', async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Support Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+
+        mockGet.mockImplementation((url) => {
+            if (url === '/chats') {
+                return Promise.resolve({data: {data: {chats: []}}});
+            }
+            if (url === '/chats/support/inbox') {
+                return Promise.resolve({data: {data: {chats: [], counts: {}, pagination: {}}}});
+            }
+            if (url === '/users/staff/admins') {
+                return Promise.resolve({
+                    data: {data: [{id: 'staff-1', name: 'Second Agent'}]},
+                });
+            }
+            if (url === '/users/staff/delivery-men') {
+                return Promise.resolve({
+                    data: {data: [{id: 'courier-1', name: 'David Courier'}]},
+                });
+            }
+            return Promise.resolve({data: {data: []}});
+        });
+
+        let openCalls = 0;
+        mockPost.mockImplementation((url) => {
+            if (url === '/chats/conversations/open') {
+                openCalls += 1;
+                return Promise.resolve({
+                    data: {data: {mode: 'direct_draft', chatId: null, receiver: {id: 'courier-1', name: 'David Courier'}}},
+                });
+            }
+            if (url === '/chats/groups') {
+                return Promise.reject(new Error('Group creation failed'));
+            }
+            return Promise.resolve({data: {data: {}}});
+        });
+
+        renderChats();
+
+        const searchInput = await screen.findByPlaceholderText('Search store team...');
+        fireEvent.focus(searchInput);
+
+        const courierOption = await screen.findByText('David Courier');
+        fireEvent.mouseDown(courierOption);
+        fireEvent.click(courierOption);
+
+        await waitFor(() => {
+            expect(openCalls).toBe(1);
+        });
+
+        fireEvent.click(screen.getByLabelText('Start new staff group'));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(await within(dialog).findByText('Second Agent'));
+        fireEvent.click(within(dialog).getByText('David Courier'));
+        fireEvent.click(within(dialog).getByRole('button', {name: /confirm \(2\)/i}));
+
+        await waitFor(() => {
+            expect(mockPost).toHaveBeenCalledWith('/chats/groups', expect.any(Object));
+        });
+        expect(await within(dialog).findByRole('button', {name: /confirm \(2\)/i})).not.toBeDisabled();
     });
 });

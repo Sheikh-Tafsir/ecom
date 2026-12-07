@@ -38,8 +38,8 @@ const extractIdempotencyKey = (req) => {
 const validateParticipantUuids = (users) => {
     if (!Array.isArray(users)) return;
     for (const u of users) {
-        const targetId = typeof u === 'object' && u ? (u.id || u.userId) : u;
-        if (!targetId || !isValidUuid(String(targetId))) {
+        const targetId = typeof u === 'object' && u ? (u.id ?? u.userId) : u;
+        if (typeof targetId !== 'string' || !targetId.trim() || !isValidUuid(targetId.trim())) {
             throw new RuntimeError(400, 'All participants must have a valid UUID.');
         }
     }
@@ -189,8 +189,8 @@ router.post('/support', AsyncHandler(async (req, res) => {
     const result = await ChatService.openOrReuseSupportChat(
         req.user,
         {
-            orderId: req.body?.orderId || null,
-            customerId: req.body?.customerId || null,
+            orderId: req.body?.orderId ?? null,
+            customerId: req.body?.customerId ?? null,
         },
         req.headers.authorization
     );

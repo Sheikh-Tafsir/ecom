@@ -624,26 +624,74 @@ const seenChatMessage = async (chatId, body, userId) => {
    MANAGEMENT METHODS
 ========================= */
 
-const createGroup = async (body, user) => {
-    if (Array.isArray(user?.permissions) && !isAdminUser(user)) {
-        throw new RuntimeError(403, "Only administrators can create group chats.");
+const extractNormalizedUserTargets = (rawUsers = [], actorUserId = null) => {
+    const seen = new Set();
+    const normalized = [];
+    const actorKey = actorUserId ? String(actorUserId).trim().toLowerCase() : null;
+    for (const u of Array.isArray(rawUsers) ? rawUsers : []) {
+        const rawTargetId = typeof u === 'object' && u ? (u.id ?? u.userId) : u;
+        if (rawTargetId === null || rawTargetId === undefined || rawTargetId === '') continue;
+        if (typeof rawTargetId !== 'string') {
+            throw new RuntimeError(400, 'Each participant user ID must be a string.');
+        }
+        const trimmedId = rawTargetId.trim();
+        if (!trimmedId) continue;
+        const key = trimmedId.toLowerCase();
+        if (actorKey && key === actorKey) continue;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        normalized.push({
+            id: trimmedId,
+            name: typeof u === 'object' && typeof u?.name === 'string' ? u.name : null,
+        });
     }
-    if (!body?.users?.length || body.users.length < 2) {
-        throw new RuntimeError(400, "Need at least 2 users");
+    return normalized;
+};
+
+const validateStaffGroupUsers = async (actorUserId, rawUsers, { minCount = 1, emptyMessage, blockMessage }) => {
+    const targets = extractNormalizedUserTargets(rawUsers, actorUserId);
+    if (targets.length < minCount) {
+        throw new RuntimeError(400, emptyMessage);
     }
 
-    // Block check: creator cannot add users they've blocked (or who blocked them)
-    for (const u of body.users) {
-        const targetUserId = typeof u === 'object' && u ? (u.id || u.userId) : u;
-        if (targetUserId && await BlockService.isBlocked(user.id, targetUserId)) {
-            throw new RuntimeError(403, "Cannot create group — a blocked user is included.");
+    for (const target of targets) {
+        if (await BlockService.isBlocked(actorUserId, target.id)) {
+            throw new RuntimeError(403, blockMessage);
         }
     }
+
+    return Promise.all(
+        targets.map(async (target) => {
+            const access = await MainServerClient.fetchUserAccess(target.id);
+            if (!access || !access.active) {
+                throw new RuntimeError(404, 'One or more selected users were not found or are inactive.');
+            }
+            if (!isStaffPermissions(access.permissions)) {
+                throw new RuntimeError(403, 'Group chats are restricted to store staff (admins and delivery personnel).');
+            }
+            return {
+                id: target.id,
+                name: target.name || access.name || null,
+            };
+        })
+    );
+};
+
+const createGroup = async (body, user) => {
+    if (!isAdminUser(user)) {
+        throw new RuntimeError(403, "Only administrators can create group chats.");
+    }
+
+    const staffUsers = await validateStaffGroupUsers(user.id, body?.users, {
+        minCount: 2,
+        emptyMessage: "Need at least 2 users",
+        blockMessage: "Cannot create group — a blocked user is included.",
+    });
 
     const t = await sequelize.transaction();
 
     try {
-        const name = body.name || buildGroupName(user, body.users);
+        const name = body.name || buildGroupName(user, staffUsers);
 
         const chat = await Chat.create(
             {id: generateUuidV7(), name, type: CHAT_TYPE.GROUP},
@@ -653,10 +701,10 @@ const createGroup = async (body, user) => {
         await ChatParticipant.bulkCreate(
             [
                 {id: generateUuidV7(), chatId: chat.id, userId: user.id, role: CHAT_MEMBER_TYPE.ADMIN},
-                ...body.users.map(u => ({
+                ...staffUsers.map(u => ({
                     id: generateUuidV7(),
                     chatId: chat.id,
-                    userId: typeof u === 'object' && u ? (u.id || u.userId) : u,
+                    userId: u.id,
                     role: CHAT_MEMBER_TYPE.MEMBER,
                 })),
             ],
@@ -677,7 +725,7 @@ const createGroup = async (body, user) => {
 };
 
 const updateGroup = async (body, user) => {
-    if (Array.isArray(user?.permissions) && !isAdminUser(user)) {
+    if (!isAdminUser(user)) {
         throw new RuntimeError(403, "Only administrators can modify group participants.");
     }
     const { chatId, users } = body;
@@ -686,17 +734,11 @@ const updateGroup = async (body, user) => {
         throw new RuntimeError(400, "Chat ID is required");
     }
 
-    if (!users?.length) {
-        throw new RuntimeError(400, "At least one user is required to add");
-    }
-
-    // Block check: updater cannot add users they've blocked (or who blocked them)
-    for (const u of users) {
-        const targetUserId = typeof u === 'object' && u ? (u.id || u.userId) : u;
-        if (targetUserId && await BlockService.isBlocked(user.id, targetUserId)) {
-            throw new RuntimeError(403, "Cannot add a blocked user to the group.");
-        }
-    }
+    const staffUsers = await validateStaffGroupUsers(user.id, users, {
+        minCount: 1,
+        emptyMessage: "At least one user is required to add",
+        blockMessage: "Cannot add a blocked user to the group.",
+    });
 
     const t = await sequelize.transaction();
 
@@ -721,10 +763,10 @@ const updateGroup = async (body, user) => {
         }
 
         await ChatParticipant.bulkCreate(
-            users.map(u => ({
+            staffUsers.map(u => ({
                 id: generateUuidV7(),
                 chatId,
-                userId: typeof u === 'object' && u ? (u.id || u.userId) : u,
+                userId: u.id,
                 role: CHAT_MEMBER_TYPE.MEMBER,
             })),
             {
@@ -835,6 +877,8 @@ const reconcileSupportChatInTx = async (
         if (affected > 0) {
             chat.assignedTo = actorUser.id;
             claimedByAdmin = true;
+        } else if (typeof chat.reload === 'function') {
+            await chat.reload({ transaction: tx });
         }
     }
 
@@ -849,7 +893,7 @@ const reconcileSupportChatInTx = async (
         transaction: tx,
     });
 
-    if (initiatedByAdmin && (!chat.assignedTo || String(chat.assignedTo) === String(actorUser.id))) {
+    if (initiatedByAdmin && chat.assignedTo && String(chat.assignedTo).toLowerCase() === String(actorUser.id).toLowerCase()) {
         const [adminParticipant] = await ChatParticipant.findOrCreate({
             where: { chatId: chat.id, userId: actorUser.id },
             defaults: {
@@ -901,35 +945,56 @@ const openOrReuseSupportChat = async (user, { orderId = null, customerId = null 
         throw new RuntimeError(401, 'Authentication Required');
     }
 
-    const normalizedOrderId = orderId || null;
-    if (normalizedOrderId && !isValidUuid(normalizedOrderId)) {
+    const hasOrderId = orderId !== null && orderId !== undefined && orderId !== '';
+    if (hasOrderId && (typeof orderId !== 'string' || !isValidUuid(orderId))) {
         throw new RuntimeError(400, 'Invalid orderId format');
     }
+    const normalizedOrderId = hasOrderId ? orderId : null;
+
+    const hasCustomerId = customerId !== null && customerId !== undefined && customerId !== '';
+    if (hasCustomerId && (typeof customerId !== 'string' || !isValidUuid(customerId))) {
+        throw new RuntimeError(400, 'Invalid customerId format');
+    }
+    const normalizedCustomerId = hasCustomerId ? customerId : null;
 
     let requesterId = user.id;
-    const initiatedByAdmin = Boolean(customerId && String(customerId) !== String(user.id));
+    const initiatedByAdmin = Boolean(
+        normalizedCustomerId && normalizedCustomerId.toLowerCase() !== String(user.id).toLowerCase()
+    );
 
     if (initiatedByAdmin) {
         if (!isAdminUser(user)) {
             throw new RuntimeError(403, 'Only administrators can open support conversations for a customer.');
         }
-        if (!isValidUuid(String(customerId))) {
-            throw new RuntimeError(400, 'Invalid customerId format');
+        if (!normalizedOrderId) {
+            throw new RuntimeError(403, 'Administrators can only open support conversations linked to an existing customer order.');
         }
-        const targetAccess = await MainServerClient.fetchUserAccess(customerId);
+        const [targetAccess, orderInfo] = await Promise.all([
+            MainServerClient.fetchUserAccess(normalizedCustomerId),
+            MainServerClient.fetchOrderDeliveryParticipants(normalizedOrderId),
+        ]);
         if (!targetAccess || !targetAccess.active) {
             throw new RuntimeError(404, 'Customer account not found or inactive.');
         }
         if (isStaffPermissions(targetAccess.permissions)) {
             throw new RuntimeError(400, 'Staff conversations use direct messaging rather than customer support.');
         }
-        requesterId = customerId;
-    }
-
-    if (normalizedOrderId && !isAdminUser(user)) {
-        const orderInfo = await MainServerClient.fetchOrderDeliveryParticipants(normalizedOrderId);
-        if (!orderInfo || String(orderInfo.customerId) !== String(user.id)) {
-            throw new RuntimeError(403, 'You can only link support requests to your own orders.');
+        if (!orderInfo) {
+            throw new RuntimeError(404, 'Order not found.');
+        }
+        if (String(orderInfo.customerId).toLowerCase() !== normalizedCustomerId.toLowerCase()) {
+            throw new RuntimeError(403, 'Support conversations can only be opened for the customer who placed the order.');
+        }
+        requesterId = normalizedCustomerId;
+    } else {
+        if (isStaffPermissions(user?.permissions)) {
+            throw new RuntimeError(403, 'Store staff cannot open customer support conversations for themselves.');
+        }
+        if (normalizedOrderId) {
+            const orderInfo = await MainServerClient.fetchOrderDeliveryParticipants(normalizedOrderId);
+            if (!orderInfo || String(orderInfo.customerId).toLowerCase() !== String(user.id).toLowerCase()) {
+                throw new RuntimeError(403, 'You can only link support requests to your own orders.');
+            }
         }
     }
 
@@ -950,20 +1015,8 @@ const openOrReuseSupportChat = async (user, { orderId = null, customerId = null 
                 orderId: normalizedOrderId,
             },
             transaction: t,
+            ...(t?.LOCK?.UPDATE ? { lock: t.LOCK.UPDATE } : {}),
         });
-
-        // When an admin reaches out generally, reuse any existing open support thread (e.g. order-linked) before creating a new one
-        if (!chat && initiatedByAdmin && !normalizedOrderId) {
-            chat = await Chat.findOne({
-                where: {
-                    type: CHAT_TYPE.SUPPORT,
-                    status: CHAT_STATUS.OPEN,
-                    createdBy: requesterId,
-                },
-                order: [['lastSent', 'DESC'], ['id', 'DESC']],
-                transaction: t,
-            });
-        }
 
         if (!chat) {
             try {
@@ -1038,6 +1091,14 @@ const openOrReuseSupportChat = async (user, { orderId = null, customerId = null 
         });
     }
 
+    if (!created && claimedByAdmin) {
+        RealtimeService.notifyChatLifecycleUpdated(
+            chat.id,
+            { status: chat.status || CHAT_STATUS.OPEN, assignedTo: chat.assignedTo || null },
+            [requesterId, chat.assignedTo].filter(Boolean)
+        );
+    }
+
     const details = await findDetailsChatById(chat.id, {}, user.id, token, user);
     return { chat: details, created };
 };
@@ -1046,7 +1107,7 @@ const openDirectOrSupportTarget = async (actorUser, targetUserId, token = null) 
     if (!actorUser?.id) {
         throw new RuntimeError(401, 'Authentication Required');
     }
-    if (!targetUserId || !isValidUuid(String(targetUserId))) {
+    if (typeof targetUserId !== 'string' || !isValidUuid(targetUserId)) {
         throw new RuntimeError(400, 'Valid targetUserId is required.');
     }
     if (String(targetUserId) === String(actorUser.id)) {
@@ -1066,19 +1127,12 @@ const openDirectOrSupportTarget = async (actorUser, targetUserId, token = null) 
 
     const targetIsStaff = isStaffPermissions(targetAccess.permissions);
     if (!targetIsStaff) {
-        if (!callerIsAdmin) {
-            throw new RuntimeError(403, 'Delivery partners can only initiate direct conversations with store staff.');
-        }
-        const supportResult = await openOrReuseSupportChat(
-            actorUser,
-            { customerId: targetUserId },
-            token
+        throw new RuntimeError(
+            403,
+            callerIsAdmin
+                ? 'Direct customer outreach from chat search is disabled. Open an order-linked support conversation from Order Details instead.'
+                : 'Delivery partners can only initiate direct conversations with store staff.'
         );
-        return {
-            mode: 'support',
-            chatId: supportResult.chat?.id,
-            chat: supportResult.chat,
-        };
     }
 
     if (await BlockService.isBlocked(actorUser.id, targetUserId)) {

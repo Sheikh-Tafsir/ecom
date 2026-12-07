@@ -78,6 +78,7 @@ export default function OrderDetails() {
         refundMutation,
         handlePayNow,
         handleContactSupport,
+        handleContactCustomer,
         handleOpenDeliveryChat,
     } = useOrderDetails(id);
 
@@ -573,6 +574,24 @@ export default function OrderDetails() {
                                             >
                                                 <MessageCircle className="h-4 w-4 mr-1.5"/>
                                                 {isSupportLoading ? "Opening Chat..." : "Message Aspire Care"}
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    {userIsAdmin && order?.userId && !isOwner && (
+                                        <div className="pt-3 border-t border-slate-100 space-y-2">
+                                            <p className="text-xs text-slate-500">
+                                                Customer: <strong className="text-slate-800">{text(order?.userName, order?.name)}</strong>
+                                            </p>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                disabled={isSupportLoading}
+                                                onClick={handleContactCustomer}
+                                                className="w-full h-10 border-blue-200 text-blue-700 hover:bg-blue-50 text-sm font-medium rounded-lg"
+                                            >
+                                                <MessageCircle className="h-4 w-4 mr-2"/>
+                                                {isSupportLoading ? "Opening Support Ticket..." : "Contact Customer"}
                                             </Button>
                                         </div>
                                     )}

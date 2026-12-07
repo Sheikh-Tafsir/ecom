@@ -631,7 +631,7 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
         assert.strictEqual(adminDeliveryOpenRes.status, 403);
     });
 
-    it('enables bidirectional Admin <-> Delivery direct chats while blocking Courier -> Customer DMs and routing Admin -> Customer to canonical Support ticket', async () => {
+    it('enables bidirectional Admin <-> Delivery direct chats and staff-only groups while blocking cold Admin/Courier -> Customer outreach outside Order Details', async () => {
         // Courier cannot initiate a DM with a customer
         const courierCustomerOpen = await request(app)
             .post('/chats/conversations/open')
@@ -675,51 +675,96 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
             .send({ content: 'Call dispatch extension 102' });
         assert.strictEqual(adminReplyRes.status, 201);
 
-        // Customer opens unassigned Aspire Care ticket -> Admin selecting customer in search reuses & claims THAT support ticket (no 2nd DM chat)
-        const custSupportRes = await request(app)
-            .post('/chats/support')
-            .set('Authorization', `Bearer ${customerToken}`)
-            .send({});
-        assert.strictEqual(custSupportRes.status, 201);
-        const canonicalSupportId = custSupportRes.body.data.id;
-
-        const adminResolveCust = await request(app)
+        // Admins CANNOT cold-open or cold-DM customers outside Order Details
+        const adminColdOpenCust = await request(app)
             .post('/chats/conversations/open')
             .set('Authorization', `Bearer ${adminAToken}`)
             .send({ targetUserId: customerId });
-        assert.strictEqual(adminResolveCust.status, 200);
-        assert.strictEqual(adminResolveCust.body.data.mode, 'support');
-        assert.strictEqual(adminResolveCust.body.data.chatId, canonicalSupportId);
-        assert.strictEqual(chatsStore.get(canonicalSupportId).assignedTo, adminAId);
+        assert.strictEqual(adminColdOpenCust.status, 403);
 
-        // Another admin cannot steal/split a claimed support conversation via receiverId outreach
-        const adminBSplitAttempt = await request(app)
-            .post('/chats/messages')
-            .set('Authorization', `Bearer ${adminBToken}`)
-            .send({ receiverId: customerId, content: 'Trying to create 2nd chat' });
-        assert.strictEqual(adminBSplitAttempt.status, 403);
-
-        // Admin messaging a customer who has NO open support ticket creates ONE claimed support ticket (never a direct DM)
-        const adminProactiveMsg = await request(app)
+        const adminColdSendMsg = await request(app)
             .post('/chats/messages')
             .set('Authorization', `Bearer ${adminAToken}`)
-            .send({ receiverId: strangerId, content: 'Order verification required' });
-        assert.strictEqual(adminProactiveMsg.status, 201);
-        const proactiveChatId = adminProactiveMsg.body.data.chatId;
-        assert.strictEqual(chatsStore.get(proactiveChatId).type, 'support');
-        assert.strictEqual(chatsStore.get(proactiveChatId).assignedTo, adminAId);
+            .send({ receiverId: strangerId, content: 'Unsolicited cold ping' });
+        assert.strictEqual(adminColdSendMsg.status, 403);
 
-        // When stranger later clicks Aspire Care, they land in that SAME support ticket
-        const strangerSupportOpen = await request(app)
+        const adminOrderlessSupport = await request(app)
             .post('/chats/support')
-            .set('Authorization', `Bearer ${strangerToken}`)
-            .send({});
-        assert.strictEqual(strangerSupportOpen.status, 200);
-        assert.strictEqual(strangerSupportOpen.body.data.id, proactiveChatId);
-        assert.strictEqual(
-            Array.from(chatsStore.values()).filter((c) => c.type === 'direct' && [customerId, strangerId].includes(c.createdBy)).length,
-            0
-        );
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ customerId: strangerId });
+        assert.strictEqual(adminOrderlessSupport.status, 403);
+
+        const adminMissingCustomerId = await request(app)
+            .post('/chats/support')
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ orderId });
+        assert.strictEqual(adminMissingCustomerId.status, 403);
+
+        // Admin cannot pass a mismatched customerId for an order belonging to customerId
+        const adminMismatchedOrderSupport = await request(app)
+            .post('/chats/support')
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ orderId, customerId: strangerId });
+        assert.strictEqual(adminMismatchedOrderSupport.status, 403);
+
+        // Admin CAN contact a customer explicitly via Order Details ({ orderId, customerId })
+        const adminOrderSupportRes = await request(app)
+            .post('/chats/support')
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ orderId, customerId });
+        assert.strictEqual(adminOrderSupportRes.status, 201);
+        const orderSupportId = adminOrderSupportRes.body.data.id;
+        assert.strictEqual(chatsStore.get(orderSupportId).type, 'support');
+        assert.strictEqual(chatsStore.get(orderSupportId).orderId, orderId);
+        assert.strictEqual(chatsStore.get(orderSupportId).createdBy, customerId);
+        assert.strictEqual(chatsStore.get(orderSupportId).assignedTo, adminAId);
+
+        const adminOrderMsg = await request(app)
+            .post(`/chats/${orderSupportId}/messages`)
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ content: 'Confirming delivery address for your order' });
+        assert.strictEqual(adminOrderMsg.status, 201);
+
+        // Another admin cannot steal/reply inside that order support ticket without reassignment
+        const adminBSupportAttempt = await request(app)
+            .post(`/chats/${orderSupportId}/messages`)
+            .set('Authorization', `Bearer ${adminBToken}`)
+            .send({ content: 'Interfering reply' });
+        assert.strictEqual(adminBSupportAttempt.status, 403);
+
+        // Customer clicking Contact Support on the SAME order lands in that exact order support ticket
+        const customerOrderSupportRes = await request(app)
+            .post('/chats/support')
+            .set('Authorization', `Bearer ${customerToken}`)
+            .send({ orderId });
+        assert.strictEqual(customerOrderSupportRes.status, 200);
+        assert.strictEqual(customerOrderSupportRes.body.data.id, orderSupportId);
+
+        // Group chats are strictly Store Staff only: creating or updating with a customer returns 403
+        const groupWithCustomerRes = await request(app)
+            .post('/chats/groups')
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ users: [{ id: courier1Id }, { id: customerId }] });
+        assert.strictEqual(groupWithCustomerRes.status, 403);
+
+        const staffGroupRes = await request(app)
+            .post('/chats/groups')
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ users: [{ id: adminBId }, { id: courier1Id }] });
+        assert.strictEqual(staffGroupRes.status, 201);
+        const groupId = staffGroupRes.body.data;
+
+        const addCustomerToGroupRes = await request(app)
+            .post(`/chats/groups/${groupId}/participants`)
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ users: [{ id: customerId }] });
+        assert.strictEqual(addCustomerToGroupRes.status, 403);
+
+        const addCourierToGroupRes = await request(app)
+            .post(`/chats/groups/${groupId}/participants`)
+            .set('Authorization', `Bearer ${adminAToken}`)
+            .send({ users: [{ id: courier2Id }] });
+        assert.strictEqual(addCourierToGroupRes.status, 200);
     });
 
     it('validates chat filters/cursors/lastSeen (400), scopes ConversationEvents to admins (latest 30 DESC), and avoids self-kick on reassign', async () => {
@@ -818,8 +863,22 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
                 .send({ assigneeId: adminAId });
             assert.strictEqual(thirdPartyReassignRes.status, 200);
             assert.strictEqual(revokedEmissions.some((e) => e.room === `user_${adminBId}`), true);
-        } finally {
+            // Admin cannot open self-support or pass non-string customerId array
+            const staffSelfSupport = await request(app)
+                .post('/chats/support')
+                .set('Authorization', `Bearer ${adminAToken}`)
+                .send({});
+            assert.strictEqual(staffSelfSupport.status, 403);
+
+            const arrayCustomerRes = await request(app)
+                .post('/chats/support')
+                .set('Authorization', `Bearer ${adminAToken}`)
+                .send({ customerId: [customerId] });
+            assert.strictEqual(arrayCustomerRes.status, 400);
+
             await new Promise((resolve) => io.close(resolve));
+        } finally {
+            // already closed above
         }
     });
 });

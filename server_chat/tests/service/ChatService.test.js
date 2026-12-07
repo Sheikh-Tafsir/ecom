@@ -147,8 +147,54 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
 
     it('createGroup rejects if fewer than 2 users are provided', async () => {
         await assert.rejects(
-            async () => ChatService.createGroup({ users: [{ id: 'user-2' }] }, { id: 'user-1' }),
+            async () => ChatService.createGroup({ users: [{ id: 'user-2' }] }, { id: 'user-1', permissions: ['admin:access'] }),
             /Need at least 2 users/
+        );
+    });
+
+    it('createGroup rejects missing permissions, non-string target IDs, and case-insensitive duplicates', async () => {
+        await assert.rejects(
+            async () => ChatService.createGroup({ users: [{ id: 'user-2' }, { id: 'user-3' }] }, { id: 'user-1' }),
+            /Only administrators can create group chats/
+        );
+
+        await assert.rejects(
+            async () => ChatService.createGroup(
+                { users: [{ id: ['user-2'] }, { id: 'user-3' }] },
+                { id: 'user-1', permissions: ['admin:access'] }
+            ),
+            /must be a string/
+        );
+
+        await assert.rejects(
+            async () => ChatService.createGroup(
+                {
+                    users: [
+                        { id: '018f4a3e-62b1-7890-a234-1000000000AA' },
+                        { id: '018f4a3e-62b1-7890-a234-1000000000aa' },
+                    ],
+                },
+                { id: 'user-1', permissions: ['admin:access'] }
+            ),
+            /Need at least 2 users/
+        );
+    });
+
+    it('openOrReuseSupportChat rejects non-string customerId and staff self-support', async () => {
+        await assert.rejects(
+            async () => ChatService.openOrReuseSupportChat(
+                { id: '018f4a3e-62b1-7890-a234-200000000001', permissions: ['admin:access'] },
+                { customerId: ['018f4a3e-62b1-7890-a234-100000000001'] }
+            ),
+            /Invalid customerId format/
+        );
+
+        await assert.rejects(
+            async () => ChatService.openOrReuseSupportChat(
+                { id: '018f4a3e-62b1-7890-a234-200000000001', permissions: ['admin:access'] },
+                {}
+            ),
+            /Store staff cannot open customer support conversations for themselves/
         );
     });
 
@@ -160,7 +206,7 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             await assert.rejects(
                 async () => ChatService.createGroup(
                     { users: [{ id: 'user-2' }, { id: 'user-blocked' }] },
-                    { id: 'user-1' }
+                    { id: 'user-1', permissions: ['admin:access'] }
                 ),
                 /Cannot create group — a blocked user is included/
             );
@@ -177,7 +223,7 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             await assert.rejects(
                 async () => ChatService.updateGroup(
                     { chatId: 'chat-1', users: [{ id: 'user-blocked' }] },
-                    { id: 'user-1' }
+                    { id: 'user-1', permissions: ['admin:access'] }
                 ),
                 /Cannot add a blocked user to the group/
             );
@@ -232,9 +278,10 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
         assert.strictEqual(ChatService.isValidIsoTimestamp(null), false);
     });
 
-    it('createGroup extracts userId from objects or strings, passes ignoreDuplicates, and buildGroupName is null-safe', async () => {
+    it('createGroup extracts userId from objects or strings, passes ignoreDuplicates, enforces staff roles, and buildGroupName is null-safe', async () => {
         const origTx = sequelize.transaction;
         const origIsBlocked = BlockService.isBlocked;
+        const origFetchAccess = MainServerClient.fetchUserAccess;
         const origChatCreate = Chat.create;
         const origBulkCreate = ChatParticipant.bulkCreate;
 
@@ -243,6 +290,14 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
 
         sequelize.transaction = async () => ({ commit: async () => {}, rollback: async () => {} });
         BlockService.isBlocked = async () => false;
+        MainServerClient.fetchUserAccess = async (uid) => ({
+            id: uid,
+            name: uid === '018f4a3e-62b1-7890-a234-56789abcdef2' ? 'Staff Two' : 'Courier Three',
+            active: true,
+            permissions: uid === '018f4a3e-62b1-7890-a234-56789abcdef2'
+                ? ['admin:access']
+                : ['delivery_man:access'],
+        });
         Chat.create = async (data) => ({ ...data });
         ChatParticipant.bulkCreate = async (rows, opts) => {
             capturedRows = rows;
@@ -269,18 +324,66 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
         } finally {
             sequelize.transaction = origTx;
             BlockService.isBlocked = origIsBlocked;
+            MainServerClient.fetchUserAccess = origFetchAccess;
             Chat.create = origChatCreate;
             ChatParticipant.bulkCreate = origBulkCreate;
+        }
+    });
+
+    it('createGroup and updateGroup reject customers, inactive accounts, and duplicate/self-only lists', async () => {
+        const origIsBlocked = BlockService.isBlocked;
+        const origFetchAccess = MainServerClient.fetchUserAccess;
+
+        const adminActor = { id: 'admin-1', permissions: ['admin:access'] };
+        BlockService.isBlocked = async () => false;
+        MainServerClient.fetchUserAccess = async (uid) => {
+            if (uid === 'cust-1') {
+                return { id: 'cust-1', name: 'Customer', active: true, permissions: ['user:access'] };
+            }
+            if (uid === 'inactive-1') {
+                return { id: 'inactive-1', name: 'Banned Staff', active: false, permissions: ['delivery_man:access'] };
+            }
+            if (uid === 'staff-1' || uid === 'staff-2') {
+                return { id: uid, name: uid, active: true, permissions: ['delivery_man:access'] };
+            }
+            return null;
+        };
+
+        try {
+            await assert.rejects(
+                async () => ChatService.createGroup({ users: ['admin-1', 'staff-1', { id: 'staff-1' }] }, adminActor),
+                /Need at least 2 users/
+            );
+
+            await assert.rejects(
+                async () => ChatService.createGroup({ users: ['staff-1', 'cust-1'] }, adminActor),
+                (err) => err.status === 403 && /store staff/i.test(err.message)
+            );
+
+            await assert.rejects(
+                async () => ChatService.createGroup({ users: ['staff-1', 'inactive-1'] }, adminActor),
+                (err) => err.status === 404
+            );
+
+            await assert.rejects(
+                async () => ChatService.updateGroup({ chatId: 'chat-1', users: ['cust-1'] }, adminActor),
+                (err) => err.status === 403 && /store staff/i.test(err.message)
+            );
+        } finally {
+            BlockService.isBlocked = origIsBlocked;
+            MainServerClient.fetchUserAccess = origFetchAccess;
         }
     });
 
     it('openOrReuseSupportChat recovers from unique constraint race using fresh locked retryTx and reconciles atomically', async () => {
         const customerId = '018f4a3e-62b1-7890-a234-100000000001';
         const adminId = '018f4a3e-62b1-7890-a234-200000000001';
+        const orderId = '018f4a3e-62b1-7890-a234-400000000001';
         const chatId = '018f4a3e-62b1-7890-a234-900000000001';
 
         const origTx = sequelize.transaction;
         const origFetchAccess = MainServerClient.fetchUserAccess;
+        const origFetchOrderParticipants = MainServerClient.fetchOrderDeliveryParticipants;
         const origChatFindOne = Chat.findOne;
         const origChatCreate = Chat.create;
         const origChatUpdate = Chat.update;
@@ -306,7 +409,7 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             status: 'open',
             createdBy: customerId,
             assignedTo: null,
-            orderId: null,
+            orderId,
             Participants: [{ userId: customerId, role: 'member' }],
             get: function () { return this; },
         };
@@ -322,9 +425,18 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             };
         };
         MainServerClient.fetchUserAccess = async () => ({ id: customerId, active: true, permissions: [] });
+        MainServerClient.fetchOrderDeliveryParticipants = async () => ({
+            orderId,
+            customerId,
+            customerName: 'Customer',
+            deliveryManId: null,
+            deliveryManName: null,
+            status: 'ACCEPTED',
+            deliveryChatClosed: false,
+        });
         Chat.findOne = async (opts) => {
             findOneCall += 1;
-            if (findOneCall <= 2) return null;
+            if (findOneCall === 1) return null;
             retryFindOneOpts.push(opts);
             return existingChatRecord;
         };
@@ -357,7 +469,7 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
         try {
             const res = await ChatService.openOrReuseSupportChat(
                 { id: adminId, name: 'Admin', permissions: ['admin:access'] },
-                { customerId }
+                { orderId, customerId }
             );
             assert.strictEqual(res.created, false);
             assert.strictEqual(res.chat.assignedTo, adminId);
@@ -372,6 +484,7 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
         } finally {
             sequelize.transaction = origTx;
             MainServerClient.fetchUserAccess = origFetchAccess;
+            MainServerClient.fetchOrderDeliveryParticipants = origFetchOrderParticipants;
             Chat.findOne = origChatFindOne;
             Chat.create = origChatCreate;
             Chat.update = origChatUpdate;

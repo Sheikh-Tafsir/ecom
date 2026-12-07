@@ -1,3 +1,4 @@
+import {useMemo} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate} from 'react-router-dom';
 import {AuthenticatedAxios} from '@/services/http/Axios.js';
@@ -5,6 +6,7 @@ import {queryKeys} from '@/services/reactQuery/queryKeys';
 import {toastify} from '@/common/toastify.js';
 import {TOAST_TYPE} from '@/constants/app.constants';
 import {extractApiErrorMessage} from '@/utils/ErrorUtils';
+import {useDeliveryMen} from '@/features/order/hooks/useOrders';
 
 const getErrorMessage = (err, fallback) => extractApiErrorMessage(err, fallback);
 
@@ -30,6 +32,40 @@ export const useAdminStaff = ({enabled = true} = {}) =>
         },
     });
 
+/**
+ * Returns the deduplicated Store Team directory (active admins + delivery personnel),
+ * optionally excluding the current user ID.
+ */
+export const useStoreTeamDirectory = ({enabled = true, excludeUserId = null} = {}) => {
+    const {data: adminStaff = [], isLoading: isAdminsLoading} = useAdminStaff({enabled});
+    const {data: deliveryStaff = [], isLoading: isDeliveryLoading} = useDeliveryMen({enabled});
+
+    const teamDirectory = useMemo(() => {
+        if (!enabled) return [];
+        const byId = new Map();
+        const excludedKey = excludeUserId != null ? String(excludeUserId) : null;
+
+        adminStaff.forEach((staff) => {
+            if (staff?.id && String(staff.id) !== excludedKey) {
+                byId.set(String(staff.id), {...staff, roleLabel: 'Admin'});
+            }
+        });
+        deliveryStaff.forEach((courier) => {
+            if (courier?.id && String(courier.id) !== excludedKey && !byId.has(String(courier.id))) {
+                byId.set(String(courier.id), {...courier, roleLabel: 'Courier'});
+            }
+        });
+        return Array.from(byId.values());
+    }, [enabled, excludeUserId, adminStaff, deliveryStaff]);
+
+    return {
+        adminStaff,
+        deliveryStaff,
+        teamDirectory,
+        isLoading: isAdminsLoading || isDeliveryLoading,
+    };
+};
+
 export const useOpenSupportChat = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -43,6 +79,9 @@ export const useOpenSupportChat = () => {
             await Promise.all([
                 queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
                 queryClient.invalidateQueries({queryKey: ['chats', 'support-inbox']}),
+                ...(chat?.id
+                    ? [queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(chat.id)})]
+                    : []),
             ]);
             if (chat?.id) {
                 navigate(`/chats/${chat.id}`);
@@ -136,20 +175,10 @@ export const useSupportWorkflowActions = (chatId) => {
 };
 
 export const useResolveTargetConversation = () => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: async (targetUserId) => {
             const response = await AuthenticatedAxios.post('/chats/conversations/open', {targetUserId});
             return response.data?.data;
-        },
-        onSuccess: async (data) => {
-            if (data?.mode === 'support') {
-                await Promise.all([
-                    queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
-                    queryClient.invalidateQueries({queryKey: ['chats', 'support-inbox']}),
-                ]);
-            }
         },
         onError: (err) => {
             toastify(TOAST_TYPE.ERROR, getErrorMessage(err, 'Failed to open conversation'));

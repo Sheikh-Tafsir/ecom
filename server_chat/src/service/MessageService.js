@@ -10,7 +10,6 @@ const {
     findOrCreateDirectChat,
     findChatParticipantsByChatId,
     getChatMetadata,
-    openOrReuseSupportChat,
 } = require('./ChatService');
 const MainServerClient = require('./MainServerClient');
 const BlockService = require('./BlockService');
@@ -212,17 +211,14 @@ const processAndSendMessage = async (user, body, io = null) => {
 
         const targetIsStaff = isStaffPermissions(targetAccess.permissions);
         if (!targetIsStaff) {
-            if (!callerIsAdmin) {
-                throw new RuntimeError(403, "Delivery partners can only initiate direct conversations with store staff.");
-            }
-            const supportResult = await openOrReuseSupportChat(user, { customerId: receiverId });
-            const resolvedSupport = supportResult.chat;
-            if (resolvedSupport.assignedTo && String(resolvedSupport.assignedTo) !== String(userId)) {
-                throw new RuntimeError(403, "This customer already has an open support conversation assigned to another agent.");
-            }
-            effectiveChatId = resolvedSupport.id;
-            chatMeta = resolvedSupport;
-        } else if (await BlockService.isBlocked(userId, receiverId)) {
+            throw new RuntimeError(
+                403,
+                callerIsAdmin
+                    ? "Direct customer messaging without an order-linked support conversation is disabled."
+                    : "Delivery partners can only initiate direct conversations with store staff."
+            );
+        }
+        if (await BlockService.isBlocked(userId, receiverId)) {
             throw new RuntimeError(403, "Cannot send message — user is blocked.");
         }
     }
