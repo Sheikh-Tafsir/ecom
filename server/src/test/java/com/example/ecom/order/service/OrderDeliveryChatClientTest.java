@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withBadRequest;
@@ -39,6 +40,7 @@ class OrderDeliveryChatClientTest {
 
         User courier = new User();
         courier.setId(UUID.randomUUID());
+        courier.setName("Courier Alex");
 
         Order order = new Order();
         order.setId(UUID.randomUUID());
@@ -56,11 +58,13 @@ class OrderDeliveryChatClientTest {
         server.expect(once(), requestTo(CHAT_URL + "/chats/internal/delivery/sync"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-Internal-Service-Key", INTERNAL_KEY))
+                .andExpect(jsonPath("$.deliveryManName").value("Courier Alex"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
         server.expect(once(), requestTo(CHAT_URL + "/chats/internal/delivery/sync"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-Internal-Service-Key", INTERNAL_KEY))
+                .andExpect(jsonPath("$.deliveryManName").value("Courier Alex"))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         AtomicInteger executorInvocations = new AtomicInteger();

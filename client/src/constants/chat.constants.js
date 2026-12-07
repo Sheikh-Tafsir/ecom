@@ -18,4 +18,5 @@ export const CHAT_MEMBER_TYPE = Object.freeze({
 export const CONTENT_TYPE = Object.freeze({
     TEXT: "text",
     IMAGE: "image",
+    SYSTEM: "system",
 });

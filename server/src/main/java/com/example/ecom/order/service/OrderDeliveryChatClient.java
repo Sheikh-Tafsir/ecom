@@ -78,6 +78,7 @@ public class OrderDeliveryChatClient {
         }
         UUID customerId = order.getUser() != null ? order.getUser().getId() : null;
         UUID deliveryManId = order.getDeliveryMan() != null ? order.getDeliveryMan().getId() : null;
+        String deliveryManName = order.getDeliveryMan() != null ? order.getDeliveryMan().getName() : null;
         boolean closed = order.getStatus() != null && order.getStatus().isDeliveryChatClosedStatus();
 
         if (deliveryManId == null && previousDeliveryManId == null && !closed) {
@@ -88,6 +89,7 @@ public class OrderDeliveryChatClient {
                 order.getId(),
                 customerId,
                 deliveryManId,
+                deliveryManName,
                 previousDeliveryManId,
                 order.getStatus(),
                 closed,

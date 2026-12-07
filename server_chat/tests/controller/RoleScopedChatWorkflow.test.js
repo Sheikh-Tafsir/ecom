@@ -516,7 +516,7 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
                 .set('Authorization', `Bearer ${strangerToken}`);
             assert.strictEqual(forbiddenRes.status, 403);
 
-            // Customer opens order delivery chat -> includes (customer, courier1)
+            // Customer opens order delivery chat -> includes (customer, courier1) & initial system message
             const openRes = await request(app)
                 .post(`/chats/delivery/order/${orderId}`)
                 .set('Authorization', `Bearer ${customerToken}`);
@@ -524,6 +524,16 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
             const deliveryChatId = openRes.body.data.id;
             assert.strictEqual(openRes.body.data.type, 'delivery');
             assert.strictEqual(openRes.body.data.orderId, orderId);
+            assert.ok(
+                messagesStore.some(
+                    (m) =>
+                        m.chatId === deliveryChatId &&
+                        m.contentType === 'system' &&
+                        m.senderId === null &&
+                        m.content.includes('Courier One') &&
+                        m.content.includes(`/orders/${orderId}`)
+                )
+            );
 
             // Courier 1 can message before reassignment
             const msgRes = await request(app)
@@ -548,6 +558,16 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
                 });
             assert.strictEqual(reassignSyncRes.status, 200);
             assert.strictEqual(reassignSyncRes.body.data.assignedTo, courier2Id);
+            assert.ok(
+                messagesStore.some(
+                    (m) =>
+                        m.chatId === deliveryChatId &&
+                        m.contentType === 'system' &&
+                        m.senderId === null &&
+                        m.content.includes('Courier Two') &&
+                        m.content.includes(`/orders/${orderId}`)
+                )
+            );
 
             // Courier 1 lost DB participant access and was kicked from chat room via Socket.IO
             const oldCourierSend = await request(app)
@@ -572,6 +592,16 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
                 });
             assert.strictEqual(closeSyncRes.status, 200);
             assert.strictEqual(closeSyncRes.body.data.status, 'closed');
+            assert.ok(
+                messagesStore.some(
+                    (m) =>
+                        m.chatId === deliveryChatId &&
+                        m.contentType === 'system' &&
+                        m.senderId === null &&
+                        m.content.toLowerCase().includes('closed') &&
+                        m.content.includes(`/orders/${orderId}`)
+                )
+            );
 
             const customerAfterClose = await request(app)
                 .post(`/chats/${deliveryChatId}/messages`)
@@ -584,8 +614,22 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
                 .delete(`/chats/${deliveryChatId}`)
                 .set('Authorization', `Bearer ${customerToken}`);
             assert.strictEqual(deleteDeliveryRes.status, 403);
-        } finally {
+            // Admin cannot open self-support or pass non-string customerId array
+            const staffSelfSupport = await request(app)
+                .post('/chats/support')
+                .set('Authorization', `Bearer ${adminAToken}`)
+                .send({});
+            assert.strictEqual(staffSelfSupport.status, 403);
+
+            const arrayCustomerRes = await request(app)
+                .post('/chats/support')
+                .set('Authorization', `Bearer ${adminAToken}`)
+                .send({ customerId: [customerId] });
+            assert.strictEqual(arrayCustomerRes.status, 400);
+
             await new Promise((resolve) => io.close(resolve));
+        } finally {
+            // already closed above
         }
     });
 

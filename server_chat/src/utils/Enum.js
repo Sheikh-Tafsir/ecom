@@ -1,6 +1,7 @@
 const CONTENT_TYPE = Object.freeze({
     TEXT: "text",
     IMAGE: "image",
+    SYSTEM: "system",
 });
 
 const CHAT_TYPE = Object.freeze({

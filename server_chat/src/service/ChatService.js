@@ -1,6 +1,6 @@
 const {Op, Sequelize} = require('sequelize');
 const sequelize = require('../config/SequelizeConfig');
-const {Chat, ChatParticipant, Message, ConversationEvent} = require('../model');
+const {Chat, ChatParticipant, Message, MessageReceipt, ConversationEvent} = require('../model');
 const UserService = require('./UserService');
 const BlockService = require('./BlockService');
 const MainServerClient = require('./MainServerClient');
@@ -11,6 +11,7 @@ const {
     CHAT_TYPE,
     CHAT_STATUS,
     CHAT_MEMBER_TYPE,
+    CONTENT_TYPE,
     CONVERSATION_EVENT_TYPE,
     Permission,
 } = require('../utils/Enum');
@@ -1566,9 +1567,88 @@ const reopenSupportChat = async (chatId, adminUser, token = null) => {
    ORDER DELIVERY CHAT (STAGE 2)
 ========================= */
 
+const sanitizePlainLabel = (value) =>
+    typeof value === 'string'
+        ? value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim()
+        : '';
+
+const appendSystemMessageInTx = async (
+    chat,
+    content,
+    participantIds = [],
+    { incrementUnread = true, tx } = {}
+) => {
+    const sanitizedContent = String(content || '').trim();
+    if (!sanitizedContent || !chat?.id) {
+        return null;
+    }
+
+    const now = new Date();
+    const message = await Message.create(
+        {
+            id: generateUuidV7(),
+            chatId: chat.id,
+            senderId: null,
+            content: sanitizedContent,
+            contentType: CONTENT_TYPE.SYSTEM,
+            clientId: null,
+        },
+        { transaction: tx }
+    );
+
+    await chat.update(
+        {
+            lastSent: now,
+            lastMessage: sanitizedContent,
+            lastSenderId: null,
+        },
+        { transaction: tx }
+    );
+
+    const uniqueParticipantIds = Array.from(
+        new Set((participantIds || []).filter(Boolean).map(String))
+    );
+
+    if (uniqueParticipantIds.length > 0 && MessageReceipt && typeof MessageReceipt.bulkCreate === 'function') {
+        const receipts = uniqueParticipantIds.map((uid) => ({
+            id: generateUuidV7(),
+            messageId: message.id,
+            userId: uid,
+            deliveredAt: now,
+            readAt: null,
+        }));
+        await MessageReceipt.bulkCreate(receipts, {
+            ignoreDuplicates: true,
+            transaction: tx,
+        });
+    }
+
+    if (incrementUnread && uniqueParticipantIds.length > 0 && ChatParticipant && typeof ChatParticipant.increment === 'function') {
+        await ChatParticipant.increment(
+            { unreadMessage: 1 },
+            {
+                where: {
+                    chatId: chat.id,
+                    userId: { [Op.in]: uniqueParticipantIds },
+                },
+                transaction: tx,
+            }
+        );
+    }
+
+    const plainMessage = typeof message.toJSON === 'function' ? message.toJSON() : { ...message };
+    return {
+        messageData: {
+            ...plainMessage,
+            createdAt: plainMessage.createdAt || now,
+        },
+        participantIds: uniqueParticipantIds,
+    };
+};
+
 const reconcileExistingDeliveryChatInTx = async (
     chat,
-    { orderId = null, customerId = null, deliveryManId = null, previousDeliveryManId = null, closed = false, actorId = null },
+    { orderId = null, customerId = null, deliveryManId = null, deliveryManName = null, previousDeliveryManId = null, closed = false, actorId = null },
     tx
 ) => {
     const resolvedOrderId = orderId || chat.orderId;
@@ -1640,6 +1720,12 @@ const reconcileExistingDeliveryChatInTx = async (
 
     await chat.update(updates, { transaction: tx });
 
+    const finalStatus = updates.status || chat.status;
+    const notifyUserIds = [ownerId, finalAssignedTo].filter(Boolean);
+    const courierLabel = sanitizePlainLabel(deliveryManName) || 'A delivery partner';
+    const orderLink = `/orders/${resolvedOrderId}`;
+    const systemMessages = [];
+
     if (prevCourierChanged) {
         await appendConversationEvent(
             chat.id,
@@ -1651,6 +1737,21 @@ const reconcileExistingDeliveryChatInTx = async (
             },
             tx
         );
+        const reassignedMsg = await appendSystemMessageInTx(
+            chat,
+            `Order delivery reassigned to ${courierLabel}. View order details at ${orderLink}`,
+            notifyUserIds,
+            { incrementUnread: !closed, tx }
+        );
+        if (reassignedMsg) systemMessages.push(reassignedMsg);
+    } else if (!previousAssignedTo && finalAssignedTo && !closed && !wasAlreadyClosed) {
+        const assignedMsg = await appendSystemMessageInTx(
+            chat,
+            `${courierLabel} has been assigned to deliver your order. View order details at ${orderLink}`,
+            notifyUserIds,
+            { incrementUnread: true, tx }
+        );
+        if (assignedMsg) systemMessages.push(assignedMsg);
     }
 
     if (closed && !wasAlreadyClosed) {
@@ -1660,16 +1761,21 @@ const reconcileExistingDeliveryChatInTx = async (
             { actorId, metadata: { orderId: resolvedOrderId } },
             tx
         );
+        const closedMsg = await appendSystemMessageInTx(
+            chat,
+            `Order delivery chat closed. View your order details at ${orderLink}`,
+            notifyUserIds,
+            { incrementUnread: false, tx }
+        );
+        if (closedMsg) systemMessages.push(closedMsg);
     }
-
-    const finalStatus = updates.status || chat.status;
-    const notifyUserIds = [ownerId, finalAssignedTo].filter(Boolean);
 
     return {
         revokedUserIds,
         notifyUserIds,
         finalStatus,
         finalAssignedTo,
+        systemMessages,
     };
 };
 
@@ -1677,12 +1783,26 @@ const syncDeliveryChat = async ({
     orderId,
     customerId = null,
     deliveryManId = null,
+    deliveryManName = null,
     previousDeliveryManId = null,
     closed = false,
     actorId = null,
 }) => {
     if (!orderId || !isValidUuid(orderId)) {
         throw new RuntimeError(400, 'Valid orderId is required.');
+    }
+
+    let resolvedDeliveryManName = sanitizePlainLabel(deliveryManName);
+    if (deliveryManId && !closed && !resolvedDeliveryManName) {
+        try {
+            const usersMap = await UserService.getUsersBatch([deliveryManId]);
+            const hydratedName = new Map(Object.entries(usersMap || {})).get(String(deliveryManId))?.name;
+            if (hydratedName && hydratedName !== 'User') {
+                resolvedDeliveryManName = sanitizePlainLabel(hydratedName);
+            }
+        } catch {
+            // Best-effort lookup; fall back to generic label
+        }
     }
 
     const t = await sequelize.transaction();
@@ -1694,6 +1814,7 @@ const syncDeliveryChat = async ({
     let notifyUserIds = [];
     let finalStatus = closed ? CHAT_STATUS.CLOSED : CHAT_STATUS.OPEN;
     let finalAssignedTo = deliveryManId || null;
+    let systemMessages = [];
 
     try {
         chat = await Chat.findOne({
@@ -1738,6 +1859,14 @@ const syncDeliveryChat = async ({
                     t
                 );
                 notifyUserIds = [customerId, deliveryManId];
+                const courierLabel = resolvedDeliveryManName || 'A delivery partner';
+                const assignedMsg = await appendSystemMessageInTx(
+                    chat,
+                    `${courierLabel} has been assigned to deliver your order. View order details at /orders/${orderId}`,
+                    notifyUserIds,
+                    { incrementUnread: true, tx: t }
+                );
+                if (assignedMsg) systemMessages.push(assignedMsg);
             } catch (err) {
                 if (!isUniqueConstraintError(err)) {
                     throw err;
@@ -1748,6 +1877,7 @@ const syncDeliveryChat = async ({
                 const retryTx = await sequelize.transaction();
                 activeTx = retryTx;
                 rolledBack = false;
+                systemMessages = [];
 
                 chat = await Chat.findOne({
                     where: { type: CHAT_TYPE.DELIVERY, orderId },
@@ -1763,9 +1893,18 @@ const syncDeliveryChat = async ({
                     notifyUserIds,
                     finalStatus,
                     finalAssignedTo,
+                    systemMessages,
                 } = await reconcileExistingDeliveryChatInTx(
                     chat,
-                    { orderId, customerId, deliveryManId, previousDeliveryManId, closed, actorId },
+                    {
+                        orderId,
+                        customerId,
+                        deliveryManId,
+                        deliveryManName: resolvedDeliveryManName,
+                        previousDeliveryManId,
+                        closed,
+                        actorId,
+                    },
                     retryTx
                 ));
             }
@@ -1775,9 +1914,18 @@ const syncDeliveryChat = async ({
                 notifyUserIds,
                 finalStatus,
                 finalAssignedTo,
+                systemMessages,
             } = await reconcileExistingDeliveryChatInTx(
                 chat,
-                { orderId, customerId, deliveryManId, previousDeliveryManId, closed, actorId },
+                {
+                    orderId,
+                    customerId,
+                    deliveryManId,
+                    deliveryManName: resolvedDeliveryManName,
+                    previousDeliveryManId,
+                    closed,
+                    actorId,
+                },
                 t
             ));
         }
@@ -1801,6 +1949,16 @@ const syncDeliveryChat = async ({
         { status: finalStatus, assignedTo: finalAssignedTo, orderId },
         notifyUserIds
     );
+
+    for (const item of systemMessages) {
+        if (item?.messageData) {
+            RealtimeService.notifyMessageSent(
+                chat.id,
+                item.messageData,
+                (item.participantIds || notifyUserIds).map((uid) => ({ userId: uid }))
+            );
+        }
+    }
 
     return {
         synced: true,
@@ -1837,6 +1995,7 @@ const openOrSyncDeliveryChatForOrder = async (orderId, actorUser, token = null) 
         orderId: orderInfo.orderId || orderId,
         customerId: orderInfo.customerId,
         deliveryManId: orderInfo.deliveryManId,
+        deliveryManName: orderInfo.deliveryManName || null,
         closed: Boolean(orderInfo.deliveryChatClosed),
         actorId: actorUser.id,
     });

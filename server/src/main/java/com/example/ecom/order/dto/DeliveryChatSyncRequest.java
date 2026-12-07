@@ -8,6 +8,7 @@ public record DeliveryChatSyncRequest(
         UUID orderId,
         UUID customerId,
         UUID deliveryManId,
+        String deliveryManName,
         UUID previousDeliveryManId,
         OrderStatus status,
         boolean closed,

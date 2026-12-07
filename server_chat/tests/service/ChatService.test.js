@@ -5,7 +5,7 @@ const UserService = require('../../src/service/UserService');
 const BlockService = require('../../src/service/BlockService');
 const MainServerClient = require('../../src/service/MainServerClient');
 const RealtimeService = require('../../src/service/RealtimeService');
-const { Chat, ChatParticipant, Message, ConversationEvent } = require('../../src/model');
+const { Chat, ChatParticipant, Message, MessageReceipt, ConversationEvent } = require('../../src/model');
 const RedisConfig = require('../../src/config/RedisConfig');
 const sequelize = require('../../src/config/SequelizeConfig');
 
@@ -513,10 +513,14 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
         const origPartFindAll = ChatParticipant.findAll;
         const origPartDestroy = ChatParticipant.destroy;
         const origPartFindOrCreate = ChatParticipant.findOrCreate;
+        const origPartIncrement = ChatParticipant.increment;
+        const origMessageCreate = Message.create;
+        const origReceiptBulkCreate = MessageReceipt.bulkCreate;
         const origEventCreate = ConversationEvent.create;
         const origRevokeChat = RealtimeService.revokeChatAccess;
         const origRevokeOrder = RealtimeService.revokeOrderTrackingAccess;
         const origNotifyLifecycle = RealtimeService.notifyChatLifecycleUpdated;
+        const origNotifyMessageSent = RealtimeService.notifyMessageSent;
 
         const txLog = [];
         let txCounter = 0;
@@ -524,6 +528,8 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
         const retryOpts = [];
         const revokedChatCalls = [];
         const revokedOrderCalls = [];
+        const createdMessages = [];
+        const emittedSystemNotices = [];
 
         const existingDeliveryChat = {
             id: chatId,
@@ -566,6 +572,13 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
         ChatParticipant.findAll = async () => [{ userId: customerId }, { userId: courier1Id }];
         ChatParticipant.destroy = async () => 1;
         ChatParticipant.findOrCreate = async ({ defaults }) => [defaults, true];
+        ChatParticipant.increment = async () => [1];
+        Message.create = async (data) => {
+            const msg = { ...data, createdAt: new Date('2026-12-07T02:00:00Z') };
+            createdMessages.push(msg);
+            return msg;
+        };
+        MessageReceipt.bulkCreate = async (rows) => rows;
         ConversationEvent.create = async (data) => data;
         RealtimeService.revokeChatAccess = (cid, uid, reason) => {
             revokedChatCalls.push({ cid, uid, reason });
@@ -576,12 +589,16 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             return true;
         };
         RealtimeService.notifyChatLifecycleUpdated = () => {};
+        RealtimeService.notifyMessageSent = (cid, msg, participants) => {
+            emittedSystemNotices.push({ cid, msg, participants });
+        };
 
         try {
             const syncRes = await ChatService.syncDeliveryChat({
                 orderId,
                 customerId,
                 deliveryManId: courier2Id,
+                deliveryManName: 'Courier Two',
                 previousDeliveryManId: courier1Id,
                 actorId: adminId,
             });
@@ -592,6 +609,11 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             assert.strictEqual(retryOpts[0].lock, 'UPDATE');
             assert.deepStrictEqual(revokedChatCalls, [{ cid: chatId, uid: courier1Id, reason: 'delivery_reassigned' }]);
             assert.deepStrictEqual(revokedOrderCalls, [{ oid: orderId, uid: courier1Id, reason: 'delivery_reassigned' }]);
+            assert.strictEqual(createdMessages.length, 1);
+            assert.strictEqual(createdMessages[0].senderId, null);
+            assert.strictEqual(createdMessages[0].contentType, 'system');
+            assert.match(createdMessages[0].content, new RegExp(`/orders/${orderId}`));
+            assert.strictEqual(emittedSystemNotices.length, 1);
 
             // Now simulate chat already closed by Redis (closedAt set, closedBy null), followed by HTTP backfill with actorId
             existingDeliveryChat.status = 'closed';
@@ -611,6 +633,7 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
                 actorId: courier2Id,
             });
             assert.strictEqual(existingDeliveryChat.closedBy, courier2Id);
+            assert.strictEqual(createdMessages.length, 1);
         } finally {
             sequelize.transaction = origTx;
             Chat.findOne = origChatFindOne;
@@ -618,10 +641,14 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             ChatParticipant.findAll = origPartFindAll;
             ChatParticipant.destroy = origPartDestroy;
             ChatParticipant.findOrCreate = origPartFindOrCreate;
+            ChatParticipant.increment = origPartIncrement;
+            Message.create = origMessageCreate;
+            MessageReceipt.bulkCreate = origReceiptBulkCreate;
             ConversationEvent.create = origEventCreate;
             RealtimeService.revokeChatAccess = origRevokeChat;
             RealtimeService.revokeOrderTrackingAccess = origRevokeOrder;
             RealtimeService.notifyChatLifecycleUpdated = origNotifyLifecycle;
+            RealtimeService.notifyMessageSent = origNotifyMessageSent;
         }
     });
 });

@@ -24,6 +24,29 @@ import {useInView} from 'react-intersection-observer';
 import {format, isSameDay, isYesterday} from 'date-fns';
 import {cn} from "@/lib/utils";
 
+const ORDER_PATH_SPLIT_REGEX = /(\/orders\/[0-9a-fA-F-]+)/g;
+const ORDER_PATH_EXACT_REGEX = /^\/orders\/[0-9a-fA-F-]+$/;
+
+const renderSystemMessageContent = (content) => {
+    const raw = String(content ?? '');
+    if (!raw) return null;
+
+    return raw.split(ORDER_PATH_SPLIT_REGEX).map((part, index) => {
+        if (ORDER_PATH_EXACT_REGEX.test(part)) {
+            return (
+                <Link
+                    key={`${part}-${index}`}
+                    to={part}
+                    className="text-blue-600 hover:underline font-medium"
+                >
+                    {part}
+                </Link>
+            );
+        }
+        return <React.Fragment key={index}>{part}</React.Fragment>;
+    });
+};
+
 const ChatMessages = ({
                           onSendMessage,
                           chat,
@@ -159,9 +182,36 @@ const ChatMessages = ({
     const renderMessage = (message, index, allMessages) => {
         if (!message) return null;
 
-        const isMe = message.senderId == user?.id;
         const prevMessage = allMessages[index - 1];
-        const isFirstInGroup = !prevMessage || prevMessage.senderId != message.senderId || !isSameDay(new Date(prevMessage.createdAt), new Date(message.createdAt));
+        const showDateSeparator = Boolean(
+            message.createdAt &&
+            (index == 0 || !prevMessage?.createdAt || !isSameDay(new Date(prevMessage.createdAt), new Date(message.createdAt)))
+        );
+
+        if (message.contentType === CONTENT_TYPE.SYSTEM) {
+            return (
+                <div key={message.id || index} className="flex flex-col">
+                    {showDateSeparator ? renderDateSeparator(message.createdAt) : null}
+                    <div className="flex justify-center my-2">
+                        <div className="bg-slate-100 border border-slate-200 text-slate-700 text-xs px-4 py-2 rounded-xl text-center max-w-[85%] shadow-xs">
+                            <p className="leading-relaxed whitespace-pre-wrap break-words">
+                                {renderSystemMessageContent(message.content)}
+                            </p>
+                            <div className="mt-1 text-[10px] text-slate-400">
+                                {message.createdAt ? format(new Date(message.createdAt), 'HH:mm') : '-'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const isMe = message.senderId == user?.id;
+        const isFirstInGroup =
+            !prevMessage ||
+            prevMessage.contentType === CONTENT_TYPE.SYSTEM ||
+            prevMessage.senderId != message.senderId ||
+            (prevMessage.createdAt && message.createdAt && !isSameDay(new Date(prevMessage.createdAt), new Date(message.createdAt)));
 
         const sender = participantsMap.get(message.senderId) || (message.senderName ? {
             id: message.senderId,
@@ -171,9 +221,7 @@ const ChatMessages = ({
 
         return (
             <div key={message.id || index} className="flex flex-col">
-                {index == 0 || (allMessages[index - 1] && !isSameDay(new Date(allMessages[index - 1].createdAt), new Date(message.createdAt))) ?
-                    renderDateSeparator(message.createdAt) : null
-                }
+                {showDateSeparator ? renderDateSeparator(message.createdAt) : null}
                 <div className={cn(
                     "flex items-end gap-2 mb-1",
                     isMe ? "flex-row-reverse" : "flex-row"
