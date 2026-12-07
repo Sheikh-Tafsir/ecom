@@ -8,6 +8,7 @@ import com.example.ecom.user.user.model.Role;
 import com.example.ecom.user.user.model.User;
 import com.example.ecom.common.service.MessageService;
 import com.example.ecom.user.role.service.RoleService;
+import com.example.ecom.user.user.dto.InternalUserAccessResponse;
 import com.example.ecom.user.user.dto.UpdateUserRequest;
 import com.example.ecom.user.user.dto.UserResponse;
 import com.example.ecom.user.user.dto.UserSearchResponse;
@@ -464,18 +465,40 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("findSupportAgent should return first active admin excluding requester when possible")
-    void findSupportAgent_activeAdminExists_returnsAgent() {
-        UUID requesterId = UUID.randomUUID();
-        CustomUserDetails requester = new CustomUserDetails(requesterId, "cust@example.com", true, List.of());
-
+    @DisplayName("findActiveAdmins should return active admin user summaries")
+    void findActiveAdmins_returnsActiveAdminSummaries() {
         when(userRepository.findActiveUsersWithPermissions(
                 Set.of(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS)))
                 .thenReturn(List.of(user));
 
-        UserSearchResponse result = userService.findSupportAgent(requester);
+        List<UserSearchResponse> result = userService.findActiveAdmins();
 
-        assertNotNull(result);
-        assertEquals(userId, result.getId());
+        assertEquals(1, result.size());
+        assertEquals(userId, result.get(0).getId());
+    }
+
+    @Test
+    @DisplayName("findActiveDeliveryMen should return active delivery personnel summaries")
+    void findActiveDeliveryMen_returnsActiveDeliverySummaries() {
+        when(userRepository.findActiveUsersWithPermissions(Set.of(Permission.DELIVERY_MAN_ACCESS)))
+                .thenReturn(List.of(user));
+
+        List<UserSearchResponse> result = userService.findActiveDeliveryMen();
+
+        assertEquals(1, result.size());
+        assertEquals(userId, result.get(0).getId());
+    }
+
+    @Test
+    @DisplayName("findUserAccessById should return user active status and permission values")
+    void findUserAccessById_returnsActiveAndPermissions() {
+        user.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        InternalUserAccessResponse access = userService.findUserAccessById(userId);
+
+        assertEquals(userId, access.id());
+        assertTrue(access.active());
+        assertTrue(access.permissions().contains(Permission.ADMIN_ACCESS.getValue()));
     }
 }

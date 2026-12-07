@@ -20,10 +20,12 @@ import com.example.ecom.product.product.service.ProductService;
 import com.example.ecom.product.stock.service.StockService;
 import com.example.ecom.user.user.service.UserService;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
+import jakarta.validation.ValidationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -46,7 +48,6 @@ import com.example.ecom.common.service.notification.NotificationService;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class OrderService {
 
     private final ProductService productService;
@@ -67,6 +68,35 @@ public class OrderService {
 
     private final OrderTrackingService orderTrackingService;
 
+    @Nullable
+    private final OrderDeliveryChatClient orderDeliveryChatClient;
+
+    @Autowired
+    public OrderService(
+            ProductService productService,
+            MessageService messageService,
+            OrderRepository orderRepository,
+            StockService stockService,
+            UserService userService,
+            NotificationService notificationService,
+            MailEventPublisher mailEventPublisher,
+            OrderStatusHistoryRepository orderStatusHistoryRepository,
+            OrderTrackingService orderTrackingService,
+            @Nullable OrderDeliveryChatClient orderDeliveryChatClient
+    ) {
+        this.productService = productService;
+        this.messageService = messageService;
+        this.orderRepository = orderRepository;
+        this.stockService = stockService;
+        this.userService = userService;
+        this.notificationService = notificationService;
+        this.mailEventPublisher = mailEventPublisher;
+        this.orderStatusHistoryRepository = orderStatusHistoryRepository;
+        this.orderTrackingService = orderTrackingService;
+        this.orderDeliveryChatClient = orderDeliveryChatClient;
+    }
+
+    @Transactional(readOnly = true)
     public Page<OrderListResponse> findAll(LocalDate fromDate, LocalDate toDate, OrderStatus status, String productName,
                                            CustomUserDetails userDetails, Pageable pageable) {
 
@@ -75,13 +105,13 @@ public class OrderService {
         List<OrderStatus> statuses = status == null ? null : List.of(status);
 
         if (hasPermission(List.of(SUPER_ADMIN_ACCESS.getValue(), ADMIN_ACCESS.getValue()), userDetails)) {
-            return orderRepository.findAllByStatus(null, statuses, dateRange.fromDate(), dateRange.toDate(), productName,
+            return orderRepository.findAllByStatus(null, null, statuses, dateRange.fromDate(), dateRange.toDate(), productName,
                     getValidPageable(pageable)).map(OrderListResponse::new);
         }
 
         if (hasPermission(List.of(DELIVERY_MAN_ACCESS.getValue()), userDetails)) {
             if (statuses == null) {
-                return orderRepository.findAllByStatus(null,
+                return orderRepository.findAllByStatus(null, userDetails.getId(),
                         List.of(OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.RETURNED),
                         dateRange.fromDate(), dateRange.toDate(), productName, getValidPageable(pageable)).map(OrderListResponse::new);
             }
@@ -90,14 +120,15 @@ public class OrderService {
                 statuses = List.of(OrderStatus.SHIPPED);
             }
 
-            return orderRepository.findAllByStatus(null, statuses, dateRange.fromDate(), dateRange.toDate(), productName,
+            return orderRepository.findAllByStatus(null, userDetails.getId(), statuses, dateRange.fromDate(), dateRange.toDate(), productName,
                     getValidPageable(pageable)).map(OrderListResponse::new);
         }
 
-        return orderRepository.findAllByStatus(userDetails.getId(), statuses, dateRange.fromDate(), dateRange.toDate(),
+        return orderRepository.findAllByStatus(userDetails.getId(), null, statuses, dateRange.fromDate(), dateRange.toDate(),
                 productName, getValidPageable(pageable)).map(OrderListResponse::new);
     }
 
+    @Transactional(readOnly = true)
     public OrderResponse findById(UUID id, CustomUserDetails userDetails) {
         Order order = orderRepository.findDetailsById(id)
                 .orElseThrow(() -> new EntityNotFoundException(messageService.get("error.entity.not.found", "Order", id)));
@@ -107,6 +138,28 @@ public class OrderService {
         }
 
         return new OrderResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDeliveryParticipantsResponse getDeliveryParticipants(UUID orderId) {
+        Order order = orderRepository.findDetailsById(orderId)
+                .orElseThrow(() -> new EntityNotFoundException(messageService.get("error.entity.not.found", "Order", orderId)));
+
+        UUID customerId = order.getUser() != null ? order.getUser().getId() : null;
+        String customerName = order.getUser() != null ? order.getUser().getName() : order.getName();
+        UUID deliveryManId = order.getDeliveryMan() != null ? order.getDeliveryMan().getId() : null;
+        String deliveryManName = order.getDeliveryMan() != null ? order.getDeliveryMan().getName() : null;
+        boolean closed = order.getStatus() != null && order.getStatus().isDeliveryChatClosedStatus();
+
+        return new OrderDeliveryParticipantsResponse(
+                order.getId(),
+                customerId,
+                customerName,
+                deliveryManId,
+                deliveryManName,
+                order.getStatus(),
+                closed
+        );
     }
 
     @Transactional
@@ -169,6 +222,7 @@ public class OrderService {
         order.setStatus(OrderStatus.CANCELLED);
 
         Order savedOrder = orderRepository.save(order);
+        syncDeliveryChat(savedOrder, null, actor.getId());
         orderTrackingService.notifyOrderStatusUpdated(savedOrder);
         notificationService.sendToAdmins(
                 "Order #" + savedOrder.getId() + " was cancelled by the customer.",
@@ -191,6 +245,7 @@ public class OrderService {
         Order order = findByIdHelper(id);
         OrderStatus status = request.status();
         OrderStatus oldStatus = order.getStatus();
+        UUID previousDeliveryManId = order.getDeliveryMan() != null ? order.getDeliveryMan().getId() : null;
         log.info("Update order: {} from {} to {} by user: {}", id, oldStatus, status, userDetails.getId());
 
         if (order.isCancelledOrRejected() && !status.isCancellationOrRejection()) {
@@ -206,6 +261,14 @@ public class OrderService {
             if (status != OrderStatus.DELIVERED && status != OrderStatus.RETURNED) {
                 throw new AccessDeniedException("Delivery man " + userDetails + " can't access order: " + id);
             }
+            if (order.getDeliveryMan() != null && !order.getDeliveryMan().getId().equals(userDetails.getId())) {
+                throw new AccessDeniedException("Order is assigned to another delivery partner");
+            }
+        }
+
+        if (isAdmin && request.deliveryManId() != null && (status == OrderStatus.SHIPPED || status == OrderStatus.ACCEPTED)) {
+            User courier = validateActiveDeliveryMan(request.deliveryManId());
+            order.setDeliveryMan(courier);
         }
 
         if (status == OrderStatus.DELIVERED) {
@@ -228,6 +291,59 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
         notifyCustomerOrderStatus(savedOrder, status, comment);
+        if (savedOrder.getDeliveryMan() != null
+                && !savedOrder.getDeliveryMan().getId().equals(previousDeliveryManId)
+                && !savedOrder.getStatus().isDeliveryChatClosedStatus()) {
+            notificationService.sendToUser(
+                    savedOrder.getDeliveryMan().getId(),
+                    "You have been assigned to deliver Order #" + savedOrder.getId() + ".",
+                    NotificationType.INFO
+            );
+        }
+        syncDeliveryChat(savedOrder, previousDeliveryManId, actor.getId());
+        orderTrackingService.notifyOrderStatusUpdated(savedOrder);
+
+        return new OrderResponse(savedOrder);
+    }
+
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
+    @Transactional
+    public OrderResponse assignDeliveryMan(UUID id, AssignDeliveryManRequest request, CustomUserDetails userDetails) {
+        Order order = findByIdHelper(id);
+        if (order.getStatus() != OrderStatus.ACCEPTED && order.getStatus() != OrderStatus.SHIPPED) {
+            throw new IllegalArgumentException("Delivery person can only be assigned to Accepted or Shipped orders");
+        }
+
+        User newCourier = validateActiveDeliveryMan(request.deliveryManId());
+        UUID previousDeliveryManId = order.getDeliveryMan() != null ? order.getDeliveryMan().getId() : null;
+        if (newCourier.getId().equals(previousDeliveryManId)) {
+            return new OrderResponse(order);
+        }
+
+        order.setDeliveryMan(newCourier);
+        User actor = userService.findByIdHelper(userDetails.getId());
+        String comment = (request.comment() != null && !request.comment().isBlank())
+                ? request.comment().trim()
+                : (previousDeliveryManId != null
+                    ? "Delivery reassigned to " + newCourier.getName()
+                    : "Assigned courier: " + newCourier.getName());
+        recordStatusChange(order, order.getStatus(), order.getStatus(), actor, comment);
+
+        Order savedOrder = orderRepository.save(order);
+        notificationService.sendToUser(
+                newCourier.getId(),
+                "You have been assigned to deliver Order #" + savedOrder.getId() + ".",
+                NotificationType.INFO
+        );
+        if (previousDeliveryManId != null) {
+            notificationService.sendToUser(
+                    previousDeliveryManId,
+                    "Order #" + savedOrder.getId() + " has been reassigned to another courier.",
+                    NotificationType.WARNING
+            );
+        }
+        syncDeliveryChat(savedOrder, previousDeliveryManId, actor.getId());
         orderTrackingService.notifyOrderStatusUpdated(savedOrder);
 
         return new OrderResponse(savedOrder);
@@ -259,6 +375,7 @@ public class OrderService {
         }
     }
 
+    @Transactional
     public void notifyAndRejectPendingOrders() {
         Instant oneDayAgo = Instant.now().minus(1, ChronoUnit.DAYS);
         Instant twoDaysAgo = Instant.now().minus(2, ChronoUnit.DAYS);
@@ -280,8 +397,32 @@ public class OrderService {
             order.setStatus(OrderStatus.REJECTED);
             Order saved = orderRepository.save(order);
             notifyCustomerOrderStatus(saved, OrderStatus.REJECTED, "Auto-rejected after 2 days pending.");
+            syncDeliveryChat(saved, null, null);
             orderTrackingService.notifyOrderStatusUpdated(saved);
         });
+    }
+
+    private User validateActiveDeliveryMan(UUID deliveryManId) {
+        User courier = userService.findByIdHelper(deliveryManId);
+        if (!courier.isEnabled()) {
+            throw new ValidationException("Selected delivery person account is not active");
+        }
+        if (!courier.getPermissionValues().contains(DELIVERY_MAN_ACCESS.getValue())) {
+            throw new ValidationException("Selected user does not have delivery personnel permission");
+        }
+        return courier;
+    }
+
+    private void syncDeliveryChat(Order order, UUID previousDeliveryManId, UUID actorId) {
+        if (orderDeliveryChatClient == null || order == null) {
+            return;
+        }
+        UUID currentDeliveryManId = order.getDeliveryMan() != null ? order.getDeliveryMan().getId() : null;
+        boolean closed = order.getStatus() != null && order.getStatus().isDeliveryChatClosedStatus();
+        if (currentDeliveryManId == null && previousDeliveryManId == null && !closed) {
+            return;
+        }
+        orderDeliveryChatClient.syncOrderDeliveryChat(order, previousDeliveryManId, actorId);
     }
 
     private void notifyCustomerOrderStatus(Order order, OrderStatus status, String detail) {

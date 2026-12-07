@@ -1,21 +1,31 @@
-import {useState, useEffect, useCallback} from 'react';
-import {useLocation, useNavigate, useParams, useSearchParams} from "react-router-dom";
+import {useState, useEffect, useCallback, useMemo} from 'react';
+import {useNavigate, useParams, useSearchParams} from "react-router-dom";
 import {useQueryClient} from '@tanstack/react-query';
 
 import {Button} from "@/components/ui/button";
 import ChatList from './ChatList';
 import ChatMessages from './ChatMessages';
 import ChatSearch from './ChatSearch';
+import SupportInboxList from './SupportInboxList';
 import {TOAST_TYPE} from "@/constants/app.constants";
 import UserSelectorDialog from './UserSelectorDialog';
 
 import {Skeleton} from "@/components/ui/skeleton";
 import {useUserStore} from "@/store/useUserStore.js";
-import {AuthenticatedAxios} from "@/services/http/Axios.js";
+import {PERMISSION} from "@/constants/auth.constants";
+import {hasPermission, isAdmin} from "@/utils/AuthUtils";
 
 import {useChatData} from './hooks/useChatData';
 import {useChatSync} from './hooks/useChatSync';
 import {useChatActions} from './hooks/useChatActions';
+import {
+    useSupportInbox,
+    useAdminStaff,
+    useOpenSupportChat,
+    useResolveTargetConversation,
+    useSupportWorkflowActions,
+} from './hooks/useSupportQueue';
+import {useDeliveryMen} from '@/features/order/hooks/useOrders';
 import {usePresence} from './hooks/usePresence';
 import {useTypingIndicator} from './hooks/useTypingIndicator';
 import {useBlockUser} from './hooks/useBlockUser';
@@ -25,13 +35,17 @@ import {queryKeys} from "@/services/reactQuery/queryKeys";
 
 const Chat = () => {
     const {id} = useParams();
-    const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
     const {user} = useUserStore();
     const socket = useUserStore(state => state.socket);
     const queryClient = useQueryClient();
 
+    const userIsAdmin = isAdmin(user);
+    const userIsDelivery = hasPermission(user, PERMISSION.DELIVERY_MAN_ACCESS) && !userIsAdmin;
+
+    const [sidebarTab, setSidebarTab] = useState('chats');
+    const [inboxFilter, setInboxFilter] = useState('unassigned');
     const [searchedUser, setSearchedUser] = useState(null);
     const [newChat, setNewChat] = useState(null);
     const [isUserSelectionDrawerOpen, setIsUserSelectionDrawerOpen] = useState(false);
@@ -50,10 +64,48 @@ const Chat = () => {
         isFetchingNextPage
     } = useChatData(id);
 
+    const {data: supportInboxData, isLoading: isSupportInboxLoading} = useSupportInbox(inboxFilter, {
+        enabled: Boolean(user?.id && userIsAdmin),
+    });
+
+    const {data: adminStaff = []} = useAdminStaff({
+        enabled: Boolean(user?.id && (userIsAdmin || userIsDelivery)),
+    });
+
+    const {data: deliveryStaff = []} = useDeliveryMen({
+        enabled: Boolean(user?.id && userIsDelivery),
+    });
+
+    const openSupportMutation = useOpenSupportChat();
+    const resolveTargetMutation = useResolveTargetConversation();
+    const supportActions = useSupportWorkflowActions(id);
+
+    const teamDirectory = useMemo(() => {
+        if (!userIsDelivery) return [];
+        const byId = new Map();
+        adminStaff.forEach((staff) => {
+            if (staff?.id && String(staff.id) !== String(user?.id)) {
+                byId.set(String(staff.id), {...staff, roleLabel: 'Admin'});
+            }
+        });
+        deliveryStaff.forEach((courier) => {
+            if (courier?.id && String(courier.id) !== String(user?.id) && !byId.has(String(courier.id))) {
+                byId.set(String(courier.id), {...courier, roleLabel: 'Courier'});
+            }
+        });
+        return Array.from(byId.values());
+    }, [userIsDelivery, adminStaff, deliveryStaff, user?.id]);
+
     const {presenceMap, isOnline, lastSeenAt, mergePresence} = usePresence(socket, chats);
     const {emitTyping, getTypingUsers} = useTypingIndicator(socket);
 
-    const {updateChatOnMessage} = useChatSync(id, user?.id, mergePresence);
+    const handleAccessRevoked = useCallback(() => {
+        setNewChat(null);
+        setSearchedUser(null);
+        navigate('/chats', {replace: true});
+    }, [navigate]);
+
+    const {updateChatOnMessage} = useChatSync(id, user?.id, mergePresence, handleAccessRevoked);
 
     const {blockStatus, toggleBlock, isLoading: isBlockLoading} = useBlockUser(
         newChat || selectedChat, user?.id
@@ -63,7 +115,7 @@ const Chat = () => {
         setSearchedUser(null);
         setNewChat(null);
         navigate(`/chats/${chatId}`, {replace: true});
-        queryClient.invalidateQueries(queryKeys.chats.selected(chatId));
+        queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(chatId)});
     }, [navigate, queryClient]);
 
     const activeChatId = newChat ? undefined : id;
@@ -82,11 +134,29 @@ const Chat = () => {
         }
     }, [id]);
 
+    const handleSelectTargetUser = useCallback(async (person) => {
+        if (!person?.id || !user?.id || String(person.id) === String(user.id)) return;
+        if (!userIsAdmin && !userIsDelivery) return;
+
+        try {
+            const resolved = await resolveTargetMutation.mutateAsync(person.id);
+            if ((resolved?.mode === 'support' || resolved?.mode === 'existing') && resolved.chatId) {
+                setSearchedUser(null);
+                setNewChat(null);
+                navigate(`/chats/${resolved.chatId}`, {replace: true});
+                return;
+            }
+            if (resolved?.mode === 'direct_draft' && resolved.receiver) {
+                setSearchedUser(resolved.receiver);
+            }
+        } catch {
+            // Error toast handled by useResolveTargetConversation
+        }
+    }, [user?.id, userIsAdmin, userIsDelivery, resolveTargetMutation, navigate]);
+
     useEffect(() => {
         const receiverId = searchParams.get('receiverId');
         if (!receiverId || !user?.id || isChatsLoading) return;
-
-        let cancelled = false;
 
         const clearReceiverParam = () => {
             setSearchParams((prev) => {
@@ -96,7 +166,7 @@ const Chat = () => {
             }, {replace: true});
         };
 
-        if (String(receiverId) === String(user.id)) {
+        if (!(userIsAdmin || userIsDelivery) || String(receiverId) === String(user.id)) {
             clearReceiverParam();
             return;
         }
@@ -110,48 +180,9 @@ const Chat = () => {
             return;
         }
 
-        const resolveReceiver = async () => {
-            const stateReceiver = location.state?.receiver;
-            if (stateReceiver && String(stateReceiver.id) === String(receiverId)) {
-                setSearchedUser(stateReceiver);
-                clearReceiverParam();
-                return;
-            }
-
-            try {
-                const res = await AuthenticatedAxios.get('/users/support');
-                const support = res.data?.data;
-                if (!cancelled && support && String(support.id) === String(receiverId)) {
-                    setSearchedUser(support);
-                    clearReceiverParam();
-                    return;
-                }
-            } catch {
-                // Fall through to generic lookup or minimal fallback
-            }
-
-            try {
-                const res = await AuthenticatedAxios.get(`/users/${receiverId}`);
-                if (!cancelled && res.data?.data?.id) {
-                    setSearchedUser(res.data.data);
-                    clearReceiverParam();
-                    return;
-                }
-            } catch {
-                // Non-admin accounts may not have permission for GET /users/:id
-            }
-
-            if (!cancelled) {
-                setSearchedUser({id: receiverId, name: 'Support Agent', image: null});
-                clearReceiverParam();
-            }
-        };
-
-        resolveReceiver();
-        return () => {
-            cancelled = true;
-        };
-    }, [searchParams, setSearchParams, location.state, user?.id, isChatsLoading, chatMapByParticipants, navigate]);
+        clearReceiverParam();
+        handleSelectTargetUser({id: receiverId});
+    }, [searchParams, setSearchParams, user?.id, userIsAdmin, userIsDelivery, isChatsLoading, chatMapByParticipants, navigate, handleSelectTargetUser]);
 
     useEffect(() => {
         if (isSelectedChatError) {
@@ -160,7 +191,7 @@ const Chat = () => {
     }, [isSelectedChatError, navigate]);
 
     useEffect(() => {
-        if (!searchedUser || !user?.id) return;
+        if (!searchedUser || !user?.id || !(userIsAdmin || userIsDelivery)) return;
 
         const ids = [user?.id, searchedUser?.id].sort((a, b) => String(a).localeCompare(String(b)));
         const key = `${ids[0]}_${ids[1]}`;
@@ -180,9 +211,10 @@ const Chat = () => {
         }
 
         handleNewChat(existingChat.id);
-    }, [searchedUser, user, chatMapByParticipants, handleNewChat]);
+    }, [searchedUser, user, userIsAdmin, userIsDelivery, chatMapByParticipants, handleNewChat]);
 
     const handleUserSelectorDialogOpen = (alreadyParticipants, preSelectedUserId) => {
+        if (!userIsAdmin) return;
         if (preSelectedUserId) {
             setPreSelectedUserIds([preSelectedUserId]);
         }
@@ -191,7 +223,12 @@ const Chat = () => {
             setAvoidUserIds(ids);
         }
         setIsUserSelectionDrawerOpen(true);
-    }
+    };
+
+    const handleOpenSupport = useCallback((orderId = null) => {
+        if (openSupportMutation.isPending) return;
+        openSupportMutation.mutate({orderId});
+    }, [openSupportMutation]);
 
     const onGroupManagementSuccess = (data) => {
         setIsUserSelectionDrawerOpen(false);
@@ -207,6 +244,8 @@ const Chat = () => {
         handleSendMessage(content, image, searchedUser);
     };
 
+    const unassignedCount = supportInboxData?.counts?.unassigned || 0;
+
     return (
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-3">
             <div
@@ -217,20 +256,64 @@ const Chat = () => {
                     (id || newChat) ? "hidden md:flex" : "flex"
                 )}>
                     <div className="p-5 pb-3">
-                        <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center justify-between mb-4 gap-2">
                             <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Messages</h1>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="icon"
-                                aria-label="Start new conversation"
-                                className="h-9 w-9 rounded-lg bg-white border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
-                                onClick={() => setIsUserSelectionDrawerOpen(true)}
-                            >
-                                <span className="text-lg leading-none">+</span>
-                            </Button>
+                            {userIsAdmin && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    aria-label="Start new conversation"
+                                    className="h-9 w-9 rounded-lg bg-white border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
+                                    onClick={() => handleUserSelectorDialogOpen([], null)}
+                                >
+                                    <span className="text-lg leading-none">+</span>
+                                </Button>
+                            )}
                         </div>
-                        <ChatSearch setSearchedUser={setSearchedUser}/>
+
+                        {userIsAdmin && (
+                            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg mb-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setSidebarTab('chats')}
+                                    className={cn(
+                                        'text-xs font-medium py-1.5 rounded-md transition-colors',
+                                        sidebarTab === 'chats'
+                                            ? 'bg-white text-slate-900 shadow-sm'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                    )}
+                                >
+                                    My Chats
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setSidebarTab('support-inbox')}
+                                    className={cn(
+                                        'text-xs font-medium py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5',
+                                        sidebarTab === 'support-inbox'
+                                            ? 'bg-white text-slate-900 shadow-sm'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                    )}
+                                >
+                                    <span>Support Inbox</span>
+                                    {unassignedCount > 0 && (
+                                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                                            {unassignedCount}
+                                        </span>
+                                    )}
+                                </button>
+                            </div>
+                        )}
+
+                        {((userIsAdmin && sidebarTab === 'chats') || userIsDelivery) && (
+                            <ChatSearch
+                                setSearchedUser={handleSelectTargetUser}
+                                localDirectory={userIsDelivery ? teamDirectory : null}
+                                placeholder={userIsDelivery ? "Message admin or courier..." : "Search for people..."}
+                                groupHeading={userIsDelivery ? "Store Team" : "People"}
+                            />
+                        )}
                     </div>
 
                     <div className="flex-1 overflow-hidden">
@@ -246,8 +329,24 @@ const Chat = () => {
                                     </div>
                                 ))}
                             </div>
+                        ) : userIsAdmin && sidebarTab === 'support-inbox' ? (
+                            <SupportInboxList
+                                filter={inboxFilter}
+                                onFilterChange={setInboxFilter}
+                                chats={supportInboxData?.chats || []}
+                                counts={supportInboxData?.counts || {}}
+                                isLoading={isSupportInboxLoading}
+                                onClaim={(ticketId) => supportActions.claimMutation.mutate(ticketId)}
+                                claimingChatId={supportActions.claimMutation.isPending ? supportActions.claimMutation.variables : null}
+                            />
                         ) : (
-                            <ChatList chats={chats || []} handleUserSelectorDialogOpen={handleUserSelectorDialogOpen} isOnline={isOnline}/>
+                            <ChatList
+                                chats={chats || []}
+                                handleUserSelectorDialogOpen={handleUserSelectorDialogOpen}
+                                isOnline={isOnline}
+                                userIsAdmin={userIsAdmin}
+                                userIsDelivery={userIsDelivery}
+                            />
                         )}
                     </div>
                 </div>
@@ -290,17 +389,25 @@ const Chat = () => {
                             toggleBlock={toggleBlock}
                             isBlockLoading={isBlockLoading}
                             isSending={isSending}
+                            userIsAdmin={userIsAdmin}
+                            adminStaff={adminStaff}
+                            supportActions={supportActions}
+                            onOpenSupport={() => handleOpenSupport(selectedChat?.orderId || null)}
+                            isOpeningSupport={openSupportMutation.isPending}
+                            onSwitchToSupportInbox={() => setSidebarTab('support-inbox')}
                         />
                     )}
                 </div>
 
-                <UserSelectorDialog
-                    isOpen={isUserSelectionDrawerOpen}
-                    onClose={() => setIsUserSelectionDrawerOpen(false)}
-                    preSelecteedUserIds={preSelectedUserIds}
-                    avoidUserIds={avoidUserIds}
-                    confirmUsersSelection={handleGroupAction}
-                />
+                {userIsAdmin && (
+                    <UserSelectorDialog
+                        isOpen={isUserSelectionDrawerOpen}
+                        onClose={() => setIsUserSelectionDrawerOpen(false)}
+                        preSelecteedUserIds={preSelectedUserIds}
+                        avoidUserIds={avoidUserIds}
+                        confirmUsersSelection={handleGroupAction}
+                    />
+                )}
             </div>
         </div>
     );

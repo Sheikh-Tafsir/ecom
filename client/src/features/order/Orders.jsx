@@ -1,4 +1,4 @@
-import {useEffect, useCallback} from "react";
+import {useEffect, useCallback, useState} from "react";
 import {useForm, Controller} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -49,6 +49,7 @@ import InputError from "@/components/common/InputError";
 import {useUserStore} from "@/store/useUserStore";
 import StatusBadge from "@/components/common/StatusBadge";
 import {ReportDialog} from "@/components/common/ReportDialog";
+import AssignCourierDialog from "./components/AssignCourierDialog";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
 import {cn} from "@/lib/utils";
@@ -156,7 +157,8 @@ const Orders = () => {
         onError: (error) => handleErrors(error, setError),
     });
 
-    const {changeStatusMutation, cancelOrderMutation} = useOrderListMutations();
+    const {changeStatusMutation, assignCourierMutation, cancelOrderMutation} = useOrderListMutations();
+    const [courierDialog, setCourierDialog] = useState({open: false, order: null, mode: "ship"});
     useOrderListRealtime();
     const {productName, fromDate, toDate, status} = filters;
 
@@ -186,7 +188,7 @@ const Orders = () => {
         [navigate, queryParams]
     );
 
-    const isMutating = changeStatusMutation.isPending || cancelOrderMutation.isPending;
+    const isMutating = changeStatusMutation.isPending || assignCourierMutation.isPending || cancelOrderMutation.isPending;
     const showOrdersSkeleton = isOrdersPending || (isOrdersFetching && orders.length === 0);
 
     return (
@@ -355,6 +357,11 @@ const Orders = () => {
                                                     <StatusBadge variant={ORDER_STATUS_VARIANT[item.status]}>
                                                         {item.status}
                                                     </StatusBadge>
+                                                    {item.deliveryManName && (
+                                                        <span className="block text-[11px] text-slate-500 mt-1 truncate max-w-[140px] mx-auto">
+                                                            Courier: {item.deliveryManName}
+                                                        </span>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell className="px-5 py-3.5 text-right">
                                                     <div className="flex justify-end gap-2">
@@ -382,21 +389,33 @@ const Orders = () => {
                                                                             Actions
                                                                         </Button>
                                                                     </DropdownMenuTrigger>
-                                                                    <DropdownMenuContent align="end" className="w-44">
+                                                                    <DropdownMenuContent align="end" className="w-48">
                                                                         {ADMIN_TRANSITIONS[item.status].map((action) => (
                                                                             <DropdownMenuItem
                                                                                 key={action.status}
                                                                                 className={cn("font-medium text-xs", action.className)}
-                                                                                onClick={() =>
+                                                                                onClick={() => {
+                                                                                    if (action.status === ORDER_STATUS.SHIPPED) {
+                                                                                        setCourierDialog({open: true, order: item, mode: "ship"});
+                                                                                        return;
+                                                                                    }
                                                                                     changeStatusMutation.mutate({
                                                                                         id: item.id,
                                                                                         status: action.status,
-                                                                                    })
-                                                                                }
+                                                                                    });
+                                                                                }}
                                                                             >
                                                                                 {action.label}
                                                                             </DropdownMenuItem>
                                                                         ))}
+                                                                        {[ORDER_STATUS.ACCEPTED, ORDER_STATUS.SHIPPED].includes(item.status) && (
+                                                                            <DropdownMenuItem
+                                                                                className="font-medium text-xs text-blue-600 focus:text-blue-600"
+                                                                                onClick={() => setCourierDialog({open: true, order: item, mode: "assign"})}
+                                                                            >
+                                                                                {item.deliveryManId ? "Reassign Courier" : "Assign Courier"}
+                                                                            </DropdownMenuItem>
+                                                                        )}
                                                                     </DropdownMenuContent>
                                                                 </DropdownMenu>
                                                             )
@@ -470,6 +489,34 @@ const Orders = () => {
                     </div>
                 </div>
             </div>
+
+            {userIsAdmin && (
+                <AssignCourierDialog
+                    open={courierDialog.open}
+                    onOpenChange={(open) => setCourierDialog((prev) => ({...prev, open}))}
+                    order={courierDialog.order}
+                    mode={courierDialog.mode}
+                    isSubmitting={changeStatusMutation.isPending || assignCourierMutation.isPending}
+                    onConfirm={async ({deliveryManId, comment}) => {
+                        if (!courierDialog.order?.id) return;
+                        if (courierDialog.mode === "ship") {
+                            await changeStatusMutation.mutateAsync({
+                                id: courierDialog.order.id,
+                                status: ORDER_STATUS.SHIPPED,
+                                deliveryManId,
+                                comment,
+                            });
+                        } else {
+                            await assignCourierMutation.mutateAsync({
+                                id: courierDialog.order.id,
+                                deliveryManId,
+                                comment,
+                            });
+                        }
+                        setCourierDialog({open: false, order: null, mode: "ship"});
+                    }}
+                />
+            )}
         </div>
     );
 };

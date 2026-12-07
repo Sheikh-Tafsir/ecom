@@ -93,6 +93,15 @@ public class OrderController {
         return ResponseUtils.ok(order, messageService.get("successfully.updated", "Order"));
     }
 
+    @PutMapping("/{id}/delivery-man")
+    public ResponseEntity<ApiResponse<OrderResponse>> assignDeliveryMan(@PathVariable UUID id,
+                                                                        @Valid @RequestBody AssignDeliveryManRequest request,
+                                                                        @AuthenticationPrincipal CustomUserDetails userDetails) {
+
+        OrderResponse order = orderService.assignDeliveryMan(id, request, userDetails);
+        return ResponseUtils.ok(order, messageService.get("successfully.updated", "Order Delivery Personnel"));
+    }
+
     @GetMapping("/{id}/location")
     public ResponseEntity<ApiResponse<OrderLocationResponse>> getCurrentLocation(
             @PathVariable UUID id,

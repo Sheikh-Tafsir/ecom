@@ -1,5 +1,5 @@
 const { IS_REQUIRED, lengthValidationMessage } = require('../utils/Messages');
-const { CHAT_TYPE } = require('../utils/Enum');
+const { CHAT_TYPE, CHAT_STATUS } = require('../utils/Enum');
 const { baseFields, baseOptions } = require('./BaseModel');
 
 module.exports = (sequelize, DataTypes) => {
@@ -13,6 +13,46 @@ module.exports = (sequelize, DataTypes) => {
                 validate: {
                     notNull: { msg: IS_REQUIRED },
                 }
+            },
+
+            status: {
+                type: DataTypes.STRING(16),
+                allowNull: false,
+                defaultValue: CHAT_STATUS.OPEN,
+                validate: {
+                    notNull: { msg: IS_REQUIRED },
+                    isIn: [Object.values(CHAT_STATUS)],
+                }
+            },
+
+            assignedTo: {
+                type: DataTypes.UUID,
+                allowNull: true,
+                field: 'assigned_to',
+            },
+
+            createdBy: {
+                type: DataTypes.UUID,
+                allowNull: true,
+                field: 'created_by',
+            },
+
+            orderId: {
+                type: DataTypes.UUID,
+                allowNull: true,
+                field: 'order_id',
+            },
+
+            closedAt: {
+                type: DataTypes.DATE,
+                allowNull: true,
+                field: 'closed_at',
+            },
+
+            closedBy: {
+                type: DataTypes.UUID,
+                allowNull: true,
+                field: 'closed_by',
             },
 
             name: {
@@ -62,6 +102,7 @@ module.exports = (sequelize, DataTypes) => {
     Chat.associate = models => {
         Chat.hasMany(models.ChatParticipant, { foreignKey: 'chatId', as: 'Participants' });
         Chat.hasMany(models.Message, { foreignKey: 'chatId', as: 'Messages' });
+        Chat.hasMany(models.ConversationEvent, { foreignKey: 'chatId', as: 'Events' });
     };
 
     return Chat;

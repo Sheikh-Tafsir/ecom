@@ -10,6 +10,7 @@ import {PERMISSION} from "@/constants/auth.constants";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {hasPermission, isAdmin} from "@/utils/AuthUtils";
 import {toastify} from "@/common/toastify.js";
+import {extractApiErrorMessage} from "@/utils/ErrorUtils";
 import {useUserStore} from "@/store/useUserStore";
 
 const fetchOrder = async (id) => {
@@ -29,6 +30,7 @@ export const useOrderDetails = (id) => {
 
     const [isPaying, setIsPaying] = useState(false);
     const [isSupportLoading, setIsSupportLoading] = useState(false);
+    const [isDeliveryChatLoading, setIsDeliveryChatLoading] = useState(false);
     const [bkashQueryResult, setBkashQueryResult] = useState(null);
 
     const userIsAdmin = isAdmin(user);
@@ -64,6 +66,7 @@ export const useOrderDetails = (id) => {
             queryClient.invalidateQueries({queryKey: queryKeys.orders.detail(id)}),
             queryClient.invalidateQueries({queryKey: queryKeys.orders.all}),
             queryClient.invalidateQueries({queryKey: queryKeys.orders.payment(id)}),
+            queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
         ]);
     };
 
@@ -79,14 +82,30 @@ export const useOrderDetails = (id) => {
     });
 
     const statusMutation = useMutation({
-        mutationFn: ({status, comment}) =>
-            AuthenticatedAxios.patch(`/orders/${id}/status`, {status, comment}),
+        mutationFn: ({status, comment, deliveryManId}) =>
+            AuthenticatedAxios.patch(`/orders/${id}/status`, {
+                status,
+                comment,
+                ...(deliveryManId ? {deliveryManId} : {}),
+            }),
         onSuccess: async (_res, {status}) => {
             toastify(TOAST_TYPE.SUCCESS, `Order updated to ${status}`);
             await refreshOrder();
         },
         onError: (err) => {
             toastify(TOAST_TYPE.ERROR, err?.response?.data?.message || "Failed to update order status");
+        },
+    });
+
+    const assignDeliveryManMutation = useMutation({
+        mutationFn: ({deliveryManId, comment}) =>
+            AuthenticatedAxios.put(`/orders/${id}/delivery-man`, {deliveryManId, comment}),
+        onSuccess: async () => {
+            toastify(TOAST_TYPE.SUCCESS, "Courier assigned and delivery chat updated");
+            await refreshOrder();
+        },
+        onError: (err) => {
+            toastify(TOAST_TYPE.ERROR, err?.response?.data?.message || "Failed to assign delivery partner");
         },
     });
 
@@ -152,19 +171,37 @@ export const useOrderDetails = (id) => {
     const handleContactSupport = async () => {
         setIsSupportLoading(true);
         try {
-            const response = await AuthenticatedAxios.get("/users/support");
-            const supportAgent = response.data?.data;
-            if (supportAgent?.id) {
-                navigate(`/chats?receiverId=${encodeURIComponent(supportAgent.id)}`, {
-                    state: {receiver: supportAgent},
-                });
+            const response = await AuthenticatedAxios.post("/chats/support", id ? {orderId: id} : {});
+            const chat = response.data?.data;
+            await queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+            if (chat?.id) {
+                navigate(`/chats/${chat.id}`);
             } else {
                 navigate("/chats");
             }
-        } catch {
-            navigate("/chats");
+        } catch (err) {
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to open support chat"));
         } finally {
             setIsSupportLoading(false);
+        }
+    };
+
+    const handleOpenDeliveryChat = async () => {
+        if (!id) return;
+        setIsDeliveryChatLoading(true);
+        try {
+            const response = await AuthenticatedAxios.post(`/chats/delivery/order/${id}`);
+            const chat = response.data?.data;
+            await queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+            if (chat?.id) {
+                navigate(`/chats/${chat.id}`);
+            } else {
+                navigate("/chats");
+            }
+        } catch (err) {
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to open delivery chat"));
+        } finally {
+            setIsDeliveryChatLoading(false);
         }
     };
 
@@ -179,12 +216,15 @@ export const useOrderDetails = (id) => {
         isBkashOrder,
         isPaying,
         isSupportLoading,
+        isDeliveryChatLoading,
         bkashQueryResult,
         cancelMutation,
         statusMutation,
+        assignDeliveryManMutation,
         queryBkashMutation,
         refundMutation,
         handlePayNow,
         handleContactSupport,
+        handleOpenDeliveryChat,
     };
 };

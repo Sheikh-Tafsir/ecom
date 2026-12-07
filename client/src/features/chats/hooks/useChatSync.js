@@ -8,11 +8,16 @@ import {
     JOIN_CHAT_EVENT,
     LEAVE_CHAT_EVENT,
     CHAT_UPDATED_EVENT,
+    SUPPORT_QUEUE_UPDATED_EVENT,
+    CHAT_ACCESS_REVOKED_EVENT,
+    CHAT_LIFECYCLE_UPDATED_EVENT,
     GROUP_CREATE_RESPONSE_EVENT,
     GROUP_UPDATE_RESPONSE_EVENT
 } from "@/services/realtime/socketEvents.js";
+import {toastify} from '@/common/toastify.js';
+import {TOAST_TYPE} from "@/constants/app.constants";
 
-export const useChatSync = (id, userId, onPresenceReceived) => {
+export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked) => {
     const queryClient = useQueryClient();
     const socket = useUserStore(state => state.socket);
 
@@ -126,7 +131,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
                 const currentChat = oldChats.find(chat => chat?.id == update.chatId);
                 if (!currentChat) {
                     // New chat or not in cache — refetch
-                    queryClient.invalidateQueries(queryKeys.chats.all);
+                    queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
                     return oldChats;
                 }
 
@@ -147,21 +152,62 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
             });
         };
 
-        const handleGroupCreationResponse = () => queryClient.invalidateQueries(queryKeys.chats.all);
-        const handleUpdateResponse = () => queryClient.invalidateQueries(queryKeys.chats.all);
+        const handleGroupCreationResponse = () => queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+        const handleUpdateResponse = () => queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+
+        const handleSupportQueueUpdated = () => {
+            queryClient.invalidateQueries({queryKey: ['chats', 'support-inbox']});
+            queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+        };
+
+        const handleLifecycleUpdated = (response) => {
+            const payload = response?.data || {};
+            queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+            queryClient.invalidateQueries({queryKey: ['chats', 'support-inbox']});
+            if (payload.chatId) {
+                queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(payload.chatId)});
+            }
+        };
+
+        const handleAccessRevoked = (response) => {
+            const payload = response?.data || {};
+            const revokedChatId = payload.chatId;
+            if (!revokedChatId) return;
+
+            queryClient.setQueryData(queryKeys.chats.all, (oldChats = []) =>
+                Array.isArray(oldChats) ? oldChats.filter((c) => String(c?.id) !== String(revokedChatId)) : oldChats
+            );
+            queryClient.removeQueries({queryKey: queryKeys.chats.selected(revokedChatId)});
+            queryClient.invalidateQueries({queryKey: ['chats', 'support-inbox']});
+
+            if (String(id) === String(revokedChatId)) {
+                if (joinedChatRef.current && String(joinedChatRef.current) === String(revokedChatId)) {
+                    socket.emit(LEAVE_CHAT_EVENT, {chatId: revokedChatId});
+                    joinedChatRef.current = null;
+                }
+                toastify(TOAST_TYPE.WARNING, 'Your access to this conversation was removed');
+                onAccessRevoked?.(revokedChatId, payload.reason);
+            }
+        };
 
         socket.on(MESSAGE_RECEIVE_EVENT, handleReceiveMessage);
         socket.on(CHAT_UPDATED_EVENT, handleChatUpdated);
         socket.on(GROUP_CREATE_RESPONSE_EVENT, handleGroupCreationResponse);
         socket.on(GROUP_UPDATE_RESPONSE_EVENT, handleUpdateResponse);
+        socket.on(SUPPORT_QUEUE_UPDATED_EVENT, handleSupportQueueUpdated);
+        socket.on(CHAT_LIFECYCLE_UPDATED_EVENT, handleLifecycleUpdated);
+        socket.on(CHAT_ACCESS_REVOKED_EVENT, handleAccessRevoked);
 
         return () => {
             socket.off(MESSAGE_RECEIVE_EVENT, handleReceiveMessage);
             socket.off(CHAT_UPDATED_EVENT, handleChatUpdated);
             socket.off(GROUP_CREATE_RESPONSE_EVENT, handleGroupCreationResponse);
             socket.off(GROUP_UPDATE_RESPONSE_EVENT, handleUpdateResponse);
+            socket.off(SUPPORT_QUEUE_UPDATED_EVENT, handleSupportQueueUpdated);
+            socket.off(CHAT_LIFECYCLE_UPDATED_EVENT, handleLifecycleUpdated);
+            socket.off(CHAT_ACCESS_REVOKED_EVENT, handleAccessRevoked);
         };
-    }, [socket, id, userId, updateChatOnMessage, queryClient]);
+    }, [socket, id, userId, updateChatOnMessage, queryClient, onAccessRevoked]);
 
     // Reconnect synchronization: fetch missed data after WebSocket reconnects
     useEffect(() => {
@@ -182,7 +228,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
 
             try {
                 // 1. Refresh chat list (unread counts, last messages, ordering)
-                queryClient.invalidateQueries(queryKeys.chats.all);
+                queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
 
                 // 2. Rejoin the active chat room after reconnect
                 if (id) {
@@ -200,7 +246,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
                 if (id) {
                     const cachedData = queryClient.getQueryData(queryKeys.chats.selected(id));
                     if (!cachedData?.pages?.length) {
-                        queryClient.invalidateQueries(queryKeys.chats.selected(id));
+                        queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(id)});
                         return;
                     }
 
@@ -210,7 +256,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
                     const lastMessage = messages[messages.length - 1];
 
                     if (!lastMessage?.id || lastMessage.isTemporary) {
-                        queryClient.invalidateQueries(queryKeys.chats.selected(id));
+                        queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(id)});
                         return;
                     }
 
@@ -225,7 +271,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
 
                     if (missedData.pagination?.hasMore) {
                         // Too many missed messages — full refetch is cleaner
-                        queryClient.invalidateQueries(queryKeys.chats.selected(id));
+                        queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(id)});
                         return;
                     }
 
@@ -250,7 +296,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
                 }
             } catch (err) {
                 // Fallback: invalidate to trigger fresh fetches
-                if (id) queryClient.invalidateQueries(queryKeys.chats.selected(id));
+                if (id) queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(id)});
             } finally {
                 syncInProgressRef.current = false;
             }
@@ -271,7 +317,7 @@ export const useChatSync = (id, userId, onPresenceReceived) => {
                 queryClient.setQueryData(queryKeys.chats.all, (oldChats = []) => {
                     const currentChat = oldChats.find(chat => String(chat.id) === String(id));
                     if (!currentChat) {
-                        queryClient.invalidateQueries(queryKeys.chats.all);
+                        queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
                         return oldChats;
                     }
 

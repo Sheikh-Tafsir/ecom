@@ -4,6 +4,7 @@ import com.example.ecom.common.filter.AuthenticationFilter;
 import com.example.ecom.common.filter.UserTrafficControlFilter;
 import com.example.ecom.common.service.JwtService;
 import com.example.ecom.common.service.RateLimiterService;
+import com.example.ecom.common.utils.InternalServiceKeyUtil;
 import lombok.RequiredArgsConstructor;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
@@ -92,7 +93,7 @@ public class SecurityConfig {
 
                         .requestMatchers("/actuator/refresh").access((authentication, context) -> {
                             String key = context.getRequest().getHeader("X-Internal-Service-Key");
-                            boolean allowed = key != null && key.equals(internalServiceKey);
+                            boolean allowed = InternalServiceKeyUtil.isValidKey(key, internalServiceKey);
                             return new org.springframework.security.authorization.AuthorizationDecision(allowed);
                         })
 

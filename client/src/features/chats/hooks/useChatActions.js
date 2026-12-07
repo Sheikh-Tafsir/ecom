@@ -104,7 +104,7 @@ export const useChatActions = (id, userId, updateChatOnMessage, onNewChat) => {
                     const targetChatId = sentMessage.chatId;
                     const currentChat = oldChats.find(c => c?.id == targetChatId);
                     if (!currentChat) {
-                        queryClient.invalidateQueries(queryKeys.chats.all);
+                        queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
                         return oldChats;
                     }
                     const updatedChat = {

@@ -215,4 +215,29 @@ class OrderTrackingServiceTest {
         when(userRepository.findById(OWNER_ID)).thenReturn(Optional.of(owner));
         assertTrue(trackingService.hasTrackingAccess(ORDER_ID, OWNER_ID));
     }
+
+    @Test
+    void hasTrackingAccess_whenCourierAssigned_allowsOnlyAssignedCourier() {
+        Order shippedOrder = buildOrder(OrderStatus.SHIPPED);
+        User assignedCourier = new User();
+        assignedCourier.setId(COURIER_ID);
+        assignedCourier.setStatus(UserStatus.ACTIVE);
+        Role deliveryRole = new Role();
+        deliveryRole.setPermissions(Set.of(Permission.DELIVERY_MAN_ACCESS));
+        assignedCourier.setRoles(Set.of(deliveryRole));
+        shippedOrder.setDeliveryMan(assignedCourier);
+
+        UUID otherCourierId = UUID.randomUUID();
+        User otherCourier = new User();
+        otherCourier.setId(otherCourierId);
+        otherCourier.setStatus(UserStatus.ACTIVE);
+        otherCourier.setRoles(Set.of(deliveryRole));
+
+        when(orderRepository.findDetailsById(ORDER_ID)).thenReturn(Optional.of(shippedOrder));
+        when(userRepository.findById(COURIER_ID)).thenReturn(Optional.of(assignedCourier));
+        when(userRepository.findById(otherCourierId)).thenReturn(Optional.of(otherCourier));
+
+        assertTrue(trackingService.hasTrackingAccess(ORDER_ID, COURIER_ID));
+        assertFalse(trackingService.hasTrackingAccess(ORDER_ID, otherCourierId));
+    }
 }

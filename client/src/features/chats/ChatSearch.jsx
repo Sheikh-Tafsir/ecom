@@ -13,8 +13,15 @@ import {
 import { AuthenticatedAxios } from "@/services/http/Axios";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
-const ChatSearch = ({ setSearchedUser }) => {
+const ChatSearch = ({
+    setSearchedUser,
+    localDirectory = null,
+    placeholder = "Search for people...",
+    groupHeading = "People",
+}) => {
     const [searchTerm, setSearchTerm] = useState("");
+    const [isFocused, setIsFocused] = useState(false);
+    const isLocalMode = Array.isArray(localDirectory);
 
     const fetchUsers = async () => {
         const response = await AuthenticatedAxios.get(`/users/search`, {
@@ -26,27 +33,35 @@ const ChatSearch = ({ setSearchedUser }) => {
         return response.data?.data || [];
     };
 
-    const { data: users = [], isLoading } = useQuery({
+    const { data: remoteUsers = [], isLoading } = useQuery({
         queryKey: ['searchUsers', searchTerm],
         queryFn: fetchUsers,
-        enabled: searchTerm.length > 0,
-    })
+        enabled: !isLocalMode && searchTerm.length > 0,
+    });
+
+    const normalizedQuery = searchTerm.trim().toLowerCase();
+    const users = isLocalMode
+        ? localDirectory.filter((u) => !normalizedQuery || String(u.name || "").toLowerCase().includes(normalizedQuery))
+        : remoteUsers;
 
     const handleUserSelect = (user) => {
         setSearchedUser(user);
         setSearchTerm("");
-    }
+        setIsFocused(false);
+    };
 
-    const showList = searchTerm.length > 0
+    const showList = isLocalMode ? (isFocused || searchTerm.length > 0) : searchTerm.length > 0;
 
     return (
         <div className="w-full relative mb-4">
             <div className="relative group">
                 <Command shouldFilter={false} className="bg-white border border-slate-200 rounded-lg shadow-sm group-focus-within:border-blue-500 group-focus-within:ring-2 group-focus-within:ring-blue-500/15 transition-colors">
                     <CommandInput
-                        placeholder="Search for people..."
+                        placeholder={placeholder}
                         value={searchTerm}
                         onValueChange={setSearchTerm}
+                        onFocus={() => setIsFocused(true)}
+                        onBlur={() => setTimeout(() => setIsFocused(false), 150)}
                         className="h-10 text-sm border-none focus:ring-0"
                     />
                     <div className={cn(
@@ -55,7 +70,7 @@ const ChatSearch = ({ setSearchedUser }) => {
                     )}>
                         <CommandList className="max-h-[300px]">
                             <CommandEmpty className="py-6 text-center">
-                                {isLoading ?
+                                {!isLocalMode && isLoading ?
                                     <div className="flex flex-col items-center gap-2">
                                         <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
                                         <span className="text-xs text-slate-500 font-medium">Searching people...</span>
@@ -67,10 +82,14 @@ const ChatSearch = ({ setSearchedUser }) => {
                                     </div>
                                 }
                             </CommandEmpty>
-                            <CommandGroup heading={<span className="px-2 text-xs font-medium text-slate-400">People</span>}>
-                                {!isLoading && users.length > 0 && users.map((user) => (
+                            <CommandGroup heading={<span className="px-2 text-xs font-medium text-slate-400">{groupHeading}</span>}>
+                                {(!isLoading || isLocalMode) && users.length > 0 && users.map((user) => (
                                     <CommandItem
                                         key={user.id}
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            handleUserSelect(user);
+                                        }}
                                         onSelect={() => {
                                             handleUserSelect(user);
                                         }}
@@ -81,7 +100,14 @@ const ChatSearch = ({ setSearchedUser }) => {
                                             <AvatarFallback className="bg-slate-100 text-slate-600 text-xs">{user.name?.slice(0, 1)}</AvatarFallback>
                                         </Avatar>
                                         <div className="flex flex-col min-w-0 flex-1">
-                                            <span className="text-sm font-medium text-slate-900 truncate">{user.name}</span>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-sm font-medium text-slate-900 truncate">{user.name}</span>
+                                                {user.roleLabel && (
+                                                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
+                                                        {user.roleLabel}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <span className="text-xs text-slate-500">Click to start chatting</span>
                                         </div>
                                     </CommandItem>

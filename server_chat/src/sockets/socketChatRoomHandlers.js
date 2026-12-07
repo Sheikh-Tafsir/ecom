@@ -26,8 +26,12 @@ const setupChatRoomHandlers = (io, socket) => {
                 return safeAck(buildErrorResponse('Invalid chat ID'));
             }
 
-            // Verify user is authorized to access this chat
-            await ChatService.checkChatParticipant(chatId, user.id);
+            // Verify user is authorized to access this chat (participant, or admin inspecting a support ticket)
+            if (typeof ChatService.checkChatRoomAccess === 'function') {
+                await ChatService.checkChatRoomAccess(chatId, user);
+            } else {
+                await ChatService.checkChatParticipant(chatId, user.id);
+            }
 
             RealtimeService.joinChatRoom(socket, chatId);
             logger.info(`${user.name} joined chat ${chatId}`);

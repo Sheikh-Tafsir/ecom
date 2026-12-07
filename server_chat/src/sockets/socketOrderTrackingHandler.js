@@ -1,6 +1,7 @@
 const MainServerClient = require('../service/MainServerClient');
 const PubSubService = require('../service/PubSubService');
 const RealtimeService = require('../service/RealtimeService');
+const ChatService = require('../service/ChatService');
 const {
     JOIN_ORDER_TRACKING_EVENT,
     LEAVE_ORDER_TRACKING_EVENT,
@@ -11,6 +12,16 @@ const { ORDER_TRACKING_CHANNEL } = require('../constants/redis.constants');
 const { buildErrorResponse } = require('../utils/ResponseUtils');
 const { isValidUuid } = require('../utils/UuidUtils');
 const { logger } = require('../config/logger');
+
+const TERMINAL_ORDER_STATUSES = new Set([
+    'DELIVERED',
+    'COMPLETED',
+    'CANCELLED',
+    'REJECTED',
+    'RETURNED',
+    'REFUNDED',
+    'LOST',
+]);
 
 const setupOrderTrackingHandlers = (io, socket) => {
     if (io) {
@@ -44,19 +55,24 @@ const setupOrderTrackingHandlers = (io, socket) => {
 
     socket.on(LEAVE_ORDER_TRACKING_EVENT, (data, ack) => {
         const safeAck = typeof ack === 'function' ? ack : () => {};
-        const payload = data && typeof data === 'object' ? data : {};
-        const { orderId } = payload;
+        try {
+            const payload = data && typeof data === 'object' ? data : {};
+            const { orderId } = payload;
 
-        if (!orderId) {
-            return safeAck(buildErrorResponse('Order ID required'));
+            if (!orderId) {
+                return safeAck(buildErrorResponse('Order ID required'));
+            }
+
+            RealtimeService.leaveOrderRoom(socket, orderId);
+            safeAck({ success: true });
+        } catch (err) {
+            logger.warn(`Order tracking leave failed: ${err.message}`);
+            safeAck(buildErrorResponse(err.message));
         }
-
-        RealtimeService.leaveOrderRoom(socket, orderId);
-        safeAck({ success: true });
     });
 };
 
-const handleOrderTrackingMessage = (message) => {
+const handleOrderTrackingMessage = async (message) => {
     try {
         const payload = typeof message === 'string' ? JSON.parse(message) : message;
         if (!payload || !payload.orderId) return;
@@ -74,6 +90,15 @@ const handleOrderTrackingMessage = (message) => {
             RealtimeService.emitToPermission('delivery_man:access', ORDER_STATUS_UPDATED_EVENT, payload);
             RealtimeService.emitToPermission('admin:access', ORDER_STATUS_UPDATED_EVENT, payload);
             RealtimeService.emitToPermission('super_admin:access', ORDER_STATUS_UPDATED_EVENT, payload);
+
+            const statusStr = String(payload.status || '').toUpperCase();
+            if (TERMINAL_ORDER_STATUSES.has(statusStr) && typeof ChatService.closeDeliveryChatByOrderId === 'function') {
+                try {
+                    await ChatService.closeDeliveryChatByOrderId(payload.orderId, statusStr);
+                } catch (closeErr) {
+                    logger.warn(`Failed to auto-close delivery chat for order ${payload.orderId}: ${closeErr.message}`);
+                }
+            }
         }
     } catch (err) {
         logger.error('Failed to process order tracking Redis message:', err.message);

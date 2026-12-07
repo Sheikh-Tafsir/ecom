@@ -2,8 +2,11 @@ const express = require('express');
 const AsyncHandler = require('../middleware/AsyncHandler');
 
 const AuthenticationMiddleware = require('../middleware/AuthenticationMiddleware');
+const AuthorizationMiddleware = require('../middleware/AuthorizationMiddleware');
+const InternalAuthMiddleware = require('../middleware/InternalAuthMiddleware');
 const { userApiLimiter } = require('../middleware/RateLimitMiddleware');
 const ValidateUuidParams = require('../middleware/ValidateUuidParams');
+const { Permission } = require('../utils/Enum');
 
 const ChatService = require('../service/ChatService');
 const BlockService = require('../service/BlockService');
@@ -11,10 +14,17 @@ const MessageService = require('../service/MessageService');
 const RealtimeService = require('../service/RealtimeService');
 const RuntimeError = require('../common/RuntimeError');
 const { isValidUuid } = require('../utils/UuidUtils');
-const {FOUND, SENT, DELETED} = require("../utils/Messages");
+const {FOUND, SENT, DELETED, UPDATED} = require("../utils/Messages");
 const {ok, created} = require("../utils/ResponseUtils");
 
 const router = express.Router();
+
+// Internal machine-to-machine lifecycle synchronization from Main Server
+router.post('/internal/delivery/sync', InternalAuthMiddleware, AsyncHandler(async (req, res) => {
+    const data = await ChatService.syncDeliveryChat(req.body || {});
+    ok(res, { message: UPDATED, data });
+}));
+
 router.use(AuthenticationMiddleware, userApiLimiter);
 
 const extractIdempotencyKey = (req) => {
@@ -23,6 +33,16 @@ const extractIdempotencyKey = (req) => {
         throw new RuntimeError(400, 'Idempotency-Key must be a valid UUID.');
     }
     return headerKey || undefined;
+};
+
+const validateParticipantUuids = (users) => {
+    if (!Array.isArray(users)) return;
+    for (const u of users) {
+        const targetId = typeof u === 'object' && u ? (u.id || u.userId) : u;
+        if (!targetId || !isValidUuid(String(targetId))) {
+            throw new RuntimeError(400, 'All participants must have a valid UUID.');
+        }
+    }
 };
 
 /**
@@ -154,6 +174,98 @@ router.get("", AsyncHandler(async (req, res) => {
     ok(res, {message: FOUND, data})
 }));
 
+// ==================== Support Queue (Stage 1) ====================
+
+router.post('/conversations/open', AsyncHandler(async (req, res) => {
+    const data = await ChatService.openDirectOrSupportTarget(
+        req.user,
+        req.body?.targetUserId,
+        req.headers.authorization
+    );
+    ok(res, { message: FOUND, data });
+}));
+
+router.post('/support', AsyncHandler(async (req, res) => {
+    const result = await ChatService.openOrReuseSupportChat(
+        req.user,
+        {
+            orderId: req.body?.orderId || null,
+            customerId: req.body?.customerId || null,
+        },
+        req.headers.authorization
+    );
+    const respond = result.created ? created : ok;
+    respond(res, { message: result.created ? 'Support conversation opened' : FOUND, data: result.chat });
+}));
+
+router.get(
+    '/support/inbox',
+    AuthorizationMiddleware.requireAny(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS),
+    AsyncHandler(async (req, res) => {
+        const data = await ChatService.findSupportInbox(req.query, req.user, req.headers.authorization);
+        ok(res, { message: FOUND, data });
+    })
+);
+
+router.post(
+    '/support/:id/claim',
+    AuthorizationMiddleware.requireAny(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS),
+    ValidateUuidParams('id'),
+    AsyncHandler(async (req, res) => {
+        const data = await ChatService.claimSupportChat(req.params.id, req.user, req.headers.authorization);
+        ok(res, { message: 'Support conversation claimed', data });
+    })
+);
+
+router.post(
+    '/support/:id/reassign',
+    AuthorizationMiddleware.requireAny(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS),
+    ValidateUuidParams('id'),
+    AsyncHandler(async (req, res) => {
+        const data = await ChatService.reassignSupportChat(
+            req.params.id,
+            req.body?.assigneeId,
+            req.user,
+            req.headers.authorization
+        );
+        ok(res, { message: 'Support conversation reassigned', data });
+    })
+);
+
+router.post(
+    '/support/:id/close',
+    ValidateUuidParams('id'),
+    AsyncHandler(async (req, res) => {
+        const data = await ChatService.closeSupportChat(req.params.id, req.user, req.headers.authorization);
+        ok(res, { message: 'Support conversation closed', data });
+    })
+);
+
+router.post(
+    '/support/:id/reopen',
+    AuthorizationMiddleware.requireAny(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS),
+    ValidateUuidParams('id'),
+    AsyncHandler(async (req, res) => {
+        const data = await ChatService.reopenSupportChat(req.params.id, req.user, req.headers.authorization);
+        ok(res, { message: 'Support conversation reopened', data });
+    })
+);
+
+// ==================== Order Delivery Threads (Stage 2) ====================
+
+router.post(
+    '/delivery/order/:orderId',
+    ValidateUuidParams('orderId'),
+    AsyncHandler(async (req, res) => {
+        const data = await ChatService.openOrSyncDeliveryChatForOrder(
+            req.params.orderId,
+            req.user,
+            req.headers.authorization
+        );
+        ok(res, { message: FOUND, data });
+    })
+);
+
 /**
  * @swagger
  * /chats/{id}:
@@ -221,7 +333,13 @@ router.get("", AsyncHandler(async (req, res) => {
  *         description: Chat not found or user is not a participant
  */
 router.get("/:id", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
-    const data = await ChatService.findDetailsChatById(req.params?.id, req?.query, req.user?.id, req.headers.authorization);
+    const data = await ChatService.findDetailsChatById(
+        req.params?.id,
+        req?.query,
+        req.user?.id,
+        req.headers.authorization,
+        req.user
+    );
     ok(res, {message: FOUND, data})
 }));
 
@@ -433,7 +551,11 @@ router.post("/messages", AsyncHandler(async (req, res) => {
  *       403:
  *         description: Cannot create group with a blocked user
  */
-router.post("/groups", AsyncHandler(async (req, res) => {
+router.post(
+    "/groups",
+    AuthorizationMiddleware.requireAny(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS),
+    AsyncHandler(async (req, res) => {
+    validateParticipantUuids(req.body?.users);
     const response = await ChatService.createGroup(req.body, req.user);
     const { ChatParticipant } = require('../model');
     const participants = await ChatParticipant.findAll({
@@ -481,7 +603,12 @@ router.post("/groups", AsyncHandler(async (req, res) => {
  *       403:
  *         description: Not an admin or blocked user included
  */
-router.post("/groups/:id/participants", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
+router.post(
+    "/groups/:id/participants",
+    AuthorizationMiddleware.requireAny(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS),
+    ValidateUuidParams('id'),
+    AsyncHandler(async (req, res) => {
+    validateParticipantUuids(req.body?.users);
     const response = await ChatService.updateGroup({ ...req.body, chatId: req.params.id }, req.user);
     const { ChatParticipant } = require('../model');
     const participants = await ChatParticipant.findAll({

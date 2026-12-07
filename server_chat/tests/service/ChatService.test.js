@@ -186,12 +186,14 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
 
     it('leaveOrDeleteChat removes user membership and deletes chat if empty', async () => {
         const origTransaction = sequelize.transaction;
+        const origFindByPk = Chat.findByPk;
         const origDestroyParticipant = ChatParticipant.destroy;
         const origCountParticipant = ChatParticipant.count;
         const origDestroyChat = Chat.destroy;
 
         let destroyedChat = false;
         sequelize.transaction = async () => ({ commit: async () => {}, rollback: async () => {} });
+        Chat.findByPk = async () => ({ id: 'chat-1', type: 'direct' });
         ChatParticipant.findOne = async () => ({ role: 'member' });
         ChatParticipant.destroy = async () => 1;
         ChatParticipant.count = async () => 0;
@@ -207,6 +209,7 @@ describe('ChatService Unit Tests (Hydration & Decoupling)', () => {
             assert.strictEqual(destroyedChat, true);
         } finally {
             sequelize.transaction = origTransaction;
+            Chat.findByPk = origFindByPk;
             ChatParticipant.destroy = origDestroyParticipant;
             ChatParticipant.count = origCountParticipant;
             Chat.destroy = origDestroyChat;

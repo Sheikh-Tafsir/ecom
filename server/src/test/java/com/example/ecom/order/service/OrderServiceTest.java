@@ -56,6 +56,9 @@ class OrderServiceTest {
     @Mock
     private OrderTrackingService orderTrackingService;
 
+    @Mock
+    private OrderDeliveryChatClient orderDeliveryChatClient;
+
     @InjectMocks
     private OrderService orderService;
 
@@ -223,5 +226,145 @@ class OrderServiceTest {
                 eq(com.example.ecom.common.enums.NotificationType.INFO)
         );
         verify(mailEventPublisher).send(any(com.example.ecom.common.dto.MailMessageDto.class));
+        verify(orderDeliveryChatClient, never()).syncOrderDeliveryChat(any(), any(), any());
+    }
+
+    @Test
+    void updateStatus_toShippedWithDeliveryMan_assignsCourierAndSyncsDeliveryChat() {
+        User owner = new User();
+        owner.setId(USER_ID);
+        owner.setName("Buyer");
+
+        UUID courierId = UUID.randomUUID();
+        com.example.ecom.user.user.model.Role courierRole = new com.example.ecom.user.user.model.Role();
+        courierRole.setPermissions(java.util.Set.of(com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS));
+        User courier = new User();
+        courier.setId(courierId);
+        courier.setName("David Courier");
+        courier.setStatus(com.example.ecom.common.enums.UserStatus.ACTIVE);
+        courier.setRoles(java.util.Set.of(courierRole));
+
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(owner);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.ACCEPTED);
+
+        UUID adminId = UUID.randomUUID();
+        User admin = new User();
+        admin.setId(adminId);
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                adminId,
+                "admin@example.com",
+                true,
+                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(java.util.Optional.of(order));
+        when(userService.findByIdHelper(courierId)).thenReturn(courier);
+        when(userService.findByIdHelper(adminId)).thenReturn(admin);
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(
+                        com.example.ecom.order.enums.OrderStatus.SHIPPED,
+                        "Out for delivery",
+                        courierId
+                ),
+                adminDetails
+        );
+
+        org.junit.jupiter.api.Assertions.assertEquals(courierId, response.getDeliveryManId());
+        org.junit.jupiter.api.Assertions.assertEquals("David Courier", response.getDeliveryManName());
+        verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, null, adminId);
+    }
+
+    @Test
+    void assignDeliveryMan_reassignsCourierAndPassesPreviousDeliveryManId() {
+        User owner = new User();
+        owner.setId(USER_ID);
+
+        UUID oldCourierId = UUID.randomUUID();
+        User oldCourier = new User();
+        oldCourier.setId(oldCourierId);
+        oldCourier.setName("Old Courier");
+
+        UUID newCourierId = UUID.randomUUID();
+        com.example.ecom.user.user.model.Role courierRole = new com.example.ecom.user.user.model.Role();
+        courierRole.setPermissions(java.util.Set.of(com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS));
+        User newCourier = new User();
+        newCourier.setId(newCourierId);
+        newCourier.setName("New Courier");
+        newCourier.setStatus(com.example.ecom.common.enums.UserStatus.ACTIVE);
+        newCourier.setRoles(java.util.Set.of(courierRole));
+
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(owner);
+        order.setDeliveryMan(oldCourier);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.SHIPPED);
+
+        UUID adminId = UUID.randomUUID();
+        User admin = new User();
+        admin.setId(adminId);
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                adminId,
+                "admin@example.com",
+                true,
+                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(java.util.Optional.of(order));
+        when(userService.findByIdHelper(newCourierId)).thenReturn(newCourier);
+        when(userService.findByIdHelper(adminId)).thenReturn(admin);
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var response = orderService.assignDeliveryMan(
+                ORDER_ID,
+                new com.example.ecom.order.dto.AssignDeliveryManRequest(newCourierId, "Shift handover"),
+                adminDetails
+        );
+
+        org.junit.jupiter.api.Assertions.assertEquals(newCourierId, response.getDeliveryManId());
+        verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, oldCourierId, adminId);
+        verify(orderTrackingService).notifyOrderStatusUpdated(order);
+    }
+
+    @Test
+    void updateStatus_byOtherDeliveryManWhenAssigned_throwsAccessDenied() {
+        User owner = new User();
+        owner.setId(USER_ID);
+
+        UUID assignedCourierId = UUID.randomUUID();
+        User assignedCourier = new User();
+        assignedCourier.setId(assignedCourierId);
+
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(owner);
+        order.setDeliveryMan(assignedCourier);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.SHIPPED);
+
+        UUID otherCourierId = UUID.randomUUID();
+        CustomUserDetails otherCourier = new CustomUserDetails(
+                otherCourierId,
+                "other@example.com",
+                true,
+                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(java.util.Optional.of(order));
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> orderService.updateStatus(
+                        ORDER_ID,
+                        new com.example.ecom.order.dto.UpdateOrderStatusRequest(com.example.ecom.order.enums.OrderStatus.DELIVERED),
+                        otherCourier
+                )
+        );
     }
 }

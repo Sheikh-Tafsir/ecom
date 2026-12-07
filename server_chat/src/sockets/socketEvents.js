@@ -6,6 +6,9 @@ module.exports = {
     JOIN_CHAT_EVENT: 'join-chat',
     LEAVE_CHAT_EVENT: 'leave-chat',
     CHAT_UPDATED_EVENT: 'chat-updated',
+    SUPPORT_QUEUE_UPDATED_EVENT: 'support-queue-updated',
+    CHAT_ACCESS_REVOKED_EVENT: 'chat-access-revoked',
+    CHAT_LIFECYCLE_UPDATED_EVENT: 'chat-lifecycle-updated',
 
     GROUP_CREATE_RESPONSE_EVENT: 'group-create-response',
     GROUP_UPDATE_RESPONSE_EVENT: 'group-update-response',

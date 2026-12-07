@@ -20,6 +20,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -87,7 +89,10 @@ public class OrderTrackingService {
         if (isOwner) {
             return true;
         }
-        return isDelivery && isDeliveryVisibleStatus(order.getStatus());
+        if (isDelivery && isDeliveryVisibleStatus(order.getStatus())) {
+            return order.getDeliveryMan() == null || order.getDeliveryMan().getId().equals(userId);
+        }
+        return false;
     }
 
     public static boolean canUserAccessOrder(Order order, CustomUserDetails userDetails) {
@@ -162,6 +167,11 @@ public class OrderTrackingService {
             throw new IllegalArgumentException("Live courier tracking is only active when order status is Shipped");
         }
 
+        boolean isAdmin = hasPermission(List.of(ADMIN_ACCESS.getValue(), SUPER_ADMIN_ACCESS.getValue()), userDetails);
+        if (!isAdmin && order.getDeliveryMan() != null && !order.getDeliveryMan().getId().equals(userDetails.getId())) {
+            throw new AccessDeniedException("Order is assigned to another delivery partner");
+        }
+
         String courierName = userRepository.findById(userDetails.getId())
                 .map(User::getName)
                 .filter(name -> !name.isBlank())
@@ -189,15 +199,31 @@ public class OrderTrackingService {
             return;
         }
 
-        try {
-            if (order.getStatus() != OrderStatus.SHIPPED) {
-                stringRedisTemplate.delete(ORDER_LOCATION_KEY_PREFIX + order.getId());
+        UUID orderId = order.getId();
+        UUID customerId = order.getUser() != null ? order.getUser().getId() : null;
+        OrderStatus status = order.getStatus();
+
+        Runnable publish = () -> {
+            try {
+                if (status != OrderStatus.SHIPPED) {
+                    stringRedisTemplate.delete(ORDER_LOCATION_KEY_PREFIX + orderId);
+                }
+                OrderTrackingEvent event = OrderTrackingEvent.statusUpdated(orderId, customerId, status);
+                stringRedisTemplate.convertAndSend(ORDER_TRACKING_CHANNEL, objectMapper.writeValueAsString(event));
+            } catch (Exception e) {
+                log.warn("Failed to publish order status tracking event for {}: {}", orderId, e.getMessage());
             }
-            UUID customerId = order.getUser() != null ? order.getUser().getId() : null;
-            OrderTrackingEvent event = OrderTrackingEvent.statusUpdated(order.getId(), customerId, order.getStatus());
-            stringRedisTemplate.convertAndSend(ORDER_TRACKING_CHANNEL, objectMapper.writeValueAsString(event));
-        } catch (Exception e) {
-            log.warn("Failed to publish order status tracking event for {}: {}", order.getId(), e.getMessage());
+        };
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    publish.run();
+                }
+            });
+        } else {
+            publish.run();
         }
     }
 

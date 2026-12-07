@@ -92,7 +92,7 @@ public class SecurityConfig {
                 .addFilterBefore(authenticationFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
                 .addFilterAfter(userRateLimiterFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
                 .authorizeExchange(exchanges -> exchanges
-                        .pathMatchers("/internal/**", "/api/internal/**").denyAll()
+                        .pathMatchers("/internal/**", "/api/internal/**", "/chats/internal/**", "/api/chats/internal/**").denyAll()
                         .pathMatchers(HttpMethod.POST, "/actuator/refresh", "/api/actuator/refresh").access((authentication, context) -> {
                             String key = context.getExchange().getRequest().getHeaders().getFirst("X-Internal-Service-Key");
                             boolean allowed = key != null && !key.isBlank() && key.equals(internalServiceKey);

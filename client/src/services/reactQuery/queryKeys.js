@@ -12,6 +12,7 @@ export const queryKeys = {
     chats: {
         all: ['chats'],
         selected: (id) => ['selected_chat', id],
+        supportInbox: (filter) => ['chats', 'support-inbox', filter],
     },
     faqs: {
         all: ['faqs'],
@@ -64,5 +65,7 @@ export const queryKeys = {
         all: ['users'],
         list: (filters) => ['users', { ...filters }],
         detail: (id) => ['users', id],
+        deliveryMen: ['users', 'delivery-men'],
+        adminStaff: ['users', 'admin-staff'],
     }
 };

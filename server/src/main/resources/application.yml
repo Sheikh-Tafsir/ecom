@@ -2,6 +2,9 @@ app:
   internal:
     service-key: ${INTERNAL_SERVICE_KEY}
 
+  chat-service:
+    url: ${CHAT_SERVICE_URL}
+
   product:
     max-image-count: 5
 

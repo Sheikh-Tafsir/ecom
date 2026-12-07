@@ -6,6 +6,9 @@ const {
     MESSAGES_SEEN_EVENT,
     USER_BLOCKED_EVENT,
     USER_PRESENCE_EVENT,
+    SUPPORT_QUEUE_UPDATED_EVENT,
+    CHAT_ACCESS_REVOKED_EVENT,
+    CHAT_LIFECYCLE_UPDATED_EVENT,
 } = require('../sockets/socketEvents');
 const ApiResponse = require('../common/ApiResponse');
 const { RECEIVED } = require('../utils/Messages');
@@ -230,6 +233,55 @@ class RealtimeService {
             message: "Group event",
             data: chatId,
         }));
+    }
+
+    /**
+     * Notify connected administrators that the support queue changed (opened/claimed/reassigned/closed/new message).
+     * @param {object} payload
+     */
+    notifySupportQueueUpdated(payload = {}) {
+        return this.emitToAdmins(SUPPORT_QUEUE_UPDATED_EVENT, ApiResponse({
+            message: 'Support queue updated',
+            data: payload,
+        }));
+    }
+
+    /**
+     * Broadcast lifecycle state change (claimed, reassigned, closed, reopened) to active room viewers and participants.
+     * @param {string} chatId
+     * @param {object} payload
+     * @param {string[]} userIds
+     */
+    notifyChatLifecycleUpdated(chatId, payload = {}, userIds = []) {
+        if (!this._io || !chatId) return;
+        const wrapped = ApiResponse({
+            message: 'Chat lifecycle updated',
+            data: { chatId, ...payload },
+        });
+        this.emitToChat(chatId, CHAT_LIFECYCLE_UPDATED_EVENT, wrapped);
+
+        const uniqueUsers = Array.from(new Set((userIds || []).filter(Boolean).map(String)));
+        if (uniqueUsers.length > 0) {
+            this.emitToUsers(uniqueUsers, CHAT_LIFECYCLE_UPDATED_EVENT, wrapped);
+        }
+    }
+
+    /**
+     * Revoke a user's access to a chat: evict all of their sockets from the chat room and notify personal tabs.
+     * Works across cluster instances when the Socket.IO Redis adapter is active.
+     * @param {string} chatId
+     * @param {string} userId
+     * @param {string} [reason]
+     * @returns {boolean}
+     */
+    revokeChatAccess(chatId, userId, reason = 'access_revoked') {
+        if (!this._io || !chatId || !userId) return false;
+        this._io.in(userRoom(userId)).socketsLeave(chatRoom(chatId));
+        this.emitToUser(userId, CHAT_ACCESS_REVOKED_EVENT, ApiResponse({
+            message: 'Chat access revoked',
+            data: { chatId, reason },
+        }));
+        return true;
     }
 
     /* =========================================================================

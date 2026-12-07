@@ -1,3 +1,4 @@
+import {useState} from "react";
 import {useParams} from "react-router-dom";
 import {
     CheckCircle2,
@@ -8,6 +9,7 @@ import {
     CreditCard,
     MessageCircle,
     RotateCcw,
+    UserCheck,
 } from "lucide-react";
 
 import {Button} from "@/components/ui/button";
@@ -37,6 +39,7 @@ import LiveDeliveryMap from "@/components/common/map/LiveDeliveryMap";
 import ImageWithSkeleton from "@/components/common/ImageWithSkeleton";
 import OrderStatusTimeline from "./components/OrderStatusTimeline";
 import OrderAdminPaymentCard from "./components/OrderAdminPaymentCard";
+import AssignCourierDialog from "./components/AssignCourierDialog";
 
 const STEPS = [
     {status: ORDER_STATUS.PENDING, label: "Placed", icon: Clock},
@@ -66,14 +69,19 @@ export default function OrderDetails() {
         isBkashOrder,
         isPaying,
         isSupportLoading,
+        isDeliveryChatLoading,
         bkashQueryResult,
         cancelMutation,
         statusMutation,
+        assignDeliveryManMutation,
         queryBkashMutation,
         refundMutation,
         handlePayNow,
         handleContactSupport,
+        handleOpenDeliveryChat,
     } = useOrderDetails(id);
+
+    const [courierDialogMode, setCourierDialogMode] = useState(null);
 
     const {
         courierLocation,
@@ -269,16 +277,44 @@ export default function OrderDetails() {
 
                             <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
                                 <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
-                                    <div className="flex items-center gap-2.5">
-                                        <Truck className="h-4 w-4 text-slate-500"/>
-                                        <div>
-                                            <CardTitle className="text-base font-semibold text-slate-900">
-                                                Delivery Information
-                                            </CardTitle>
-                                            <CardDescription className="text-xs text-slate-500 mt-0.5">
-                                                Where the order is being delivered
-                                            </CardDescription>
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2.5">
+                                            <Truck className="h-4 w-4 text-slate-500"/>
+                                            <div>
+                                                <CardTitle className="text-base font-semibold text-slate-900">
+                                                    Delivery Information
+                                                </CardTitle>
+                                                <CardDescription className="text-xs text-slate-500 mt-0.5">
+                                                    Where the order is being delivered
+                                                </CardDescription>
+                                            </div>
                                         </div>
+
+                                        {userIsAdmin && [ORDER_STATUS.ACCEPTED, ORDER_STATUS.SHIPPED].includes(order?.status) && (
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {order?.status === ORDER_STATUS.ACCEPTED && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        onClick={() => setCourierDialogMode("ship")}
+                                                        className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
+                                                    >
+                                                        <Truck className="h-3.5 w-3.5 mr-1.5"/>
+                                                        Dispatch &amp; Ship
+                                                    </Button>
+                                                )}
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => setCourierDialogMode("assign")}
+                                                    className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg"
+                                                >
+                                                    <UserCheck className="h-3.5 w-3.5 mr-1.5"/>
+                                                    {order?.deliveryManId ? "Reassign Courier" : "Assign Courier"}
+                                                </Button>
+                                            </div>
+                                        )}
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-6">
@@ -298,6 +334,32 @@ export default function OrderDetails() {
                                             </Label>
                                             <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm break-words">
                                                 {text(order?.phone)}
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-1.5 md:col-span-2">
+                                            <Label className="text-xs font-medium text-slate-500">
+                                                Assigned Courier
+                                            </Label>
+                                            <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm flex items-center justify-between gap-3">
+                                                <span>{order?.deliveryManName || "Not assigned yet"}</span>
+                                                {order?.deliveryManId && (isOwner || userIsDelivery) && (
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={isDeliveryChatLoading}
+                                                        onClick={handleOpenDeliveryChat}
+                                                        className="h-7 px-2.5 text-xs border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                                                    >
+                                                        <MessageCircle className="h-3.5 w-3.5 mr-1.5"/>
+                                                        {isDeliveryChatLoading
+                                                            ? "Opening..."
+                                                            : userIsDelivery
+                                                                ? "Chat with Customer"
+                                                                : "Chat with Delivery"}
+                                                    </Button>
+                                                )}
                                             </div>
                                         </div>
 
@@ -497,26 +559,69 @@ export default function OrderDetails() {
                                         />
                                     )}
 
-                                    <div className="pt-2 text-center border-t border-slate-100">
-                                        <p className="text-xs text-slate-500">
-                                            Need help with your order?
-                                        </p>
+                                    {order?.deliveryManId && (isOwner || userIsDelivery) && (
                                         <Button
                                             type="button"
-                                            variant="link"
-                                            disabled={isSupportLoading}
-                                            onClick={handleContactSupport}
-                                            className="text-blue-600 font-medium text-sm mt-0.5"
+                                            variant="outline"
+                                            disabled={isDeliveryChatLoading}
+                                            onClick={handleOpenDeliveryChat}
+                                            className="w-full h-10 border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-sm font-medium rounded-lg"
                                         >
-                                            <MessageCircle className="h-4 w-4 mr-1.5"/>
-                                            {isSupportLoading ? "Opening Chat..." : "Contact Support"}
+                                            <Truck className="h-4 w-4 mr-2"/>
+                                            {isDeliveryChatLoading
+                                                ? "Opening Delivery Chat..."
+                                                : userIsDelivery
+                                                    ? "Message Customer"
+                                                    : "Message Delivery Partner"}
                                         </Button>
-                                    </div>
+                                    )}
+
+                                    {isOwner && !userIsAdmin && !userIsDelivery && (
+                                        <div className="pt-2 text-center border-t border-slate-100">
+                                            <p className="text-xs text-slate-500">
+                                                Need help with your order?
+                                            </p>
+                                            <Button
+                                                type="button"
+                                                variant="link"
+                                                disabled={isSupportLoading}
+                                                onClick={handleContactSupport}
+                                                className="text-blue-600 font-medium text-sm mt-0.5"
+                                            >
+                                                <MessageCircle className="h-4 w-4 mr-1.5"/>
+                                                {isSupportLoading ? "Opening Chat..." : "Message Aspire Care"}
+                                            </Button>
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
                         </div>
                     </div>
                 </div>
+
+                {userIsAdmin && (
+                    <AssignCourierDialog
+                        open={Boolean(courierDialogMode)}
+                        onOpenChange={(open) => {
+                            if (!open) setCourierDialogMode(null);
+                        }}
+                        order={order}
+                        mode={courierDialogMode || "assign"}
+                        isSubmitting={statusMutation.isPending || assignDeliveryManMutation.isPending}
+                        onConfirm={async ({deliveryManId, comment}) => {
+                            if (courierDialogMode === "ship") {
+                                await statusMutation.mutateAsync({
+                                    status: ORDER_STATUS.SHIPPED,
+                                    deliveryManId,
+                                    comment,
+                                });
+                            } else {
+                                await assignDeliveryManMutation.mutateAsync({deliveryManId, comment});
+                            }
+                            setCourierDialogMode(null);
+                        }}
+                    />
+                )}
             </div>
     );
 }

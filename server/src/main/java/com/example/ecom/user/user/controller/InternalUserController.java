@@ -2,7 +2,9 @@ package com.example.ecom.user.user.controller;
 
 import com.example.ecom.common.dto.ApiResponse;
 import com.example.ecom.common.service.MessageService;
+import com.example.ecom.common.utils.InternalServiceKeyUtil;
 import com.example.ecom.common.utils.ResponseUtils;
+import com.example.ecom.user.user.dto.InternalUserAccessResponse;
 import com.example.ecom.user.user.dto.UserSearchResponse;
 import com.example.ecom.user.user.service.UserService;
 import jakarta.validation.Valid;
@@ -39,12 +41,27 @@ public class InternalUserController {
             @Size(max = 100, message = "Maximum of 100 user IDs allowed per batch request")
             @RequestBody List<UUID> ids) {
 
-        if (providedKey == null || !providedKey.equals(internalServiceKey)) {
-            log.warn("Unauthorized internal service request: invalid or missing X-Internal-Service-Key");
-            throw new AccessDeniedException("Invalid or missing internal service key");
-        }
+        validateInternalKey(providedKey);
 
         List<UserSearchResponse> users = userService.findAllByIds(ids);
         return ResponseUtils.ok(users, messageService.get("successfully.found", "Users"));
+    }
+
+    @GetMapping("/{id}/access")
+    public ResponseEntity<ApiResponse<InternalUserAccessResponse>> findUserAccessById(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-Internal-Service-Key", required = false) String providedKey) {
+
+        validateInternalKey(providedKey);
+
+        InternalUserAccessResponse access = userService.findUserAccessById(id);
+        return ResponseUtils.ok(access, messageService.get("successfully.found", "User Access"));
+    }
+
+    private void validateInternalKey(String providedKey) {
+        if (!InternalServiceKeyUtil.isValidKey(providedKey, internalServiceKey)) {
+            log.warn("Unauthorized internal user request: invalid or missing X-Internal-Service-Key");
+            throw new AccessDeniedException("Invalid or missing internal service key");
+        }
     }
 }

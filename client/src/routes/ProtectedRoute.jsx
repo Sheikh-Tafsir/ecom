@@ -4,6 +4,7 @@ import {Outlet, Navigate, useLocation} from 'react-router-dom'
 import NavigationBar from '@/common/NavigationBar.jsx';
 import {useUserStore} from '@/store/useUserStore';
 import Footer from "@/common/Footer.jsx";
+import SupportLauncher from '@/components/common/SupportLauncher.jsx';
 import {hasPermission} from "@/utils/AuthUtils";
 import {PageContentSkeleton} from "@/components/common/RouteShellSkeleton";
 
@@ -54,6 +55,7 @@ const ProtectedRoute = ({allowedPermissions}) => {
                     </Suspense>
                 </main>
             {!hideFooter && <Footer />}
+            <SupportLauncher/>
         </div>
     )
 }
