@@ -2,11 +2,12 @@ package com.example.gateway.config;
 
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
@@ -17,7 +18,7 @@ import java.time.Duration;
 public class RedisConfig {
 
     @Bean
-    public RedisClient redisClient(RedisProperties properties) {
+    public RedisClient redisClient(DataRedisProperties properties) {
         RedisURI.Builder builder = RedisURI.builder()
                 .withHost(properties.getHost())
                 .withPort(properties.getPort())
@@ -33,7 +34,7 @@ public class RedisConfig {
     @Bean
     public ReactiveRedisTemplate<String, Object> reactiveRedisTemplate(ReactiveRedisConnectionFactory factory) {
         StringRedisSerializer keySerializer = new StringRedisSerializer();
-        RedisSerializer<Object> valueSerializer = RedisSerializer.json();
+        RedisSerializer<Object> valueSerializer = new JacksonJsonRedisSerializer<>(Object.class);
 
         RedisSerializationContext.RedisSerializationContextBuilder<String, Object> builder =
                 RedisSerializationContext.newSerializationContext(keySerializer);

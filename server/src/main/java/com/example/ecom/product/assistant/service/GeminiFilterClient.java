@@ -2,9 +2,9 @@ package com.example.ecom.product.assistant.service;
 
 import com.example.ecom.product.assistant.config.GeminiConfigProperties;
 import com.example.ecom.product.assistant.dto.ProductFilterOptions;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
@@ -90,7 +90,7 @@ public class GeminiFilterClient {
             String userMessage,
             List<String> validCategories,
             ProductFilterOptions currentFilters
-    ) throws JsonProcessingException {
+    ) throws JacksonException {
         String categoriesText = validCategories.isEmpty() ? "(none)" : String.join(", ", validCategories);
         String currentFiltersJson = currentFilters == null
                 ? "none"
@@ -147,7 +147,7 @@ public class GeminiFilterClient {
         );
     }
 
-    private Optional<ParsedFilterSuggestion> parseResponseEnvelope(String rawResponse) throws JsonProcessingException {
+    private Optional<ParsedFilterSuggestion> parseResponseEnvelope(String rawResponse) throws JacksonException {
         if (rawResponse == null || rawResponse.isBlank()) {
             return Optional.empty();
         }
@@ -162,7 +162,7 @@ public class GeminiFilterClient {
             return Optional.empty();
         }
 
-        String jsonText = stripCodeFences(parts.get(0).path("text").asText(""));
+        String jsonText = stripCodeFences(parts.get(0).path("text").asString(""));
         if (jsonText.isBlank()) {
             return Optional.empty();
         }
@@ -187,7 +187,7 @@ public class GeminiFilterClient {
         if (value.isMissingNode() || value.isNull()) {
             return null;
         }
-        return trimToNull(value.asText());
+        return trimToNull(value.asString());
     }
 
     private static BigDecimal readNullableDecimal(JsonNode node, String field) {
@@ -198,7 +198,7 @@ public class GeminiFilterClient {
         if (value.isNumber()) {
             return value.decimalValue();
         }
-        String text = trimToNull(value.asText());
+        String text = trimToNull(value.asString());
         if (text == null) {
             return null;
         }

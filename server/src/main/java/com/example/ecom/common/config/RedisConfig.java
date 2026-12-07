@@ -2,62 +2,116 @@ package com.example.ecom.common.config;
 
 import com.example.ecom.common.serializer.PageImplJacksonSerializer;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
-import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.data.redis.serializer.SerializationException;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
+import tools.jackson.databind.DefaultTyping;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
+
+import java.io.IOException;
+import java.util.Collection;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 @Configuration
 @ConditionalOnProperty(name = "app.cache.strategy", havingValue = "redis", matchIfMissing = true)
 public class RedisConfig {
 
     @Bean
-    public JedisPool jedisPool(RedisProperties properties) {
+    public JedisPool jedisPool(DataRedisProperties properties) {
         JedisPoolConfig poolConfig = new JedisPoolConfig();
         poolConfig.setJmxEnabled(false);
-        return new JedisPool(poolConfig, properties.getHost(), properties.getPort(), 2000, properties.getPassword());
+        String password = (properties.getPassword() != null && !properties.getPassword().isEmpty())
+                ? properties.getPassword()
+                : null;
+        return new JedisPool(poolConfig, properties.getHost(), properties.getPort(), 2000, password);
     }
 
     @Bean
     public RedisSerializer<Object> redisSerializer() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-
-        // Register Mixin for PageImpl
-        objectMapper.addMixIn(PageImpl.class, PageImplJacksonSerializer.class);
-
-        // Restrict deserialization to known safe types only
         PolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
-                .allowIfBaseType("com.example.ecom")
-                .allowIfBaseType("java.util")
-                .allowIfBaseType("java.lang")
-                .allowIfBaseType("java.time")
-                .allowIfBaseType("java.math")
-                .allowIfBaseType("org.springframework.data.domain")
+                .allowIfSubType((ctxt, clazz) -> isAllowedCacheType(clazz))
+                .allowIfSubTypeIsArray()
                 .build();
 
-        objectMapper.activateDefaultTyping(
-                ptv,
-                ObjectMapper.DefaultTyping.NON_FINAL,
-                JsonTypeInfo.As.PROPERTY
-        );
+        ObjectMapper objectMapper = JsonMapper.builder()
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .addMixIn(PageImpl.class, PageImplJacksonSerializer.class)
+                .activateDefaultTyping(
+                        ptv,
+                        DefaultTyping.NON_FINAL_AND_RECORDS,
+                        JsonTypeInfo.As.PROPERTY
+                )
+                .build();
 
-        return new GenericJackson2JsonRedisSerializer(objectMapper);
+        return new GenericJacksonJsonRedisSerializer(objectMapper) {
+            @Override
+            protected JavaType resolveType(byte[] source, Class<?> type) throws IOException {
+                JavaType resolved = super.resolveType(source, type);
+                validateResolvedType(resolved);
+                return resolved;
+            }
+        };
+    }
+
+    private static void validateResolvedType(JavaType type) {
+        if (type == null) {
+            return;
+        }
+        Class<?> rawClass = type.getRawClass();
+        if (rawClass != Object.class && !isAllowedCacheType(rawClass)) {
+            throw new SerializationException("Disallowed Redis cache type: " + rawClass.getName());
+        }
+        if (type.getKeyType() != null) {
+            validateResolvedType(type.getKeyType());
+        }
+        if (type.getContentType() != null) {
+            validateResolvedType(type.getContentType());
+        }
+    }
+
+    static boolean isAllowedCacheType(Class<?> clazz) {
+        if (clazz == null) {
+            return false;
+        }
+        if (clazz.isArray()) {
+            return isAllowedCacheType(clazz.getComponentType());
+        }
+        if (clazz.isPrimitive()
+                || clazz == String.class
+                || clazz == Boolean.class
+                || clazz == Character.class
+                || Number.class.isAssignableFrom(clazz)
+                || UUID.class == clazz
+                || Date.class == clazz
+                || Locale.class == clazz
+                || Collection.class.isAssignableFrom(clazz)
+                || Map.class.isAssignableFrom(clazz)) {
+            return true;
+        }
+        String name = clazz.getName();
+        return name.startsWith("com.example.ecom.")
+                || name.startsWith("java.time.")
+                || name.startsWith("java.math.")
+                || name.startsWith("org.springframework.data.domain.");
     }
 
     @Bean

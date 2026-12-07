@@ -1,7 +1,7 @@
 plugins {
     id 'java'
     id 'jacoco'
-    id 'org.springframework.boot' version '3.5.15'
+    id 'org.springframework.boot' version '4.1.3'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'com.github.spotbugs' version '6.0.26'
     id 'org.owasp.dependencycheck' version '11.1.1'
@@ -24,79 +24,81 @@ repositories {
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-restclient'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-security'
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
-    implementation 'org.springframework.boot:spring-boot-starter-aop'
-    implementation 'org.springframework.boot:spring-boot-starter-json'
+    implementation 'org.springframework.boot:spring-boot-starter-aspectj'
+    implementation 'org.springframework.boot:spring-boot-starter-jackson'
     implementation 'org.springframework.boot:spring-boot-starter-mail'
-    implementation 'org.springframework.retry:spring-retry'
-    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.retry:spring-retry:2.0.13'
+    implementation 'org.springframework.boot:spring-boot-starter-webclient'
 
     implementation 'com.github.ben-manes.caffeine:caffeine'
-    implementation 'commons-codec:commons-codec:1.16.1'
+    implementation 'commons-codec:commons-codec'
 
     // Bucket4j
-    implementation 'com.giffing.bucket4j.spring.boot.starter:bucket4j-spring-boot-starter:0.12.0'
-    implementation 'com.bucket4j:bucket4j-redis:8.10.1'
-    implementation 'redis.clients:jedis:5.1.0'
+    implementation 'com.bucket4j:bucket4j_jdk17-core:8.23.0'
+    implementation 'com.bucket4j:bucket4j_jdk17-jedis:8.23.0'
+    implementation 'redis.clients:jedis'
 
     // RabbitMQ
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
 
     // ShedLock — distributed scheduler locking
-    implementation 'net.javacrumbs.shedlock:shedlock-spring:7.11.0'
-    implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.11.0'
+    implementation 'net.javacrumbs.shedlock:shedlock-spring:7.12.0'
+    implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0'
 
     // Database
     runtimeOnly 'org.postgresql:postgresql'
-    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.flywaydb:flyway-database-postgresql'
 
     // Utilities
-    implementation 'org.modelmapper:modelmapper:3.1.1'
-    implementation 'io.github.cdimascio:dotenv-java:3.0.0'
-
-    // java 9 Instant support
-    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+    implementation 'org.modelmapper:modelmapper:3.2.8'
+    implementation 'io.github.cdimascio:dotenv-java:3.2.0'
 
     // JSON Logging
-    implementation 'net.logstash.logback:logstash-logback-encoder:8.0'
+    implementation 'net.logstash.logback:logstash-logback-encoder:9.0'
 
     // JWT
-    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
-    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
-    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+    implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
 
     // File & Media
-    implementation 'com.cloudinary:cloudinary-http44:1.39.0'
-    implementation 'org.apache.tika:tika-core:3.2.2'
+    implementation 'com.cloudinary:cloudinary-http5:2.6.0'
+    implementation 'org.apache.tika:tika-core:3.4.0'
 
     // HTML Sanitization
-    implementation 'org.jsoup:jsoup:1.17.2'
+    implementation 'org.jsoup:jsoup:1.24.1'
 
     // OpenAPI / Swagger
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.13'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
 
     // Lombok
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
 
     implementation 'io.micrometer:micrometer-registry-prometheus'
-    implementation 'io.micrometer:micrometer-tracing-bridge-otel'
-    implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+    implementation('org.springframework.boot:spring-boot-starter-opentelemetry') {
+        exclude group: 'io.micrometer', module: 'micrometer-registry-otlp'
+    }
 
-    implementation platform("org.springframework.cloud:spring-cloud-dependencies:2025.0.0")
+    implementation platform("org.springframework.cloud:spring-cloud-dependencies:2025.1.5")
     implementation 'org.springframework.cloud:spring-cloud-context'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testImplementation 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-    spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.13.0'
+    spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.14.0'
 }
 
 // --- Security Analysis ---

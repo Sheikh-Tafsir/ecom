@@ -3,11 +3,13 @@ package com.example.ecom.cms.blogs.dto;
 import com.example.ecom.cms.blogs.enums.BlogPostStatus;
 import com.example.ecom.cms.blogs.model.Blogs;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Data
+@NoArgsConstructor
 public class BlogResponse {
 
     private UUID id;

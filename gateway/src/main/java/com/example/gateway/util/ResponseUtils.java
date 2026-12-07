@@ -1,7 +1,8 @@
 package com.example.gateway.util;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -13,7 +14,7 @@ import java.util.Map;
 
 public final class ResponseUtils {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder().build();
 
     private ResponseUtils() {
     }
@@ -28,7 +29,7 @@ public final class ResponseUtils {
                     "status", status.value(),
                     "error", message != null ? message : ""
             ));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             String fallback = "{\"status\":" + status.value() + ",\"error\":\"Internal error serializing response\"}";
             bytes = fallback.getBytes(StandardCharsets.UTF_8);
         }

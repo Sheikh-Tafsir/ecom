@@ -1,0 +1,10 @@
+.env
+.env.*
+.git
+.gradle
+.gradle*
+build
+build_old_root
+logs
+*.log
+*.md

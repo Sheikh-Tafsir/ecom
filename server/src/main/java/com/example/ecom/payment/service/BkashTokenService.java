@@ -1,8 +1,8 @@
 package com.example.ecom.payment.service;
 
 import com.example.ecom.payment.config.BkashConfigProperties;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
@@ -98,8 +98,8 @@ public class BkashTokenService {
         log.debug("bKash token response: {}", responseBody);
         try {
             JsonNode node = objectMapper.readTree(responseBody);
-            String idToken = node.path("id_token").asText();
-            String refreshToken = node.path("refresh_token").asText();
+            String idToken = node.path("id_token").asString();
+            String refreshToken = node.path("refresh_token").asString();
 
             if (idToken.isEmpty()) {
                 throw new RuntimeException("id_token is missing from response");

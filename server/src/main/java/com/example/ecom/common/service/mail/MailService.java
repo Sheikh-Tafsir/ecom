@@ -42,7 +42,8 @@ public class MailService {
 
     @SuppressWarnings("unused")
     @Recover
-    public void recoverSendEmail(MailException e, String recipientEmail, String subject, String body) {
+    public CompletableFuture<Void> recoverSendEmail(MailException e, String recipientEmail, String subject, String body) {
         log.error("Email permanently failed after retries. recipient={}", recipientEmail, e);
+        return CompletableFuture.completedFuture(null);
     }
 }

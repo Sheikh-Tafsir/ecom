@@ -10,8 +10,8 @@ import com.example.ecom.payment.repository.PaymentRepository;
 import com.example.ecom.order.model.Order;
 import com.example.ecom.order.model.OrderItem;
 import com.example.ecom.order.repository.OrderRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ValidationException;
 import lombok.RequiredArgsConstructor;
@@ -108,12 +108,12 @@ public class BkashPaymentService implements PaymentService {
         try {
             JsonNode node = objectMapper.readTree(responseBody);
 
-            if (!"0000".equals(node.path("statusCode").asText())) {
-                throw new RuntimeException("bKash create payment failed: " + node.path("statusMessage").asText());
+            if (!"0000".equals(node.path("statusCode").asString())) {
+                throw new RuntimeException("bKash create payment failed: " + node.path("statusMessage").asString());
             }
 
-            String bkashURL = node.path("bkashURL").asText();
-            String paymentID = node.path("paymentID").asText();
+            String bkashURL = node.path("bkashURL").asString();
+            String paymentID = node.path("paymentID").asString();
 
             Payment payment = new Payment();
             payment.setOrderId(request.orderId());
@@ -174,14 +174,14 @@ public class BkashPaymentService implements PaymentService {
             JsonNode node = objectMapper.readTree(responseBody);
 
             return CreatePaymentResponse.builder()
-                    .paymentID(node.path("paymentID").asText())
-                    .trxID(node.path("trxID").asText())
-                    .transactionStatus(node.path("transactionStatus").asText())
-                    .amount(node.path("amount").asText())
-                    .currency(node.path("currency").asText())
-                    .merchantInvoiceNumber(node.path("merchantInvoiceNumber").asText())
-                    .statusCode(node.path("statusCode").asText())
-                    .statusMessage(node.path("statusMessage").asText())
+                    .paymentID(node.path("paymentID").asString())
+                    .trxID(node.path("trxID").asString())
+                    .transactionStatus(node.path("transactionStatus").asString())
+                    .amount(node.path("amount").asString())
+                    .currency(node.path("currency").asString())
+                    .merchantInvoiceNumber(node.path("merchantInvoiceNumber").asString())
+                    .statusCode(node.path("statusCode").asString())
+                    .statusMessage(node.path("statusMessage").asString())
                     .build();
 
         } catch (Exception e) {

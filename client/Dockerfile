@@ -20,6 +20,8 @@ RUN npm run build
 
 FROM nginx:alpine
 
+RUN apk upgrade --no-cache
+
 # Copy main config (overrides defaults like access.log)
 COPY nginx.main.conf /etc/nginx/nginx.conf
 

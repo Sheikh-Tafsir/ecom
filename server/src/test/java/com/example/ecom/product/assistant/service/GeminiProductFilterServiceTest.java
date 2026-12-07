@@ -7,7 +7,8 @@ import com.example.ecom.product.assistant.dto.ProductFilterOptions;
 import com.example.ecom.product.category.model.Category;
 import com.example.ecom.product.category.service.CategoryService;
 import com.example.ecom.product.product.service.ProductService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,7 +49,7 @@ class GeminiProductFilterServiceTest {
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
+        objectMapper = JsonMapper.builder().build();
         geminiConfig = new GeminiConfigProperties();
         geminiConfig.setBaseUrl("https://generativelanguage.googleapis.com");
         geminiConfig.setModel("gemini-3.5-flash-lite");

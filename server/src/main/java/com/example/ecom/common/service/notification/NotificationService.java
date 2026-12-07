@@ -11,7 +11,7 @@ import com.example.ecom.common.repository.NotificationRepository;
 import com.example.ecom.common.service.MessageService;
 import com.example.ecom.user.user.model.User;
 import com.example.ecom.user.user.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

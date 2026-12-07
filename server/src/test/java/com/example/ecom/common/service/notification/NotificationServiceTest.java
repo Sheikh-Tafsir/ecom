@@ -11,8 +11,8 @@ import com.example.ecom.common.repository.NotificationRepository;
 import com.example.ecom.common.service.MessageService;
 import com.example.ecom.user.user.model.User;
 import com.example.ecom.user.user.repository.UserRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,7 +52,7 @@ class NotificationServiceTest {
 
     @Test
     @DisplayName("sendToUser should serialize NotificationEvent and publish via NotificationPublisher")
-    void sendToUser_publishesToPublisher() throws JsonProcessingException {
+    void sendToUser_publishesToPublisher() throws JacksonException {
         String expectedPayload = "{\"recipientId\":\"" + USER_ID + "\",\"type\":\"INFO\",\"message\":\"Order shipped\"}";
 
         when(objectMapper.writeValueAsString(any(NotificationEvent.class))).thenReturn(expectedPayload);
@@ -83,7 +83,7 @@ class NotificationServiceTest {
 
     @Test
     @DisplayName("sendToPermissions should serialize NotificationEvent and publish")
-    void sendToPermissions_publishesToPublisher() throws JsonProcessingException {
+    void sendToPermissions_publishesToPublisher() throws JacksonException {
         List<Permission> permissions = List.of(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS);
         String expectedPayload = "{\"targetPermissions\":[\"admin:access\",\"super_admin:access\"],\"type\":\"WARNING\",\"message\":\"Low stock\"}";
 
@@ -116,7 +116,7 @@ class NotificationServiceTest {
 
     @Test
     @DisplayName("sendToAdmins should target ADMIN_ACCESS and SUPER_ADMIN_ACCESS permissions")
-    void sendToAdmins_targetsAdminPermissions() throws JsonProcessingException {
+    void sendToAdmins_targetsAdminPermissions() throws JacksonException {
         when(objectMapper.writeValueAsString(any(NotificationEvent.class))).thenReturn("{\"payload\":\"ok\"}");
 
         notificationService.sendToAdmins("5 orders pending", NotificationType.WARNING);
@@ -135,7 +135,7 @@ class NotificationServiceTest {
 
     @Test
     @DisplayName("sendToUser should handle publisher exception gracefully without throwing")
-    void sendToUser_publisherFails_doesNotThrow() throws JsonProcessingException {
+    void sendToUser_publisherFails_doesNotThrow() throws JacksonException {
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"payload\":\"ok\"}");
         doThrow(new RuntimeException("Redis connection refused"))
                 .when(notificationPublisher).publish(anyString());
@@ -145,8 +145,8 @@ class NotificationServiceTest {
 
     @Test
     @DisplayName("sendToUser should handle ObjectMapper serialization failure gracefully")
-    void sendToUser_serializationFails_doesNotThrow() throws JsonProcessingException {
-        when(objectMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("Serialization failed") {});
+    void sendToUser_serializationFails_doesNotThrow() throws JacksonException {
+        when(objectMapper.writeValueAsString(any())).thenThrow(new JacksonException("Serialization failed") {});
 
         assertDoesNotThrow(() -> notificationService.sendToUser(USER_ID, "Order shipped", NotificationType.INFO));
         verify(notificationPublisher, never()).publish(anyString());
@@ -154,7 +154,7 @@ class NotificationServiceTest {
 
     @Test
     @DisplayName("sendToUser should persist notification with safe link and attach saved ID to event")
-    void sendToUser_persistsNotificationAndNormalizesLink() throws JsonProcessingException {
+    void sendToUser_persistsNotificationAndNormalizesLink() throws JacksonException {
         NotificationRepository repo = mock(NotificationRepository.class);
         UserRepository userRepo = mock(UserRepository.class);
         MessageService msgService = mock(MessageService.class);
@@ -187,7 +187,7 @@ class NotificationServiceTest {
 
     @Test
     @DisplayName("sendToPermissions should persist a row per active staff recipient")
-    void sendToPermissions_persistsForMatchingStaff() throws JsonProcessingException {
+    void sendToPermissions_persistsForMatchingStaff() throws JacksonException {
         NotificationRepository repo = mock(NotificationRepository.class);
         UserRepository userRepo = mock(UserRepository.class);
         NotificationService persistentService = new NotificationService(

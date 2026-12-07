@@ -4,6 +4,8 @@ import com.example.ecom.common.model.AuditableEntity;
 import com.example.ecom.user.user.enums.Gender;
 import com.example.ecom.common.enums.Permission;
 import com.example.ecom.common.enums.UserStatus;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -30,6 +32,8 @@ public class User extends AuditableEntity {
     @Column(nullable = false)
     private String password;
 
+    @Enumerated(EnumType.ORDINAL)
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     private Gender gender;
 
     private String image;

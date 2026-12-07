@@ -1,7 +1,8 @@
 package com.example.ecom.payment.service;
 
 import com.example.ecom.payment.config.BkashConfigProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,7 +35,7 @@ class BkashTokenServiceTest {
     @Mock
     private WebClient webClient;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     private BkashTokenService bkashTokenService;
 

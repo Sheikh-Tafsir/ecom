@@ -4,7 +4,7 @@ import com.example.ecom.common.dto.CustomUserDetails;
 import com.example.ecom.payment.dto.CreatePaymentRequest;
 import com.example.ecom.payment.dto.CreatePaymentResponse;
 import com.example.ecom.payment.dto.PaymentSummaryResponse;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Optional;
 import java.util.UUID;

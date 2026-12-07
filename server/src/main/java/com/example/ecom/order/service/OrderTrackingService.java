@@ -10,7 +10,7 @@ import com.example.ecom.order.model.Order;
 import com.example.ecom.order.repository.OrderRepository;
 import com.example.ecom.user.user.model.User;
 import com.example.ecom.user.user.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
