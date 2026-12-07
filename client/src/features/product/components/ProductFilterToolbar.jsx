@@ -183,7 +183,7 @@ const ProductFilterToolbar = ({
                         className="h-10 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-medium text-sm gap-2"
                     >
                         <Sparkles className="h-4 w-4"/>
-                        Ask AI Filter
+                        Ask AI Chatbot
                     </Button>
                 </div>
 

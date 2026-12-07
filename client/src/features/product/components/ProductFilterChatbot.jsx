@@ -49,10 +49,10 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                     type="button"
                     onClick={() => onOpenChange(true)}
                     className="h-10 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white shadow-md font-medium gap-2 transition-colors"
-                    aria-label="Open AI Filter Assistant"
+                    aria-label="Open AI Chatbot"
                 >
                     <Sparkles className="h-4 w-4"/>
-                    <span>AI Filter Assistant</span>
+                    <span>AI Chatbot</span>
                 </Button>
             </div>
         );
@@ -60,7 +60,7 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
 
     return (
         <aside
-            aria-label="AI Filter Assistant"
+            aria-label="AI Chatbot"
             className="fixed bottom-6 right-6 z-50 w-[calc(100vw-2rem)] sm:w-[400px] max-h-[78vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden"
         >
             {/* Header */}
@@ -70,7 +70,7 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                         <Bot className="h-4 w-4 text-white"/>
                     </div>
                     <div className="min-w-0">
-                        <h2 className="text-sm font-semibold leading-tight truncate">AI Filter Assistant</h2>
+                        <h2 className="text-sm font-semibold leading-tight truncate">AI Chatbot</h2>
                         <p className="text-[11px] text-slate-300 truncate">Natural language product filters</p>
                     </div>
                 </div>
@@ -104,7 +104,7 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                         variant="ghost"
                         size="icon"
                         onClick={() => onOpenChange(false)}
-                        aria-label="Close AI Filter Assistant"
+                        aria-label="Close AI Chatbot"
                         className="h-8 w-8 text-white/90 hover:text-white hover:bg-white/15 rounded-lg"
                     >
                         <X className="h-4 w-4"/>

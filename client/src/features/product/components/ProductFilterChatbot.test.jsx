@@ -36,7 +36,7 @@ describe("ProductFilterChatbot", () => {
             </QueryClientProvider>
         );
 
-        await user.click(screen.getByRole("button", {name: /open ai filter assistant/i}));
+        await user.click(screen.getByRole("button", {name: /open ai chatbot/i}));
         expect(onOpenChange).toHaveBeenCalledWith(true);
 
         const suggestedFilters = {
