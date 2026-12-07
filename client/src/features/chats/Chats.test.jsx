@@ -1,9 +1,11 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, waitFor, fireEvent} from '@testing-library/react';
+import {render, screen, waitFor, fireEvent, act} from '@testing-library/react';
 import {MemoryRouter, Route, Routes} from 'react-router-dom';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import Chats from './Chats';
 import {PERMISSION} from '@/constants/auth.constants';
+import {TOAST_TYPE} from '@/constants/app.constants';
+import {CHAT_ACCESS_REVOKED_EVENT} from '@/services/realtime/socketEvents';
 
 if (!globalThis.ResizeObserver) {
     globalThis.ResizeObserver = class {
@@ -23,9 +25,10 @@ if (!Element.prototype.scrollIntoView) {
     Element.prototype.scrollIntoView = vi.fn();
 }
 
-const {mockGet, mockPost, mockStoreState} = vi.hoisted(() => ({
+const {mockGet, mockPost, mockToastify, mockStoreState} = vi.hoisted(() => ({
     mockGet: vi.fn(),
     mockPost: vi.fn(),
+    mockToastify: vi.fn(),
     mockStoreState: {
         user: null,
         socket: null,
@@ -55,7 +58,7 @@ vi.mock('@/store/useUserStore', () => ({
 }));
 
 vi.mock('@/common/toastify.js', () => ({
-    toastify: vi.fn(),
+    toastify: mockToastify,
 }));
 
 const renderChats = (initialEntry = '/chats') => {
@@ -81,6 +84,8 @@ describe('Role-Scoped Chats Page', () => {
     beforeEach(() => {
         mockGet.mockReset();
         mockPost.mockReset();
+        mockToastify.mockReset();
+        mockStoreState.socket = null;
     });
 
     it('hides free user search / group dialog for customers and opens support ticket via POST /chats/support', async () => {
@@ -240,6 +245,7 @@ describe('Role-Scoped Chats Page', () => {
                             type: 'support',
                             status: 'open',
                             assignedTo: null,
+                            otherUserId: 'cust-1',
                             name: 'Alice Customer',
                             participants: [{id: 'cust-1', userId: 'cust-1', name: 'Alice Customer', role: 'member'}],
                             messages: [
@@ -270,14 +276,250 @@ describe('Role-Scoped Chats Page', () => {
         renderChats('/chats/ticket-1');
 
         expect(await screen.findByText(/claim this support ticket to reply to the customer/i)).toBeInTheDocument();
+        expect(screen.getByText('Unassigned · Support Queue')).toBeInTheDocument();
         expect(screen.getByText(/assigned agent:/i)).toBeInTheDocument();
         expect(screen.getByText(/participants \(1\)/i)).toBeInTheDocument();
         expect(screen.queryByPlaceholderText('Type your message...')).not.toBeInTheDocument();
+        expect(mockPost).not.toHaveBeenCalledWith('/chats/ticket-1/view', expect.anything());
 
         fireEvent.click(screen.getByRole('button', {name: /claim now/i}));
         await waitFor(() => {
             expect(mockPost).toHaveBeenCalledWith('/chats/support/ticket-1/claim');
         });
+    });
+
+    it('shows Assigned to subtitle and marks seen when admin views their claimed support ticket even with otherUserId', async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Support Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+
+        mockGet.mockImplementation((url) => {
+            if (url === '/chats') {
+                return Promise.resolve({data: {data: {chats: []}}});
+            }
+            if (url === '/chats/ticket-2') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            id: 'ticket-2',
+                            type: 'support',
+                            status: 'open',
+                            assignedTo: 'admin-1',
+                            assignedToUser: {id: 'admin-1', name: 'Support Admin'},
+                            otherUserId: 'cust-1',
+                            name: 'Alice Customer',
+                            participants: [
+                                {id: 'cust-1', userId: 'cust-1', name: 'Alice Customer', role: 'member'},
+                                {id: 'admin-1', userId: 'admin-1', name: 'Support Admin', role: 'admin'},
+                            ],
+                            messages: [],
+                            pagination: {hasMore: false},
+                        },
+                    },
+                });
+            }
+            if (url === '/chats/support/inbox') {
+                return Promise.resolve({data: {data: {chats: [], counts: {}, pagination: {}}}});
+            }
+            if (url === '/users/staff/admins') {
+                return Promise.resolve({data: {data: [{id: 'admin-1', name: 'Support Admin'}]}});
+            }
+            return Promise.resolve({data: {data: []}});
+        });
+        mockPost.mockResolvedValue({data: {message: 'Messages marked as seen'}});
+
+        renderChats('/chats/ticket-2');
+
+        expect(await screen.findByText('Assigned to Support Admin')).toBeInTheDocument();
+        await waitFor(() => {
+            expect(mockPost).toHaveBeenCalledWith(
+                '/chats/ticket-2/view',
+                expect.objectContaining({lastSeen: expect.any(String)})
+            );
+        });
+    });
+
+    it("does not call /view and shows assigned agent subtitle when admin inspects another agent's ticket", async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Support Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+
+        mockGet.mockImplementation((url) => {
+            if (url === '/chats') {
+                return Promise.resolve({data: {data: {chats: []}}});
+            }
+            if (url === '/chats/ticket-3') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            id: 'ticket-3',
+                            type: 'support',
+                            status: 'open',
+                            assignedTo: 'admin-2',
+                            assignedToUser: {id: 'admin-2', name: 'Bob Support'},
+                            otherUserId: 'cust-1',
+                            name: 'Alice Customer',
+                            participants: [
+                                {id: 'cust-1', userId: 'cust-1', name: 'Alice Customer', role: 'member'},
+                                {id: 'admin-2', userId: 'admin-2', name: 'Bob Support', role: 'admin'},
+                            ],
+                            messages: [],
+                            pagination: {hasMore: false},
+                        },
+                    },
+                });
+            }
+            if (url === '/chats/support/inbox') {
+                return Promise.resolve({data: {data: {chats: [], counts: {}, pagination: {}}}});
+            }
+            if (url === '/users/staff/admins') {
+                return Promise.resolve({
+                    data: {
+                        data: [
+                            {id: 'admin-1', name: 'Support Admin'},
+                            {id: 'admin-2', name: 'Bob Support'},
+                        ],
+                    },
+                });
+            }
+            return Promise.resolve({data: {data: []}});
+        });
+
+        renderChats('/chats/ticket-3');
+
+        expect(await screen.findByText('Assigned to Bob Support')).toBeInTheDocument();
+        expect(screen.getByText(/assigned to bob support — reassign to yourself to reply/i)).toBeInTheDocument();
+        expect(mockPost).not.toHaveBeenCalledWith('/chats/ticket-3/view', expect.anything());
+    });
+
+    it('clears direct_draft when clicking the active chat link in ChatList and shows info toast on support_reassigned', async () => {
+        const listeners = {};
+        const mockSocket = {
+            on: vi.fn((event, cb) => {
+                listeners[event] = cb;
+            }),
+            off: vi.fn((event) => {
+                delete listeners[event];
+            }),
+            emit: vi.fn(),
+        };
+        mockStoreState.socket = mockSocket;
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Support Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+
+        mockGet.mockImplementation((url) => {
+            if (url === '/chats') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            chats: [
+                                {
+                                    id: 'chat-1',
+                                    type: 'direct',
+                                    name: 'Existing Colleague',
+                                    lastMessage: 'Hello there',
+                                    lastSent: '2026-12-06T12:00:00Z',
+                                    otherUserId: 'staff-1',
+                                    participants: [
+                                        {id: 'admin-1', userId: 'admin-1', name: 'Support Admin'},
+                                        {id: 'staff-1', userId: 'staff-1', name: 'Existing Colleague'},
+                                    ],
+                                },
+                            ],
+                        },
+                    },
+                });
+            }
+            if (url === '/chats/chat-1') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            id: 'chat-1',
+                            type: 'direct',
+                            name: 'Existing Colleague',
+                            otherUserId: 'staff-1',
+                            participants: [
+                                {id: 'admin-1', userId: 'admin-1', name: 'Support Admin'},
+                                {id: 'staff-1', userId: 'staff-1', name: 'Existing Colleague'},
+                            ],
+                            messages: [
+                                {
+                                    id: 'm-1',
+                                    chatId: 'chat-1',
+                                    senderId: 'staff-1',
+                                    content: 'Original thread message',
+                                    contentType: 'text',
+                                    createdAt: '2026-12-06T12:00:00Z',
+                                },
+                            ],
+                            pagination: {hasMore: false},
+                        },
+                    },
+                });
+            }
+            if (url === '/chats/support/inbox') {
+                return Promise.resolve({data: {data: {chats: [], counts: {}, pagination: {}}}});
+            }
+            if (url === '/users/staff/admins') {
+                return Promise.resolve({data: {data: [{id: 'admin-1', name: 'Support Admin'}]}});
+            }
+            if (url === '/users/search') {
+                return Promise.resolve({
+                    data: {data: [{id: 'staff-2', name: 'New Draft Target', image: null}]},
+                });
+            }
+            return Promise.resolve({data: {data: []}});
+        });
+        mockPost.mockImplementation((url) => {
+            if (url === '/chats/conversations/open') {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            mode: 'direct_draft',
+                            chatId: null,
+                            receiver: {id: 'staff-2', name: 'New Draft Target', image: null},
+                        },
+                    },
+                });
+            }
+            return Promise.resolve({data: {message: 'ok'}});
+        });
+
+        renderChats('/chats/chat-1');
+
+        expect(await screen.findByText('Original thread message')).toBeInTheDocument();
+
+        const searchInput = screen.getByPlaceholderText('Search for people...');
+        fireEvent.change(searchInput, {target: {value: 'New'}});
+        const draftOption = await screen.findByText('New Draft Target');
+        fireEvent.click(draftOption);
+
+        expect(await screen.findByRole('heading', {level: 2, name: 'New Draft Target'})).toBeInTheDocument();
+        expect(screen.queryByText('Original thread message')).not.toBeInTheDocument();
+
+        const chatListLink = screen.getByText('Existing Colleague').closest('a');
+        fireEvent.click(chatListLink);
+
+        expect(await screen.findByText('Original thread message')).toBeInTheDocument();
+        expect(screen.queryByRole('heading', {level: 2, name: 'New Draft Target'})).not.toBeInTheDocument();
+
+        act(() => {
+            listeners[CHAT_ACCESS_REVOKED_EVENT]?.({
+                data: {chatId: 'chat-1', reason: 'support_reassigned'},
+            });
+        });
+
+        expect(mockToastify).toHaveBeenCalledWith(
+            TOAST_TYPE.INFO,
+            'This support ticket was reassigned to another agent'
+        );
     });
 
     it('provides delivery partners with Store Team staff messaging while blocking customer search, groups, and inbox', async () => {

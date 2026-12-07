@@ -1,5 +1,5 @@
-import {useState, useEffect, useCallback, useMemo} from 'react';
-import {useNavigate, useParams, useSearchParams} from "react-router-dom";
+import {useState, useEffect, useCallback, useMemo, useRef} from 'react';
+import {useLocation, useNavigate, useParams, useSearchParams} from "react-router-dom";
 import {useQueryClient} from '@tanstack/react-query';
 
 import {Button} from "@/components/ui/button";
@@ -13,6 +13,7 @@ import UserSelectorDialog from './UserSelectorDialog';
 import {Skeleton} from "@/components/ui/skeleton";
 import {useUserStore} from "@/store/useUserStore.js";
 import {PERMISSION} from "@/constants/auth.constants";
+import {CHAT_TYPE} from "@/constants/chat.constants";
 import {hasPermission, isAdmin} from "@/utils/AuthUtils";
 
 import {useChatData} from './hooks/useChatData';
@@ -35,8 +36,11 @@ import {queryKeys} from "@/services/reactQuery/queryKeys";
 
 const Chat = () => {
     const {id} = useParams();
+    const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
+    const skipNextLocationResetRef = useRef(false);
+    const prevIdRef = useRef(id);
     const {user} = useUserStore();
     const socket = useUserStore(state => state.socket);
     const queryClient = useQueryClient();
@@ -76,8 +80,8 @@ const Chat = () => {
         enabled: Boolean(user?.id && userIsDelivery),
     });
 
-    const openSupportMutation = useOpenSupportChat();
-    const resolveTargetMutation = useResolveTargetConversation();
+    const {mutate: openSupport, isPending: isOpeningSupport} = useOpenSupportChat();
+    const {mutateAsync: resolveTargetConversation} = useResolveTargetConversation();
     const supportActions = useSupportWorkflowActions(id);
 
     const teamDirectory = useMemo(() => {
@@ -105,7 +109,26 @@ const Chat = () => {
         navigate('/chats', {replace: true});
     }, [navigate]);
 
-    const {updateChatOnMessage} = useChatSync(id, user?.id, mergePresence, handleAccessRevoked);
+    const activeChatId = newChat ? undefined : id;
+
+    const canMarkSeen = useMemo(() => {
+        if (!activeChatId || !user?.id) return false;
+        if (!selectedChat?.id || String(selectedChat.id) !== String(activeChatId)) return false;
+        if (Array.isArray(selectedChat.participants)) {
+            return selectedChat.participants.some(
+                (p) => String(p?.id ?? p?.userId) === String(user.id)
+            );
+        }
+        return !userIsAdmin && selectedChat.type !== CHAT_TYPE.SUPPORT;
+    }, [activeChatId, user?.id, selectedChat?.id, selectedChat?.participants, selectedChat?.type, userIsAdmin]);
+
+    const {updateChatOnMessage} = useChatSync(
+        activeChatId,
+        user?.id,
+        mergePresence,
+        handleAccessRevoked,
+        canMarkSeen
+    );
 
     const {blockStatus, toggleBlock, isLoading: isBlockLoading} = useBlockUser(
         newChat || selectedChat, user?.id
@@ -118,8 +141,6 @@ const Chat = () => {
         queryClient.invalidateQueries({queryKey: queryKeys.chats.selected(chatId)});
     }, [navigate, queryClient]);
 
-    const activeChatId = newChat ? undefined : id;
-
     const {handleSendMessage, handleGroupManagementRequest, isSending} = useChatActions(
         activeChatId,
         user?.id,
@@ -128,18 +149,23 @@ const Chat = () => {
     );
 
     useEffect(() => {
-        if (id) {
-            setNewChat(null);
-            setSearchedUser(null);
+        const idChanged = prevIdRef.current !== id;
+        prevIdRef.current = id;
+        if (!idChanged && skipNextLocationResetRef.current) {
+            skipNextLocationResetRef.current = false;
+            return;
         }
-    }, [id]);
+        skipNextLocationResetRef.current = false;
+        setNewChat(null);
+        setSearchedUser(null);
+    }, [id, location.key]);
 
     const handleSelectTargetUser = useCallback(async (person) => {
         if (!person?.id || !user?.id || String(person.id) === String(user.id)) return;
         if (!userIsAdmin && !userIsDelivery) return;
 
         try {
-            const resolved = await resolveTargetMutation.mutateAsync(person.id);
+            const resolved = await resolveTargetConversation(person.id);
             if ((resolved?.mode === 'support' || resolved?.mode === 'existing') && resolved.chatId) {
                 setSearchedUser(null);
                 setNewChat(null);
@@ -152,7 +178,7 @@ const Chat = () => {
         } catch {
             // Error toast handled by useResolveTargetConversation
         }
-    }, [user?.id, userIsAdmin, userIsDelivery, resolveTargetMutation, navigate]);
+    }, [user?.id, userIsAdmin, userIsDelivery, resolveTargetConversation, navigate]);
 
     useEffect(() => {
         const receiverId = searchParams.get('receiverId');
@@ -180,6 +206,7 @@ const Chat = () => {
             return;
         }
 
+        skipNextLocationResetRef.current = true;
         clearReceiverParam();
         handleSelectTargetUser({id: receiverId});
     }, [searchParams, setSearchParams, user?.id, userIsAdmin, userIsDelivery, isChatsLoading, chatMapByParticipants, navigate, handleSelectTargetUser]);
@@ -226,9 +253,9 @@ const Chat = () => {
     };
 
     const handleOpenSupport = useCallback((orderId = null) => {
-        if (openSupportMutation.isPending) return;
-        openSupportMutation.mutate({orderId});
-    }, [openSupportMutation]);
+        if (isOpeningSupport) return;
+        openSupport({orderId});
+    }, [isOpeningSupport, openSupport]);
 
     const onGroupManagementSuccess = (data) => {
         setIsUserSelectionDrawerOpen(false);
@@ -393,7 +420,7 @@ const Chat = () => {
                             adminStaff={adminStaff}
                             supportActions={supportActions}
                             onOpenSupport={() => handleOpenSupport(selectedChat?.orderId || null)}
-                            isOpeningSupport={openSupportMutation.isPending}
+                            isOpeningSupport={isOpeningSupport}
                             onSwitchToSupportInbox={() => setSidebarTab('support-inbox')}
                         />
                     )}

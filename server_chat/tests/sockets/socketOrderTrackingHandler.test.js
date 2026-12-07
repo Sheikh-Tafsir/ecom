@@ -4,6 +4,7 @@ const { EventEmitter } = require('node:events');
 const RedisConfig = require('../../src/config/RedisConfig');
 const MainServerClient = require('../../src/service/MainServerClient');
 const RealtimeService = require('../../src/service/RealtimeService');
+const RuntimeError = require('../../src/common/RuntimeError');
 const {
     setupOrderTrackingHandlers,
     handleOrderTrackingMessage,
@@ -118,6 +119,119 @@ test('handleOrderTrackingMessage broadcasts location and status updates', () => 
         RealtimeService.emitToOrder = origEmitToOrder;
         RealtimeService.emitToUser = origEmitToUser;
         RealtimeService.emitToPermission = origEmitToPermission;
+    }
+});
+
+test('handleOrderTrackingMessage scopes STATUS_UPDATED strictly to deliveryManId and evicts previousDeliveryManId', async () => {
+    const emitted = [];
+    const revoked = [];
+    const origEmitToOrder = RealtimeService.emitToOrder;
+    const origEmitToUser = RealtimeService.emitToUser;
+    const origEmitToPermission = RealtimeService.emitToPermission;
+    const origRevokeOrder = RealtimeService.revokeOrderTrackingAccess;
+
+    RealtimeService.emitToOrder = (oid, event, payload) => {
+        emitted.push({ target: `order:${oid}`, event, payload });
+        return true;
+    };
+    RealtimeService.emitToUser = (uid, event, payload) => {
+        emitted.push({ target: `user:${uid}`, event, payload });
+        return true;
+    };
+    RealtimeService.emitToPermission = (perm, event, payload) => {
+        emitted.push({ target: `perm:${perm}`, event, payload });
+        return true;
+    };
+    RealtimeService.revokeOrderTrackingAccess = (orderId, userId, reason) => {
+        revoked.push({ orderId, userId, reason });
+        return true;
+    };
+
+    try {
+        // 1. Assigned courier + reassignment evicts previousDeliveryManId and does NOT broadcast to perm:delivery_man:access
+        await handleOrderTrackingMessage(JSON.stringify({
+            eventType: 'STATUS_UPDATED',
+            orderId: 'order-2',
+            customerId: 'cust-1',
+            deliveryManId: 'courier-new',
+            previousDeliveryManId: 'courier-old',
+            status: 'SHIPPED',
+        }));
+
+        assert.deepStrictEqual(revoked, [{
+            orderId: 'order-2',
+            userId: 'courier-old',
+            reason: 'delivery_reassigned',
+        }]);
+        assert.strictEqual(emitted.some(e => e.target === 'order:order-2' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
+        assert.strictEqual(emitted.some(e => e.target === 'user:cust-1' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
+        assert.strictEqual(emitted.some(e => e.target === 'user:courier-new' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
+        assert.strictEqual(emitted.some(e => e.target === 'perm:admin:access' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
+        assert.strictEqual(emitted.some(e => e.target === 'perm:super_admin:access' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
+        assert.strictEqual(emitted.some(e => e.target === 'perm:delivery_man:access'), false);
+
+        // 2. Same deliveryManId on previousDeliveryManId does NOT revoke tracking access
+        emitted.length = 0;
+        revoked.length = 0;
+        await handleOrderTrackingMessage(JSON.stringify({
+            eventType: 'STATUS_UPDATED',
+            orderId: 'order-2',
+            customerId: 'cust-1',
+            deliveryManId: 'courier-new',
+            previousDeliveryManId: 'courier-new',
+            status: 'OUT_FOR_DELIVERY',
+        }));
+        assert.strictEqual(revoked.length, 0);
+        assert.strictEqual(emitted.some(e => e.target === 'user:courier-new' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
+        assert.strictEqual(emitted.some(e => e.target === 'perm:delivery_man:access'), false);
+
+        // 3. Unassigned non-SHIPPED order (e.g. CONFIRMED) does NOT broadcast to perm:delivery_man:access
+        emitted.length = 0;
+        await handleOrderTrackingMessage(JSON.stringify({
+            eventType: 'STATUS_UPDATED',
+            orderId: 'order-3',
+            customerId: 'cust-1',
+            status: 'CONFIRMED',
+        }));
+        assert.strictEqual(emitted.some(e => e.target === 'perm:delivery_man:access'), false);
+        assert.strictEqual(emitted.some(e => e.target === 'user:cust-1' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
+    } finally {
+        RealtimeService.emitToOrder = origEmitToOrder;
+        RealtimeService.emitToUser = origEmitToUser;
+        RealtimeService.emitToPermission = origEmitToPermission;
+        RealtimeService.revokeOrderTrackingAccess = origRevokeOrder;
+    }
+});
+
+test('setupOrderTrackingHandlers sanitizes non-RuntimeError ack errors', async () => {
+    const orderId = 'a0000000-0000-0000-0000-000000000001';
+    const socket = new EventEmitter();
+    socket.user = { id: '10000000-0000-0000-0000-000000000001', name: 'Alice' };
+    socket.join = () => {};
+    socket.leave = () => {};
+
+    const origCheck = MainServerClient.checkOrderTrackingAccess;
+
+    try {
+        setupOrderTrackingHandlers(null, socket);
+
+        MainServerClient.checkOrderTrackingAccess = async () => {
+            throw new Error('ECONNREFUSED postgresql://internal:secret@db:5432');
+        };
+        const rawErrAck = await new Promise((resolve) => {
+            socket.emit(JOIN_ORDER_TRACKING_EVENT, { orderId }, resolve);
+        });
+        assert.strictEqual(rawErrAck.error?.global, 'Internal server error');
+
+        MainServerClient.checkOrderTrackingAccess = async () => {
+            throw new RuntimeError(403, 'Order access disabled');
+        };
+        const runtimeErrAck = await new Promise((resolve) => {
+            socket.emit(JOIN_ORDER_TRACKING_EVENT, { orderId }, resolve);
+        });
+        assert.strictEqual(runtimeErrAck.error?.global, 'Order access disabled');
+    } finally {
+        MainServerClient.checkOrderTrackingAccess = origCheck;
     }
 });
 

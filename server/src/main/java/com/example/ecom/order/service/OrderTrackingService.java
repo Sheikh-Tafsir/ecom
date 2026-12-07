@@ -89,8 +89,12 @@ public class OrderTrackingService {
         if (isOwner) {
             return true;
         }
-        if (isDelivery && isDeliveryVisibleStatus(order.getStatus())) {
-            return order.getDeliveryMan() == null || order.getDeliveryMan().getId().equals(userId);
+        if (isDelivery) {
+            return (order.getDeliveryMan() != null
+                    && order.getDeliveryMan().getId() != null
+                    && order.getDeliveryMan().getId().equals(userId)
+                    && (isDeliveryVisibleStatus(order.getStatus()) || order.getStatus() == OrderStatus.ACCEPTED))
+                    || (order.getDeliveryMan() == null && isDeliveryVisibleStatus(order.getStatus()));
         }
         return false;
     }
@@ -192,6 +196,10 @@ public class OrderTrackingService {
     }
 
     public void notifyOrderStatusUpdated(Order order) {
+        notifyOrderStatusUpdated(order, null);
+    }
+
+    public void notifyOrderStatusUpdated(Order order, @Nullable UUID previousDeliveryManId) {
         if (order == null || order.getId() == null) {
             return;
         }
@@ -201,6 +209,7 @@ public class OrderTrackingService {
 
         UUID orderId = order.getId();
         UUID customerId = order.getUser() != null ? order.getUser().getId() : null;
+        UUID deliveryManId = order.getDeliveryMan() != null ? order.getDeliveryMan().getId() : null;
         OrderStatus status = order.getStatus();
 
         Runnable publish = () -> {
@@ -208,7 +217,13 @@ public class OrderTrackingService {
                 if (status != OrderStatus.SHIPPED) {
                     stringRedisTemplate.delete(ORDER_LOCATION_KEY_PREFIX + orderId);
                 }
-                OrderTrackingEvent event = OrderTrackingEvent.statusUpdated(orderId, customerId, status);
+                OrderTrackingEvent event = OrderTrackingEvent.statusUpdated(
+                        orderId,
+                        customerId,
+                        deliveryManId,
+                        previousDeliveryManId,
+                        status
+                );
                 stringRedisTemplate.convertAndSend(ORDER_TRACKING_CHANNEL, objectMapper.writeValueAsString(event));
             } catch (Exception e) {
                 log.warn("Failed to publish order status tracking event for {}: {}", orderId, e.getMessage());

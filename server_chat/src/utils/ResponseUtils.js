@@ -1,4 +1,5 @@
 const ApiResponse = require("../common/ApiResponse");
+const RuntimeError = require("../common/RuntimeError");
 
 const ok = (res, {message, data}) => {
     res.status(200).json(ApiResponse({message, data}));
@@ -20,6 +21,13 @@ const buildErrorResponse = (errorMessage) => {
     return ApiResponse({errors})
 }
 
+const buildSafeErrorResponse = (err, fallbackMessage = 'Internal server error') => {
+    const message = err instanceof RuntimeError && err.message
+        ? err.message
+        : fallbackMessage;
+    return buildErrorResponse(message);
+};
+
 const multipleErrorResponse = (res, err) => {
     const errors = err.errors.reduce((acc, error) => {
         if (!acc[error.path]) {
@@ -36,5 +44,6 @@ module.exports = {
     created,
     errorResponse,
     buildErrorResponse,
+    buildSafeErrorResponse,
     multipleErrorResponse,
 };

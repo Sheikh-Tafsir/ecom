@@ -309,7 +309,28 @@ const ChatMessages = ({
                                         )}
                                     </div>
                                     <div className="flex items-center gap-1.5 mt-0.5">
-                                        {canShowHeaderPresence ? (
+                                        {isSupportChat ? (
+                                            <>
+                                                {canShowHeaderPresence && isOnline?.(otherUserId) && (
+                                                    <span
+                                                        title="Online"
+                                                        aria-label="Online"
+                                                        className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse shrink-0"
+                                                    />
+                                                )}
+                                                <p className="text-[11px] text-slate-400 font-medium truncate">
+                                                    {userIsAdmin
+                                                        ? (chat?.assignedToUser
+                                                            ? `Assigned to ${chat.assignedToUser.name}`
+                                                            : 'Unassigned · Support Queue')
+                                                        : isClosed
+                                                            ? 'Conversation closed'
+                                                            : chat?.assignedToUser
+                                                                ? `With ${chat.assignedToUser.name}`
+                                                                : 'A specialist will reply shortly'}
+                                                </p>
+                                            </>
+                                        ) : canShowHeaderPresence ? (
                                             isOnline?.(otherUserId) ? (
                                                 <>
                                                     <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"/>
@@ -330,16 +351,6 @@ const ChatMessages = ({
                                                     </>
                                                 ) : null;
                                             })()
-                                        ) : isSupportChat ? (
-                                            <p className="text-[11px] text-slate-400 font-medium">
-                                                {userIsAdmin
-                                                    ? (chat?.assignedToUser ? `Assigned to ${chat.assignedToUser.name}` : 'Unassigned · Support Queue')
-                                                    : isClosed
-                                                        ? 'Conversation closed'
-                                                        : chat?.assignedToUser
-                                                            ? `With ${chat.assignedToUser.name}`
-                                                            : 'A specialist will reply shortly'}
-                                            </p>
                                         ) : null}
                                     </div>
                                 </div>

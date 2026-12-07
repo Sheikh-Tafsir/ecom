@@ -72,7 +72,7 @@ const validateParticipantUuids = (users) => {
  *           format: uuid
  *         type:
  *           type: string
- *           enum: [direct, group]
+ *           enum: [direct, group, support, delivery]
  *         name:
  *           type: string
  *         image:
@@ -135,7 +135,7 @@ const validateParticipantUuids = (users) => {
  *         name: type
  *         schema:
  *           type: string
- *           enum: [direct, group]
+ *           enum: [direct, group, support, delivery]
  *         description: Filter chats by type
  *       - in: query
  *         name: cursorLastSent
@@ -379,9 +379,9 @@ router.get("/:id", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
 router.post("/:id/view", ValidateUuidParams('id'), AsyncHandler(async (req, res) => {
     const chatId = req.params?.id;
     const userId = req.user?.id;
-    await ChatService.seenChatMessage(chatId, req.body, userId);
+    const seenAt = await ChatService.seenChatMessage(chatId, req.body, userId);
 
-    RealtimeService.notifyMessagesSeen(chatId, userId, req.body.lastSeen);
+    RealtimeService.notifyMessagesSeen(chatId, userId, seenAt || req.body?.lastSeen);
 
     ok(res, {message: 'Messages marked as seen'});
 }));

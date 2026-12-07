@@ -17,7 +17,7 @@ import {
 import {toastify} from '@/common/toastify.js';
 import {TOAST_TYPE} from "@/constants/app.constants";
 
-export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked) => {
+export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked, canMarkSeen = true) => {
     const queryClient = useQueryClient();
     const socket = useUserStore(state => state.socket);
 
@@ -105,7 +105,7 @@ export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked) => 
 
         // Full message — only arrives when the user is in the chat room (active viewer)
         const handleReceiveMessage = (response) => {
-            updateChatOnMessage(response.data);
+            if (response?.data) updateChatOnMessage(response.data);
         };
 
         // Lightweight sidebar update — arrives via personal user room for ALL participants.
@@ -113,7 +113,7 @@ export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked) => 
         // For the sender's own messages, the HTTP response path in useChatActions already
         // updates the sidebar — skip the WS update to avoid a redundant re-render race.
         const handleChatUpdated = (response) => {
-            const update = response.data;
+            const update = response?.data;
             if (!update?.chatId) return;
 
             const isOwnSentMessage = update.lastSenderId == userId;
@@ -180,12 +180,16 @@ export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked) => 
             queryClient.removeQueries({queryKey: queryKeys.chats.selected(revokedChatId)});
             queryClient.invalidateQueries({queryKey: ['chats', 'support-inbox']});
 
-            if (String(id) === String(revokedChatId)) {
+            if (id && String(id) === String(revokedChatId)) {
                 if (joinedChatRef.current && String(joinedChatRef.current) === String(revokedChatId)) {
                     socket.emit(LEAVE_CHAT_EVENT, {chatId: revokedChatId});
                     joinedChatRef.current = null;
                 }
-                toastify(TOAST_TYPE.WARNING, 'Your access to this conversation was removed');
+                if (payload.reason === 'support_reassigned') {
+                    toastify(TOAST_TYPE.INFO, 'This support ticket was reassigned to another agent');
+                } else {
+                    toastify(TOAST_TYPE.WARNING, 'Your access to this conversation was removed');
+                }
                 onAccessRevoked?.(revokedChatId, payload.reason);
             }
         };
@@ -310,11 +314,12 @@ export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked) => 
     }, [socket, id, queryClient, onPresenceReceived]);
 
     useEffect(() => {
-        if (!id || !userId) return;
+        if (!id || !userId || !canMarkSeen) return;
 
         const markMessagesAsSeen = async () => {
             try {
                 queryClient.setQueryData(queryKeys.chats.all, (oldChats = []) => {
+                    if (!Array.isArray(oldChats)) return oldChats;
                     const currentChat = oldChats.find(chat => String(chat.id) === String(id));
                     if (!currentChat) {
                         queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
@@ -335,7 +340,7 @@ export const useChatSync = (id, userId, onPresenceReceived, onAccessRevoked) => 
         };
 
         markMessagesAsSeen();
-    }, [id, userId, queryClient]);
+    }, [id, userId, canMarkSeen, queryClient]);
 
     return {updateChatOnMessage};
 };

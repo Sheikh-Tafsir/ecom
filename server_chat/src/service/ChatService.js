@@ -53,10 +53,46 @@ const appendConversationEvent = async (
     );
 };
 
+const ISO_8601_DATETIME_PREFIX_REGEX = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(.*)$/;
+const ISO_8601_FRACTION_PREFIX_REGEX = /^\.(\d{1,9})(.*)$/;
+const ISO_8601_TZ_Z_REGEX = /^[Zz]$/;
+const ISO_8601_TZ_OFFSET_REGEX = /^[+-]\d{2}:?\d{2}$/;
+
+const isValidIsoTimestamp = (value) => {
+    if (typeof value !== 'string') return false;
+    const trimmed = value.trim();
+    const match = trimmed.match(ISO_8601_DATETIME_PREFIX_REGEX);
+    if (!match) return false;
+
+    let tzPart = match[7];
+    if (tzPart.startsWith('.')) {
+        const fracMatch = tzPart.match(ISO_8601_FRACTION_PREFIX_REGEX);
+        if (!fracMatch) return false;
+        tzPart = fracMatch[2];
+    }
+
+    if (!ISO_8601_TZ_Z_REGEX.test(tzPart) && !ISO_8601_TZ_OFFSET_REGEX.test(tzPart)) {
+        return false;
+    }
+
+    const parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) return false;
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const checkDate = new Date(Date.UTC(year, month - 1, day));
+    return (
+        checkDate.getUTCFullYear() === year &&
+        checkDate.getUTCMonth() === month - 1 &&
+        checkDate.getUTCDate() === day
+    );
+};
+
 const buildCursorWhere = (cursorLastSent, cursorId, extraWhere = {}) => {
     const where = { ...extraWhere };
-    if (cursorLastSent && cursorId) {
-        if (!isValidUuid(String(cursorId)) || Number.isNaN(Date.parse(String(cursorLastSent)))) {
+    if (cursorLastSent || cursorId) {
+        if (!cursorLastSent || !cursorId || !isValidUuid(cursorId) || !isValidIsoTimestamp(cursorLastSent)) {
             throw new RuntimeError(400, 'Invalid pagination cursor');
         }
         where[Op.or] = [
@@ -195,26 +231,17 @@ const findAllChatsByUserId = async (filters = {}, userId, token) => {
         type,
         cursorLastSent,
         cursorId,
-    } = filters;
+    } = filters || {};
 
-    const where = {};
-    if (type) where.type = type;
-
-    if (cursorLastSent && cursorId) {
-        where[Op.or] = [
-            {
-                lastSent: {
-                    [Op.lt]: cursorLastSent
-                }
-            },
-            {
-                lastSent: cursorLastSent,
-                id: {
-                    [Op.lt]: cursorId
-                }
-            }
-        ];
+    const baseWhere = {};
+    if (type !== undefined && type !== '') {
+        if (typeof type !== 'string' || !Object.values(CHAT_TYPE).includes(type)) {
+            throw new RuntimeError(400, 'Invalid chat type');
+        }
+        baseWhere.type = type;
     }
+
+    const where = buildCursorWhere(cursorLastSent, cursorId, baseWhere);
 
     const limit = CHAT_LIST_DEFAULT_SIZE;
 
@@ -383,12 +410,12 @@ const findDetailsChatById = async (id, filters = {}, userId, token, user = null)
     const isForwardPagination = !!afterId;
 
     if (afterId) {
-        if (!isValidUuid(String(afterId))) {
+        if (!isValidUuid(afterId)) {
             throw new RuntimeError(400, 'Invalid pagination cursor');
         }
         messageWhere.id = {[Op.gt]: afterId};
-    } else if (cursorCreatedAt && cursorId) {
-        if (!isValidUuid(String(cursorId)) || Number.isNaN(Date.parse(String(cursorCreatedAt)))) {
+    } else if (cursorCreatedAt || cursorId) {
+        if (!cursorCreatedAt || !cursorId || !isValidUuid(cursorId) || !isValidIsoTimestamp(cursorCreatedAt)) {
             throw new RuntimeError(400, 'Invalid pagination cursor');
         }
         messageWhere[Op.or] = [
@@ -449,13 +476,14 @@ const findDetailsChatById = async (id, filters = {}, userId, token, user = null)
     const isWorkflowChat = c.type === CHAT_TYPE.SUPPORT || c.type === CHAT_TYPE.DELIVERY;
 
     let events = [];
-    if (isWorkflowChat && ConversationEvent && typeof ConversationEvent.findAll === 'function') {
-        events = await ConversationEvent.findAll({
+    if (isWorkflowChat && isAdminUser(user) && ConversationEvent && typeof ConversationEvent.findAll === 'function') {
+        const latestEvents = await ConversationEvent.findAll({
             where: { chatId: id },
-            order: [['createdAt', 'ASC']],
+            order: [['createdAt', 'DESC'], ['id', 'DESC']],
             limit: 30,
             raw: true,
         });
+        events = Array.isArray(latestEvents) ? [...latestEvents].reverse() : [];
     }
 
     const hasMore = messages.length > limit;
@@ -558,7 +586,11 @@ const formatChatDetails = (chat, userId, usersMap = {}) => {
 
 
 const seenChatMessage = async (chatId, body, userId) => {
-    const {lastSeen} = body;
+    const { lastSeen } = body || {};
+    if (lastSeen !== undefined && !isValidIsoTimestamp(lastSeen)) {
+        throw new RuntimeError(400, 'Invalid lastSeen timestamp');
+    }
+    const effectiveLastSeen = lastSeen || new Date().toISOString();
 
     const t = await sequelize.transaction();
 
@@ -575,12 +607,13 @@ const seenChatMessage = async (chatId, body, userId) => {
         await participant.update(
             {
                 unreadMessage: 0,
-                lastSeen,
+                lastSeen: effectiveLastSeen,
             },
             {transaction: t}
         );
 
         await t.commit();
+        return effectiveLastSeen;
     } catch (err) {
         await t.rollback();
         throw err;
@@ -623,11 +656,14 @@ const createGroup = async (body, user) => {
                 ...body.users.map(u => ({
                     id: generateUuidV7(),
                     chatId: chat.id,
-                    userId: u.id,
+                    userId: typeof u === 'object' && u ? (u.id || u.userId) : u,
                     role: CHAT_MEMBER_TYPE.MEMBER,
                 })),
             ],
-            {transaction: t}
+            {
+                ignoreDuplicates: true,
+                transaction: t,
+            }
         );
 
         await t.commit();
@@ -724,8 +760,13 @@ const findContactUserIds = async (userId) => {
     return contacts.map(c => c.userId);
 };
 
-const buildGroupName = (creator, users) =>
-    `${creator.name.split(" ")[0]}, ${users.map(u => u.name.split(" ")[0]).join(", ")}`;
+const buildGroupName = (creator, users = []) => {
+    const creatorFirst = creator?.name ? String(creator.name).trim().split(' ')[0] : 'Group';
+    const memberNames = (Array.isArray(users) ? users : [])
+        .map((u) => (typeof u === 'object' && u?.name ? String(u.name).trim().split(' ')[0] : null))
+        .filter(Boolean);
+    return (memberNames.length > 0 ? `${creatorFirst}, ${memberNames.join(', ')}` : creatorFirst).slice(0, 63);
+};
 
 /**
  * Get the type of a chat ('direct' or 'group') by chatId.
@@ -771,6 +812,90 @@ const checkChatRoomAccess = async (chatId, user) => {
    SUPPORT QUEUE (STAGE 1)
 ========================= */
 
+const reconcileSupportChatInTx = async (
+    chat,
+    { requesterId, actorUser, normalizedOrderId, initiatedByAdmin, created },
+    tx
+) => {
+    let claimedByAdmin = Boolean(created && initiatedByAdmin);
+
+    if (!created && initiatedByAdmin && !chat.assignedTo) {
+        const [affected] = await Chat.update(
+            { assignedTo: actorUser.id },
+            {
+                where: {
+                    id: chat.id,
+                    type: CHAT_TYPE.SUPPORT,
+                    status: CHAT_STATUS.OPEN,
+                    assignedTo: null,
+                },
+                transaction: tx,
+            }
+        );
+        if (affected > 0) {
+            chat.assignedTo = actorUser.id;
+            claimedByAdmin = true;
+        }
+    }
+
+    await ChatParticipant.findOrCreate({
+        where: { chatId: chat.id, userId: requesterId },
+        defaults: {
+            id: generateUuidV7(),
+            chatId: chat.id,
+            userId: requesterId,
+            role: CHAT_MEMBER_TYPE.MEMBER,
+        },
+        transaction: tx,
+    });
+
+    if (initiatedByAdmin && (!chat.assignedTo || String(chat.assignedTo) === String(actorUser.id))) {
+        const [adminParticipant] = await ChatParticipant.findOrCreate({
+            where: { chatId: chat.id, userId: actorUser.id },
+            defaults: {
+                id: generateUuidV7(),
+                chatId: chat.id,
+                userId: actorUser.id,
+                role: CHAT_MEMBER_TYPE.ADMIN,
+            },
+            transaction: tx,
+        });
+        if (adminParticipant.role !== CHAT_MEMBER_TYPE.ADMIN) {
+            await adminParticipant.update(
+                { role: CHAT_MEMBER_TYPE.ADMIN },
+                { transaction: tx }
+            );
+        }
+    }
+
+    if (created) {
+        await appendConversationEvent(
+            chat.id,
+            CONVERSATION_EVENT_TYPE.SUPPORT_OPENED,
+            {
+                actorId: actorUser.id,
+                targetId: initiatedByAdmin ? requesterId : null,
+                metadata: normalizedOrderId ? { orderId: normalizedOrderId } : null,
+            },
+            tx
+        );
+    }
+
+    if (claimedByAdmin) {
+        await appendConversationEvent(
+            chat.id,
+            CONVERSATION_EVENT_TYPE.SUPPORT_CLAIMED,
+            {
+                actorId: actorUser.id,
+                targetId: actorUser.id,
+            },
+            tx
+        );
+    }
+
+    return { claimedByAdmin };
+};
+
 const openOrReuseSupportChat = async (user, { orderId = null, customerId = null } = {}, token = null) => {
     if (!user?.id) {
         throw new RuntimeError(401, 'Authentication Required');
@@ -809,6 +934,8 @@ const openOrReuseSupportChat = async (user, { orderId = null, customerId = null 
     }
 
     const t = await sequelize.transaction();
+    let activeTx = t;
+    let committed = false;
     let rolledBack = false;
     let chat;
     let created = false;
@@ -853,105 +980,50 @@ const openOrReuseSupportChat = async (user, { orderId = null, customerId = null 
                     { transaction: t }
                 );
                 created = true;
-                claimedByAdmin = initiatedByAdmin;
             } catch (err) {
-                if (isUniqueConstraintError(err)) {
-                    await t.rollback();
-                    rolledBack = true;
-                    chat = await Chat.findOne({
-                        where: {
-                            type: CHAT_TYPE.SUPPORT,
-                            status: CHAT_STATUS.OPEN,
-                            createdBy: requesterId,
-                            orderId: normalizedOrderId,
-                        },
-                    });
-                    if (!chat) throw err;
-                } else {
+                if (!isUniqueConstraintError(err)) {
+                    throw err;
+                }
+                await t.rollback();
+                rolledBack = true;
+
+                const retryTx = await sequelize.transaction();
+                activeTx = retryTx;
+                rolledBack = false;
+
+                chat = await Chat.findOne({
+                    where: {
+                        type: CHAT_TYPE.SUPPORT,
+                        status: CHAT_STATUS.OPEN,
+                        createdBy: requesterId,
+                        orderId: normalizedOrderId,
+                    },
+                    transaction: retryTx,
+                    ...(retryTx?.LOCK?.UPDATE ? { lock: retryTx.LOCK.UPDATE } : {}),
+                });
+                if (!chat) {
                     throw err;
                 }
             }
-        } else if (initiatedByAdmin && !chat.assignedTo) {
-            const [affected] = await Chat.update(
-                { assignedTo: user.id },
-                {
-                    where: {
-                        id: chat.id,
-                        type: CHAT_TYPE.SUPPORT,
-                        status: CHAT_STATUS.OPEN,
-                        assignedTo: null,
-                    },
-                    transaction: t,
-                }
-            );
-            if (affected > 0) {
-                chat.assignedTo = user.id;
-                claimedByAdmin = true;
-            }
         }
 
-        const participantTx = rolledBack ? null : t;
-        await ChatParticipant.findOrCreate({
-            where: { chatId: chat.id, userId: requesterId },
-            defaults: {
-                id: generateUuidV7(),
-                chatId: chat.id,
-                userId: requesterId,
-                role: CHAT_MEMBER_TYPE.MEMBER,
+        ({ claimedByAdmin } = await reconcileSupportChatInTx(
+            chat,
+            {
+                requesterId,
+                actorUser: user,
+                normalizedOrderId,
+                initiatedByAdmin,
+                created,
             },
-            ...(participantTx ? { transaction: participantTx } : {}),
-        });
+            activeTx
+        ));
 
-        if (initiatedByAdmin && (!chat.assignedTo || String(chat.assignedTo) === String(user.id))) {
-            const [adminParticipant] = await ChatParticipant.findOrCreate({
-                where: { chatId: chat.id, userId: user.id },
-                defaults: {
-                    id: generateUuidV7(),
-                    chatId: chat.id,
-                    userId: user.id,
-                    role: CHAT_MEMBER_TYPE.ADMIN,
-                },
-                ...(participantTx ? { transaction: participantTx } : {}),
-            });
-            if (adminParticipant.role !== CHAT_MEMBER_TYPE.ADMIN) {
-                await adminParticipant.update(
-                    { role: CHAT_MEMBER_TYPE.ADMIN },
-                    participantTx ? { transaction: participantTx } : {}
-                );
-            }
-        }
-
-        if (created) {
-            await appendConversationEvent(
-                chat.id,
-                CONVERSATION_EVENT_TYPE.SUPPORT_OPENED,
-                {
-                    actorId: user.id,
-                    targetId: initiatedByAdmin ? requesterId : null,
-                    metadata: normalizedOrderId ? { orderId: normalizedOrderId } : null,
-                },
-                participantTx
-            );
-        }
-
-        if (claimedByAdmin) {
-            await appendConversationEvent(
-                chat.id,
-                CONVERSATION_EVENT_TYPE.SUPPORT_CLAIMED,
-                {
-                    actorId: user.id,
-                    targetId: user.id,
-                },
-                participantTx
-            );
-        }
-
-        if (!rolledBack) {
-            await t.commit();
-        }
+        await activeTx.commit();
+        committed = true;
     } catch (err) {
-        if (!rolledBack) {
-            await t.rollback();
+        if (!committed && !rolledBack && activeTx) {
+            await activeTx.rollback();
         }
         throw err;
     }
@@ -1239,7 +1311,7 @@ const reassignSupportChat = async (chatId, assigneeId, adminUser, token = null) 
             });
         }
 
-        await ChatParticipant.findOrCreate({
+        const [assigneeParticipant] = await ChatParticipant.findOrCreate({
             where: { chatId, userId: assigneeId },
             defaults: {
                 id: generateUuidV7(),
@@ -1249,6 +1321,10 @@ const reassignSupportChat = async (chatId, assigneeId, adminUser, token = null) 
             },
             transaction: t,
         });
+
+        if (assigneeParticipant.role !== CHAT_MEMBER_TYPE.ADMIN) {
+            await assigneeParticipant.update({ role: CHAT_MEMBER_TYPE.ADMIN }, { transaction: t });
+        }
 
         await chat.update({ assignedTo: assigneeId }, { transaction: t });
         await appendConversationEvent(
@@ -1271,7 +1347,8 @@ const reassignSupportChat = async (chatId, assigneeId, adminUser, token = null) 
     if (
         previousAssigneeId &&
         String(previousAssigneeId) !== String(assigneeId) &&
-        String(previousAssigneeId) !== String(createdBy)
+        String(previousAssigneeId) !== String(createdBy) &&
+        String(previousAssigneeId) !== String(adminUser.id)
     ) {
         RealtimeService.revokeChatAccess(chatId, previousAssigneeId, 'support_reassigned');
     }
@@ -1435,6 +1512,113 @@ const reopenSupportChat = async (chatId, adminUser, token = null) => {
    ORDER DELIVERY CHAT (STAGE 2)
 ========================= */
 
+const reconcileExistingDeliveryChatInTx = async (
+    chat,
+    { orderId = null, customerId = null, deliveryManId = null, previousDeliveryManId = null, closed = false, actorId = null },
+    tx
+) => {
+    const resolvedOrderId = orderId || chat.orderId;
+    const ownerId = customerId || chat.createdBy;
+    const prevAssigned = previousDeliveryManId || chat.assignedTo;
+    const finalAssignedTo = deliveryManId || chat.assignedTo;
+
+    const existingParticipants = await findChatParticipantsByChatId(chat.id, tx);
+    const keepIds = new Set([ownerId, finalAssignedTo].filter(Boolean).map(String));
+
+    const revokedUserIds = existingParticipants
+        .map((p) => p.userId)
+        .filter((uid) => uid && !keepIds.has(String(uid)));
+
+    if (
+        prevAssigned &&
+        finalAssignedTo &&
+        String(prevAssigned) !== String(finalAssignedTo) &&
+        String(prevAssigned) !== String(ownerId)
+    ) {
+        if (!revokedUserIds.some((uid) => String(uid) === String(prevAssigned))) {
+            revokedUserIds.push(prevAssigned);
+        }
+    }
+
+    if (revokedUserIds.length > 0) {
+        await ChatParticipant.destroy({
+            where: {
+                chatId: chat.id,
+                userId: { [Op.in]: revokedUserIds },
+            },
+            transaction: tx,
+        });
+    }
+
+    if (ownerId) {
+        await ChatParticipant.findOrCreate({
+            where: { chatId: chat.id, userId: ownerId },
+            defaults: { id: generateUuidV7(), chatId: chat.id, userId: ownerId, role: CHAT_MEMBER_TYPE.MEMBER },
+            transaction: tx,
+        });
+    }
+
+    if (finalAssignedTo) {
+        await ChatParticipant.findOrCreate({
+            where: { chatId: chat.id, userId: finalAssignedTo },
+            defaults: { id: generateUuidV7(), chatId: chat.id, userId: finalAssignedTo, role: CHAT_MEMBER_TYPE.MEMBER },
+            transaction: tx,
+        });
+    }
+
+    const previousAssignedTo = chat.assignedTo;
+    const wasAlreadyClosed = chat.status === CHAT_STATUS.CLOSED;
+    const prevCourierChanged =
+        deliveryManId &&
+        previousAssignedTo &&
+        String(previousAssignedTo) !== String(deliveryManId);
+
+    const updates = { assignedTo: finalAssignedTo };
+    if (closed) {
+        updates.status = CHAT_STATUS.CLOSED;
+        if (!chat.closedAt) {
+            updates.closedAt = new Date();
+        }
+    }
+    if ((closed || wasAlreadyClosed) && !chat.closedBy && actorId) {
+        updates.closedBy = actorId;
+    }
+
+    await chat.update(updates, { transaction: tx });
+
+    if (prevCourierChanged) {
+        await appendConversationEvent(
+            chat.id,
+            CONVERSATION_EVENT_TYPE.DELIVERY_REASSIGNED,
+            {
+                actorId,
+                targetId: deliveryManId,
+                metadata: { from: previousAssignedTo, to: deliveryManId, orderId: resolvedOrderId },
+            },
+            tx
+        );
+    }
+
+    if (closed && !wasAlreadyClosed) {
+        await appendConversationEvent(
+            chat.id,
+            CONVERSATION_EVENT_TYPE.DELIVERY_CLOSED,
+            { actorId, metadata: { orderId: resolvedOrderId } },
+            tx
+        );
+    }
+
+    const finalStatus = updates.status || chat.status;
+    const notifyUserIds = [ownerId, finalAssignedTo].filter(Boolean);
+
+    return {
+        revokedUserIds,
+        notifyUserIds,
+        finalStatus,
+        finalAssignedTo,
+    };
+};
+
 const syncDeliveryChat = async ({
     orderId,
     customerId = null,
@@ -1448,6 +1632,8 @@ const syncDeliveryChat = async ({
     }
 
     const t = await sequelize.transaction();
+    let activeTx = t;
+    let committed = false;
     let rolledBack = false;
     let chat;
     let revokedUserIds = [];
@@ -1465,6 +1651,7 @@ const syncDeliveryChat = async ({
         if (!chat) {
             if (!customerId || !deliveryManId || closed) {
                 await t.commit();
+                committed = true;
                 return { synced: false, skipped: true, orderId };
             }
 
@@ -1498,115 +1685,61 @@ const syncDeliveryChat = async ({
                 );
                 notifyUserIds = [customerId, deliveryManId];
             } catch (err) {
-                if (isUniqueConstraintError(err)) {
-                    await t.rollback();
-                    rolledBack = true;
-                    chat = await Chat.findOne({ where: { type: CHAT_TYPE.DELIVERY, orderId } });
-                    if (!chat) throw err;
-                } else {
+                if (!isUniqueConstraintError(err)) {
                     throw err;
                 }
+                await t.rollback();
+                rolledBack = true;
+
+                const retryTx = await sequelize.transaction();
+                activeTx = retryTx;
+                rolledBack = false;
+
+                chat = await Chat.findOne({
+                    where: { type: CHAT_TYPE.DELIVERY, orderId },
+                    transaction: retryTx,
+                    ...(retryTx?.LOCK?.UPDATE ? { lock: retryTx.LOCK.UPDATE } : {}),
+                });
+                if (!chat) {
+                    throw err;
+                }
+
+                ({
+                    revokedUserIds,
+                    notifyUserIds,
+                    finalStatus,
+                    finalAssignedTo,
+                } = await reconcileExistingDeliveryChatInTx(
+                    chat,
+                    { orderId, customerId, deliveryManId, previousDeliveryManId, closed, actorId },
+                    retryTx
+                ));
             }
         } else {
-            const ownerId = customerId || chat.createdBy;
-            const prevAssigned = previousDeliveryManId || chat.assignedTo;
-            finalAssignedTo = deliveryManId || chat.assignedTo;
-
-            const existingParticipants = await findChatParticipantsByChatId(chat.id, t);
-            const keepIds = new Set([ownerId, finalAssignedTo].filter(Boolean).map(String));
-
-            revokedUserIds = existingParticipants
-                .map((p) => p.userId)
-                .filter((uid) => uid && !keepIds.has(String(uid)));
-
-            if (prevAssigned && finalAssignedTo && String(prevAssigned) !== String(finalAssignedTo) && String(prevAssigned) !== String(ownerId)) {
-                if (!revokedUserIds.some((uid) => String(uid) === String(prevAssigned))) {
-                    revokedUserIds.push(prevAssigned);
-                }
-            }
-
-            if (revokedUserIds.length > 0) {
-                await ChatParticipant.destroy({
-                    where: {
-                        chatId: chat.id,
-                        userId: { [Op.in]: revokedUserIds },
-                    },
-                    transaction: t,
-                });
-            }
-
-            if (ownerId) {
-                await ChatParticipant.findOrCreate({
-                    where: { chatId: chat.id, userId: ownerId },
-                    defaults: { id: generateUuidV7(), chatId: chat.id, userId: ownerId, role: CHAT_MEMBER_TYPE.MEMBER },
-                    transaction: t,
-                });
-            }
-
-            if (finalAssignedTo) {
-                await ChatParticipant.findOrCreate({
-                    where: { chatId: chat.id, userId: finalAssignedTo },
-                    defaults: { id: generateUuidV7(), chatId: chat.id, userId: finalAssignedTo, role: CHAT_MEMBER_TYPE.MEMBER },
-                    transaction: t,
-                });
-            }
-
-            const previousAssignedTo = chat.assignedTo;
-            const wasAlreadyClosed = chat.status === CHAT_STATUS.CLOSED;
-            const prevCourierChanged =
-                deliveryManId &&
-                previousAssignedTo &&
-                String(previousAssignedTo) !== String(deliveryManId);
-
-            const updates = { assignedTo: finalAssignedTo };
-            if (closed) {
-                updates.status = CHAT_STATUS.CLOSED;
-                if (!chat.closedAt) {
-                    updates.closedAt = new Date();
-                    updates.closedBy = actorId || null;
-                }
-            }
-
-            await chat.update(updates, { transaction: t });
-
-            if (prevCourierChanged) {
-                await appendConversationEvent(
-                    chat.id,
-                    CONVERSATION_EVENT_TYPE.DELIVERY_REASSIGNED,
-                    {
-                        actorId,
-                        targetId: deliveryManId,
-                        metadata: { from: previousAssignedTo, to: deliveryManId, orderId },
-                    },
-                    t
-                );
-            }
-
-            if (closed && !wasAlreadyClosed) {
-                await appendConversationEvent(
-                    chat.id,
-                    CONVERSATION_EVENT_TYPE.DELIVERY_CLOSED,
-                    { actorId, metadata: { orderId } },
-                    t
-                );
-            }
-
-            finalStatus = updates.status || chat.status;
-            notifyUserIds = [ownerId, finalAssignedTo].filter(Boolean);
+            ({
+                revokedUserIds,
+                notifyUserIds,
+                finalStatus,
+                finalAssignedTo,
+            } = await reconcileExistingDeliveryChatInTx(
+                chat,
+                { orderId, customerId, deliveryManId, previousDeliveryManId, closed, actorId },
+                t
+            ));
         }
 
-        if (!rolledBack) {
-            await t.commit();
-        }
+        await activeTx.commit();
+        committed = true;
     } catch (err) {
-        if (!rolledBack) {
-            await t.rollback();
+        if (!committed && !rolledBack && activeTx) {
+            await activeTx.rollback();
         }
         throw err;
     }
 
     for (const revokedId of revokedUserIds) {
         RealtimeService.revokeChatAccess(chat.id, revokedId, 'delivery_reassigned');
+        RealtimeService.revokeOrderTrackingAccess(orderId, revokedId, 'delivery_reassigned');
     }
 
     RealtimeService.notifyChatLifecycleUpdated(
@@ -1749,8 +1882,11 @@ module.exports = {
     updateGroup,
     leaveOrDeleteChat,
     buildGroupName,
+    isValidIsoTimestamp,
+    buildCursorWhere,
 
     // Support queue (Stage 1)
+    reconcileSupportChatInTx,
     openOrReuseSupportChat,
     openDirectOrSupportTarget,
     findSupportInbox,
@@ -1760,6 +1896,7 @@ module.exports = {
     reopenSupportChat,
 
     // Delivery chat (Stage 2)
+    reconcileExistingDeliveryChatInTx,
     syncDeliveryChat,
     openOrSyncDeliveryChatForOrder,
     closeDeliveryChatByOrderId,

@@ -16,7 +16,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -329,7 +332,7 @@ class OrderServiceTest {
 
         org.junit.jupiter.api.Assertions.assertEquals(newCourierId, response.getDeliveryManId());
         verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, oldCourierId, adminId);
-        verify(orderTrackingService).notifyOrderStatusUpdated(order);
+        verify(orderTrackingService).notifyOrderStatusUpdated(order, oldCourierId);
     }
 
     @Test
@@ -366,5 +369,188 @@ class OrderServiceTest {
                         otherCourier
                 )
         );
+    }
+
+    @Test
+    void findById_deliveryManAccessOnAcceptedOrders_allowsAssignedAndDeniesUnassignedOrOther() {
+        User owner = new User();
+        owner.setId(USER_ID);
+        owner.setName("Buyer");
+
+        UUID assignedCourierId = UUID.randomUUID();
+        User assignedCourier = new User();
+        assignedCourier.setId(assignedCourierId);
+        assignedCourier.setName("Assigned Courier");
+
+        UUID otherCourierId = UUID.randomUUID();
+
+        CustomUserDetails assignedDetails = new CustomUserDetails(
+                assignedCourierId,
+                "assigned@example.com",
+                true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS.getValue()))
+        );
+        CustomUserDetails otherDetails = new CustomUserDetails(
+                otherCourierId,
+                "other@example.com",
+                true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS.getValue()))
+        );
+
+        Order unassignedAccepted = new Order();
+        unassignedAccepted.setId(ORDER_ID);
+        unassignedAccepted.setUser(owner);
+        unassignedAccepted.setStatus(com.example.ecom.order.enums.OrderStatus.ACCEPTED);
+
+        when(orderRepository.findDetailsById(ORDER_ID)).thenReturn(Optional.of(unassignedAccepted));
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> orderService.findById(ORDER_ID, assignedDetails)
+        );
+
+        unassignedAccepted.setDeliveryMan(assignedCourier);
+        var response = orderService.findById(ORDER_ID, assignedDetails);
+        assertNotNull(response);
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> orderService.findById(ORDER_ID, otherDetails)
+        );
+    }
+
+    @Test
+    void findAll_deliveryMan_includesAcceptedOnNullOrAcceptedFilterAndFallsBackForPending() {
+        UUID deliveryId = UUID.randomUUID();
+        CustomUserDetails deliveryDetails = new CustomUserDetails(
+                deliveryId,
+                "delivery@example.com",
+                true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS.getValue()))
+        );
+        org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
+        when(orderRepository.findAllByStatus(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        orderService.findAll(null, null, null, null, deliveryDetails, pageable);
+        verify(orderRepository).findAllByStatus(
+                isNull(),
+                eq(deliveryId),
+                eq(List.of(
+                        com.example.ecom.order.enums.OrderStatus.ACCEPTED,
+                        com.example.ecom.order.enums.OrderStatus.SHIPPED,
+                        com.example.ecom.order.enums.OrderStatus.DELIVERED,
+                        com.example.ecom.order.enums.OrderStatus.RETURNED
+                )),
+                any(), any(), isNull(), any()
+        );
+
+        orderService.findAll(null, null, com.example.ecom.order.enums.OrderStatus.ACCEPTED, null, deliveryDetails, pageable);
+        verify(orderRepository).findAllByStatus(
+                isNull(),
+                eq(deliveryId),
+                eq(List.of(com.example.ecom.order.enums.OrderStatus.ACCEPTED)),
+                any(), any(), isNull(), any()
+        );
+
+        orderService.findAll(null, null, com.example.ecom.order.enums.OrderStatus.PENDING, null, deliveryDetails, pageable);
+        verify(orderRepository).findAllByStatus(
+                isNull(),
+                eq(deliveryId),
+                eq(List.of(com.example.ecom.order.enums.OrderStatus.SHIPPED)),
+                any(), any(), isNull(), any()
+        );
+    }
+
+    @Test
+    void updateStatus_reassignedCourier_notifiesPreviousCourierAndPropagatesPreviousDeliveryManId() {
+        User owner = new User();
+        owner.setId(USER_ID);
+        owner.setName("Buyer");
+
+        UUID oldCourierId = UUID.randomUUID();
+        User oldCourier = new User();
+        oldCourier.setId(oldCourierId);
+        oldCourier.setName("Old Courier");
+
+        UUID newCourierId = UUID.randomUUID();
+        com.example.ecom.user.user.model.Role courierRole = new com.example.ecom.user.user.model.Role();
+        courierRole.setPermissions(java.util.Set.of(com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS));
+        User newCourier = new User();
+        newCourier.setId(newCourierId);
+        newCourier.setName("New Courier");
+        newCourier.setStatus(com.example.ecom.common.enums.UserStatus.ACTIVE);
+        newCourier.setRoles(java.util.Set.of(courierRole));
+
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(owner);
+        order.setDeliveryMan(oldCourier);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.ACCEPTED);
+
+        UUID adminId = UUID.randomUUID();
+        User admin = new User();
+        admin.setId(adminId);
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                adminId,
+                "admin@example.com",
+                true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+        when(userService.findByIdHelper(newCourierId)).thenReturn(newCourier);
+        when(userService.findByIdHelper(adminId)).thenReturn(admin);
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(
+                        com.example.ecom.order.enums.OrderStatus.SHIPPED,
+                        "Reassign and dispatch",
+                        newCourierId
+                ),
+                adminDetails
+        );
+
+        verify(notificationService).sendToUser(
+                eq(newCourierId),
+                contains("assigned to deliver Order #" + ORDER_ID),
+                eq(com.example.ecom.common.enums.NotificationType.INFO)
+        );
+        verify(notificationService).sendToUser(
+                eq(oldCourierId),
+                eq("Order #" + ORDER_ID + " has been reassigned to another courier."),
+                eq(com.example.ecom.common.enums.NotificationType.WARNING)
+        );
+        verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, oldCourierId, adminId);
+        verify(orderTrackingService).notifyOrderStatusUpdated(order, oldCourierId);
+    }
+
+    @Test
+    void notifyAndRejectPendingOrders_unassignedOrder_skipsDeliveryChatSync() {
+        User owner = new User();
+        owner.setId(USER_ID);
+        owner.setName("Buyer");
+
+        Order pendingOrder = new Order();
+        pendingOrder.setId(ORDER_ID);
+        pendingOrder.setUser(owner);
+        pendingOrder.setStatus(com.example.ecom.order.enums.OrderStatus.PENDING);
+
+        when(orderRepository.findAllByStatusAndCreatedAtBefore(
+                eq(com.example.ecom.order.enums.OrderStatus.PENDING), any(Instant.class)))
+                .thenReturn(List.of())
+                .thenReturn(List.of(pendingOrder));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        orderService.notifyAndRejectPendingOrders();
+
+        verifyNoInteractions(orderDeliveryChatClient);
+        verify(orderTrackingService).notifyOrderStatusUpdated(pendingOrder);
     }
 }

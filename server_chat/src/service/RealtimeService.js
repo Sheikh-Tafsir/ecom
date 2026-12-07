@@ -9,6 +9,7 @@ const {
     SUPPORT_QUEUE_UPDATED_EVENT,
     CHAT_ACCESS_REVOKED_EVENT,
     CHAT_LIFECYCLE_UPDATED_EVENT,
+    ORDER_STATUS_UPDATED_EVENT,
 } = require('../sockets/socketEvents');
 const ApiResponse = require('../common/ApiResponse');
 const { RECEIVED } = require('../utils/Messages');
@@ -276,12 +277,52 @@ class RealtimeService {
      */
     revokeChatAccess(chatId, userId, reason = 'access_revoked') {
         if (!this._io || !chatId || !userId) return false;
-        this._io.in(userRoom(userId)).socketsLeave(chatRoom(chatId));
-        this.emitToUser(userId, CHAT_ACCESS_REVOKED_EVENT, ApiResponse({
-            message: 'Chat access revoked',
-            data: { chatId, reason },
-        }));
-        return true;
+        let success = true;
+        try {
+            this._io.in(userRoom(userId)).socketsLeave(chatRoom(chatId));
+        } catch (err) {
+            success = false;
+            logger.warn(`RealtimeService: Failed to evict sockets for user ${userId} from chat ${chatId}:`, err.message);
+        }
+        try {
+            this.emitToUser(userId, CHAT_ACCESS_REVOKED_EVENT, ApiResponse({
+                message: 'Chat access revoked',
+                data: { chatId, reason },
+            }));
+        } catch (err) {
+            success = false;
+            logger.warn(`RealtimeService: Failed to notify chat access revocation to user ${userId}:`, err.message);
+        }
+        return success;
+    }
+
+    /**
+     * Revoke a user's access to an order tracking room and notify their personal room.
+     * @param {string} orderId
+     * @param {string} userId
+     * @param {string} [reason]
+     * @returns {boolean}
+     */
+    revokeOrderTrackingAccess(orderId, userId, reason = 'delivery_reassigned') {
+        if (!this._io || !orderId || !userId) return false;
+        let success = true;
+        try {
+            this._io.in(userRoom(userId)).socketsLeave(orderRoom(orderId));
+        } catch (err) {
+            success = false;
+            logger.warn(`RealtimeService: Failed to evict sockets for user ${userId} from order ${orderId}:`, err.message);
+        }
+        try {
+            this.emitToUser(userId, ORDER_STATUS_UPDATED_EVENT, {
+                eventType: 'ACCESS_REVOKED',
+                orderId,
+                reason,
+            });
+        } catch (err) {
+            success = false;
+            logger.warn(`RealtimeService: Failed to notify order tracking revocation to user ${userId}:`, err.message);
+        }
+        return success;
     }
 
     /* =========================================================================
@@ -362,8 +403,13 @@ class RealtimeService {
      */
     disconnectUser(userId) {
         if (!this._io || !userId) return false;
-        this._io.in(userRoom(userId)).disconnectSockets(true);
-        return true;
+        try {
+            this._io.in(userRoom(userId)).disconnectSockets(true);
+            return true;
+        } catch (err) {
+            logger.warn(`RealtimeService: Failed to disconnect sockets for user ${userId}:`, err.message);
+            return false;
+        }
     }
 
     /**

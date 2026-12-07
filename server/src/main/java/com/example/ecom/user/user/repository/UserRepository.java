@@ -69,6 +69,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             JOIN r.permissions p
             WHERE p IN :permissions
               AND u.status = 'ACTIVE'
+              AND u.deleted = false
             ORDER BY u.name ASC
             """)
     List<User> findActiveUsersWithPermissions(@Param("permissions") Set<Permission> permissions);

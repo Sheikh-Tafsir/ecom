@@ -91,6 +91,7 @@ public class UserService {
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue())")
+    @Transactional(readOnly = true)
     public List<UserSearchResponse> findActiveAdmins() {
         return userRepository.findActiveUsersWithPermissions(
                         Set.of(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS))
@@ -102,6 +103,7 @@ public class UserService {
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue())")
+    @Transactional(readOnly = true)
     public List<UserSearchResponse> findActiveDeliveryMen() {
         return userRepository.findActiveUsersWithPermissions(Set.of(Permission.DELIVERY_MAN_ACCESS))
                 .stream()

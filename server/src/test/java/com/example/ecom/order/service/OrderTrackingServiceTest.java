@@ -6,6 +6,7 @@ import com.example.ecom.common.enums.UserStatus;
 import com.example.ecom.common.service.MessageService;
 import com.example.ecom.order.dto.OrderLocationRequest;
 import com.example.ecom.order.dto.OrderLocationResponse;
+import com.example.ecom.order.dto.OrderTrackingEvent;
 import com.example.ecom.order.enums.OrderStatus;
 import com.example.ecom.order.model.Order;
 import com.example.ecom.order.repository.OrderRepository;
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -239,5 +241,59 @@ class OrderTrackingServiceTest {
 
         assertTrue(trackingService.hasTrackingAccess(ORDER_ID, COURIER_ID));
         assertFalse(trackingService.hasTrackingAccess(ORDER_ID, otherCourierId));
+    }
+
+    @Test
+    void hasTrackingAccess_whenAccepted_allowsOnlyAssignedCourierAndDeniesUnassignedOrOther() {
+        Order acceptedOrder = buildOrder(OrderStatus.ACCEPTED);
+
+        Role deliveryRole = new Role();
+        deliveryRole.setPermissions(Set.of(Permission.DELIVERY_MAN_ACCESS));
+
+        User assignedCourier = new User();
+        assignedCourier.setId(COURIER_ID);
+        assignedCourier.setStatus(UserStatus.ACTIVE);
+        assignedCourier.setRoles(Set.of(deliveryRole));
+
+        UUID otherCourierId = UUID.randomUUID();
+        User otherCourier = new User();
+        otherCourier.setId(otherCourierId);
+        otherCourier.setStatus(UserStatus.ACTIVE);
+        otherCourier.setRoles(Set.of(deliveryRole));
+
+        when(orderRepository.findDetailsById(ORDER_ID)).thenReturn(Optional.of(acceptedOrder));
+        when(userRepository.findById(COURIER_ID)).thenReturn(Optional.of(assignedCourier));
+        when(userRepository.findById(otherCourierId)).thenReturn(Optional.of(otherCourier));
+
+        // Unassigned ACCEPTED order must be denied for couriers
+        assertFalse(trackingService.hasTrackingAccess(ORDER_ID, COURIER_ID));
+        assertFalse(trackingService.hasTrackingAccess(ORDER_ID, otherCourierId));
+
+        // Assigned ACCEPTED order is allowed ONLY for the assigned courier
+        acceptedOrder.setDeliveryMan(assignedCourier);
+        assertTrue(trackingService.hasTrackingAccess(ORDER_ID, COURIER_ID));
+        assertFalse(trackingService.hasTrackingAccess(ORDER_ID, otherCourierId));
+    }
+
+    @Test
+    void notifyOrderStatusUpdated_withPreviousDeliveryManId_publishesBothCourierIds() throws Exception {
+        Order order = buildOrder(OrderStatus.SHIPPED);
+        UUID previousCourierId = UUID.randomUUID();
+        User newCourier = new User();
+        newCourier.setId(COURIER_ID);
+        order.setDeliveryMan(newCourier);
+
+        trackingService.notifyOrderStatusUpdated(order, previousCourierId);
+
+        ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
+        verify(stringRedisTemplate).convertAndSend(eq(ORDER_TRACKING_CHANNEL), payloadCaptor.capture());
+
+        OrderTrackingEvent event = objectMapper.readValue(payloadCaptor.getValue(), OrderTrackingEvent.class);
+        assertEquals("STATUS_UPDATED", event.eventType());
+        assertEquals(ORDER_ID, event.orderId());
+        assertEquals(OWNER_ID, event.customerId());
+        assertEquals(COURIER_ID, event.deliveryManId());
+        assertEquals(previousCourierId, event.previousDeliveryManId());
+        assertEquals(OrderStatus.SHIPPED, event.status());
     }
 }

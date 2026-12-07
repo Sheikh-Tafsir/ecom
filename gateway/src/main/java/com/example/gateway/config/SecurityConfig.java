@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -22,7 +23,11 @@ import org.springframework.security.web.server.header.XFrameOptionsServerHttpHea
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -95,8 +100,7 @@ public class SecurityConfig {
                         .pathMatchers("/internal/**", "/api/internal/**", "/chats/internal/**", "/api/chats/internal/**").denyAll()
                         .pathMatchers(HttpMethod.POST, "/actuator/refresh", "/api/actuator/refresh").access((authentication, context) -> {
                             String key = context.getExchange().getRequest().getHeaders().getFirst("X-Internal-Service-Key");
-                            boolean allowed = key != null && !key.isBlank() && key.equals(internalServiceKey);
-                            return reactor.core.publisher.Mono.just(new org.springframework.security.authorization.AuthorizationDecision(allowed));
+                            return Mono.just(new AuthorizationDecision(isValidInternalKey(key)));
                         })
                         .pathMatchers("/api/actuator/**").denyAll()
                         .pathMatchers(PUBLIC_URLS.toArray(new String[0])).permitAll()
@@ -135,5 +139,23 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    boolean isValidInternalKey(String providedKey) {
+        return isValidInternalKey(providedKey, internalServiceKey);
+    }
+
+    static boolean isValidInternalKey(String providedKey, String expectedKey) {
+        if (expectedKey == null || expectedKey.isBlank() || providedKey == null || providedKey.isBlank()) {
+            return false;
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] providedHash = digest.digest(providedKey.getBytes(StandardCharsets.UTF_8));
+            byte[] expectedHash = digest.digest(expectedKey.getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.isEqual(providedHash, expectedHash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 }

@@ -9,7 +9,7 @@ const {
     ORDER_STATUS_UPDATED_EVENT,
 } = require('./socketEvents');
 const { ORDER_TRACKING_CHANNEL } = require('../constants/redis.constants');
-const { buildErrorResponse } = require('../utils/ResponseUtils');
+const { buildErrorResponse, buildSafeErrorResponse } = require('../utils/ResponseUtils');
 const { isValidUuid } = require('../utils/UuidUtils');
 const { logger } = require('../config/logger');
 
@@ -49,7 +49,7 @@ const setupOrderTrackingHandlers = (io, socket) => {
             safeAck({ success: true });
         } catch (err) {
             logger.warn(`Order tracking join failed for ${orderId}: ${err.message}`);
-            safeAck(buildErrorResponse(err.message));
+            safeAck(buildSafeErrorResponse(err));
         }
     });
 
@@ -67,7 +67,7 @@ const setupOrderTrackingHandlers = (io, socket) => {
             safeAck({ success: true });
         } catch (err) {
             logger.warn(`Order tracking leave failed: ${err.message}`);
-            safeAck(buildErrorResponse(err.message));
+            safeAck(buildSafeErrorResponse(err));
         }
     });
 };
@@ -83,15 +83,30 @@ const handleOrderTrackingMessage = async (message) => {
         }
 
         if (payload.eventType === 'STATUS_UPDATED') {
+            if (
+                payload.previousDeliveryManId &&
+                String(payload.previousDeliveryManId) !== String(payload.deliveryManId || '')
+            ) {
+                RealtimeService.revokeOrderTrackingAccess(
+                    payload.orderId,
+                    payload.previousDeliveryManId,
+                    'delivery_reassigned'
+                );
+            }
+
+            const statusStr = String(payload.status || '').toUpperCase();
             RealtimeService.emitToOrder(payload.orderId, ORDER_STATUS_UPDATED_EVENT, payload);
             if (payload.customerId) {
                 RealtimeService.emitToUser(payload.customerId, ORDER_STATUS_UPDATED_EVENT, payload);
             }
-            RealtimeService.emitToPermission('delivery_man:access', ORDER_STATUS_UPDATED_EVENT, payload);
+            if (payload.deliveryManId) {
+                RealtimeService.emitToUser(payload.deliveryManId, ORDER_STATUS_UPDATED_EVENT, payload);
+            } else if (statusStr === 'SHIPPED') {
+                RealtimeService.emitToPermission('delivery_man:access', ORDER_STATUS_UPDATED_EVENT, payload);
+            }
             RealtimeService.emitToPermission('admin:access', ORDER_STATUS_UPDATED_EVENT, payload);
             RealtimeService.emitToPermission('super_admin:access', ORDER_STATUS_UPDATED_EVENT, payload);
 
-            const statusStr = String(payload.status || '').toUpperCase();
             if (TERMINAL_ORDER_STATUSES.has(statusStr) && typeof ChatService.closeDeliveryChatByOrderId === 'function') {
                 try {
                     await ChatService.closeDeliveryChatByOrderId(payload.orderId, statusStr);

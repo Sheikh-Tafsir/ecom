@@ -112,11 +112,14 @@ public class OrderService {
         if (hasPermission(List.of(DELIVERY_MAN_ACCESS.getValue()), userDetails)) {
             if (statuses == null) {
                 return orderRepository.findAllByStatus(null, userDetails.getId(),
-                        List.of(OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.RETURNED),
+                        List.of(OrderStatus.ACCEPTED, OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.RETURNED),
                         dateRange.fromDate(), dateRange.toDate(), productName, getValidPageable(pageable)).map(OrderListResponse::new);
             }
 
-            if (status != OrderStatus.SHIPPED && status != OrderStatus.DELIVERED && status != OrderStatus.RETURNED) {
+            if (status != OrderStatus.ACCEPTED
+                    && status != OrderStatus.SHIPPED
+                    && status != OrderStatus.DELIVERED
+                    && status != OrderStatus.RETURNED) {
                 statuses = List.of(OrderStatus.SHIPPED);
             }
 
@@ -299,9 +302,16 @@ public class OrderService {
                     "You have been assigned to deliver Order #" + savedOrder.getId() + ".",
                     NotificationType.INFO
             );
+            if (previousDeliveryManId != null) {
+                notificationService.sendToUser(
+                        previousDeliveryManId,
+                        "Order #" + savedOrder.getId() + " has been reassigned to another courier.",
+                        NotificationType.WARNING
+                );
+            }
         }
         syncDeliveryChat(savedOrder, previousDeliveryManId, actor.getId());
-        orderTrackingService.notifyOrderStatusUpdated(savedOrder);
+        orderTrackingService.notifyOrderStatusUpdated(savedOrder, previousDeliveryManId);
 
         return new OrderResponse(savedOrder);
     }
@@ -344,7 +354,7 @@ public class OrderService {
             );
         }
         syncDeliveryChat(savedOrder, previousDeliveryManId, actor.getId());
-        orderTrackingService.notifyOrderStatusUpdated(savedOrder);
+        orderTrackingService.notifyOrderStatusUpdated(savedOrder, previousDeliveryManId);
 
         return new OrderResponse(savedOrder);
     }
@@ -397,7 +407,9 @@ public class OrderService {
             order.setStatus(OrderStatus.REJECTED);
             Order saved = orderRepository.save(order);
             notifyCustomerOrderStatus(saved, OrderStatus.REJECTED, "Auto-rejected after 2 days pending.");
-            syncDeliveryChat(saved, null, null);
+            if (saved.getDeliveryMan() != null) {
+                syncDeliveryChat(saved, null, null);
+            }
             orderTrackingService.notifyOrderStatusUpdated(saved);
         });
     }

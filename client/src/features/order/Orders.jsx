@@ -499,21 +499,25 @@ const Orders = () => {
                     isSubmitting={changeStatusMutation.isPending || assignCourierMutation.isPending}
                     onConfirm={async ({deliveryManId, comment}) => {
                         if (!courierDialog.order?.id) return;
-                        if (courierDialog.mode === "ship") {
-                            await changeStatusMutation.mutateAsync({
-                                id: courierDialog.order.id,
-                                status: ORDER_STATUS.SHIPPED,
-                                deliveryManId,
-                                comment,
-                            });
-                        } else {
-                            await assignCourierMutation.mutateAsync({
-                                id: courierDialog.order.id,
-                                deliveryManId,
-                                comment,
-                            });
+                        try {
+                            if (courierDialog.mode === "ship") {
+                                await changeStatusMutation.mutateAsync({
+                                    id: courierDialog.order.id,
+                                    status: ORDER_STATUS.SHIPPED,
+                                    deliveryManId,
+                                    comment,
+                                });
+                            } else {
+                                await assignCourierMutation.mutateAsync({
+                                    id: courierDialog.order.id,
+                                    deliveryManId,
+                                    comment,
+                                });
+                            }
+                            setCourierDialog({open: false, order: null, mode: "ship"});
+                        } catch {
+                            // Error toast handled by mutation onError
                         }
-                        setCourierDialog({open: false, order: null, mode: "ship"});
                     }}
                 />
             )}

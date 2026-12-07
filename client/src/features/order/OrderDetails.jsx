@@ -559,23 +559,6 @@ export default function OrderDetails() {
                                         />
                                     )}
 
-                                    {order?.deliveryManId && (isOwner || userIsDelivery) && (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            disabled={isDeliveryChatLoading}
-                                            onClick={handleOpenDeliveryChat}
-                                            className="w-full h-10 border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-sm font-medium rounded-lg"
-                                        >
-                                            <Truck className="h-4 w-4 mr-2"/>
-                                            {isDeliveryChatLoading
-                                                ? "Opening Delivery Chat..."
-                                                : userIsDelivery
-                                                    ? "Message Customer"
-                                                    : "Message Delivery Partner"}
-                                        </Button>
-                                    )}
-
                                     {isOwner && !userIsAdmin && !userIsDelivery && (
                                         <div className="pt-2 text-center border-t border-slate-100">
                                             <p className="text-xs text-slate-500">
@@ -609,16 +592,20 @@ export default function OrderDetails() {
                         mode={courierDialogMode || "assign"}
                         isSubmitting={statusMutation.isPending || assignDeliveryManMutation.isPending}
                         onConfirm={async ({deliveryManId, comment}) => {
-                            if (courierDialogMode === "ship") {
-                                await statusMutation.mutateAsync({
-                                    status: ORDER_STATUS.SHIPPED,
-                                    deliveryManId,
-                                    comment,
-                                });
-                            } else {
-                                await assignDeliveryManMutation.mutateAsync({deliveryManId, comment});
+                            try {
+                                if (courierDialogMode === "ship") {
+                                    await statusMutation.mutateAsync({
+                                        status: ORDER_STATUS.SHIPPED,
+                                        deliveryManId,
+                                        comment,
+                                    });
+                                } else {
+                                    await assignDeliveryManMutation.mutateAsync({deliveryManId, comment});
+                                }
+                                setCourierDialogMode(null);
+                            } catch {
+                                // Error toast handled by mutation onError
                             }
-                            setCourierDialogMode(null);
                         }}
                     />
                 )}

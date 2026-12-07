@@ -4,12 +4,9 @@ const { FORBIDDEN_ACCESS } = require('../utils/Messages');
 const { logger } = require('../config/logger');
 
 const safeKeyEquals = (providedKey, expectedKey) => {
-    const providedBuf = Buffer.from(String(providedKey), 'utf8');
-    const expectedBuf = Buffer.from(String(expectedKey), 'utf8');
-    if (providedBuf.length !== expectedBuf.length) {
-        return false;
-    }
-    return crypto.timingSafeEqual(providedBuf, expectedBuf);
+    const providedDigest = crypto.createHash('sha256').update(String(providedKey), 'utf8').digest();
+    const expectedDigest = crypto.createHash('sha256').update(String(expectedKey), 'utf8').digest();
+    return crypto.timingSafeEqual(providedDigest, expectedDigest);
 };
 
 const InternalAuthMiddleware = (req, res, next) => {

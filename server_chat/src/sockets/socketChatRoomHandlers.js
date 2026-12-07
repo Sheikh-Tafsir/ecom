@@ -2,7 +2,7 @@ const ChatService = require('../service/ChatService');
 const PresenceService = require('../service/PresenceService');
 const RealtimeService = require('../service/RealtimeService');
 const {JOIN_CHAT_EVENT, LEAVE_CHAT_EVENT} = require('./socketEvents');
-const {buildErrorResponse} = require('../utils/ResponseUtils');
+const {buildErrorResponse, buildSafeErrorResponse} = require('../utils/ResponseUtils');
 const {isValidUuid} = require('../utils/UuidUtils');
 const {logger} = require('../config/logger');
 
@@ -43,7 +43,7 @@ const setupChatRoomHandlers = (io, socket) => {
             safeAck({success: true, presence});
         } catch (err) {
             logger.warn(`${user.name} failed to join chat ${chatId}: ${err.message}`);
-            safeAck(buildErrorResponse(err.message));
+            safeAck(buildSafeErrorResponse(err));
         }
     });
 
@@ -67,7 +67,7 @@ const setupChatRoomHandlers = (io, socket) => {
             safeAck({success: true});
         } catch (err) {
             logger.warn(`${user.name} failed to leave chat ${chatId}: ${err.message}`);
-            safeAck(buildErrorResponse(err.message));
+            safeAck(buildSafeErrorResponse(err));
         }
     });
 };

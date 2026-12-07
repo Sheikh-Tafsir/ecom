@@ -403,4 +403,64 @@ class OrderDtoTest {
             assertNull(response.getStatusHistories());
         }
     }
+
+    @Nested
+    @DisplayName("OrderTrackingEvent Tests")
+    class OrderTrackingEventTest {
+
+        @Test
+        @DisplayName("statusUpdated 3-arg delegates with null courier IDs")
+        void statusUpdated_threeArg_setsNullCourierIds() {
+            OrderTrackingEvent event = OrderTrackingEvent.statusUpdated(orderId, userId, OrderStatus.ACCEPTED);
+
+            assertEquals("STATUS_UPDATED", event.eventType());
+            assertEquals(orderId, event.orderId());
+            assertEquals(userId, event.customerId());
+            assertNull(event.deliveryManId());
+            assertNull(event.previousDeliveryManId());
+            assertEquals(OrderStatus.ACCEPTED, event.status());
+            assertNull(event.location());
+            assertNotNull(event.timestamp());
+        }
+
+        @Test
+        @DisplayName("statusUpdated 5-arg populates deliveryManId and previousDeliveryManId")
+        void statusUpdated_fiveArg_setsCourierIds() {
+            UUID deliveryManId = UUID.randomUUID();
+            UUID previousDeliveryManId = UUID.randomUUID();
+
+            OrderTrackingEvent event = OrderTrackingEvent.statusUpdated(
+                    orderId, userId, deliveryManId, previousDeliveryManId, OrderStatus.SHIPPED
+            );
+
+            assertEquals("STATUS_UPDATED", event.eventType());
+            assertEquals(deliveryManId, event.deliveryManId());
+            assertEquals(previousDeliveryManId, event.previousDeliveryManId());
+            assertEquals(OrderStatus.SHIPPED, event.status());
+        }
+
+        @Test
+        @DisplayName("locationUpdated extracts deliveryManId from location and sets previousDeliveryManId null")
+        void locationUpdated_populatesDeliveryManIdFromLocation() {
+            UUID courierId = UUID.randomUUID();
+            OrderLocationResponse location = new OrderLocationResponse(
+                    orderId, 23.75, 90.38, 90.0, courierId, "Courier", now
+            );
+
+            OrderTrackingEvent event = OrderTrackingEvent.locationUpdated(
+                    orderId, userId, OrderStatus.SHIPPED, location
+            );
+
+            assertEquals("LOCATION_UPDATED", event.eventType());
+            assertEquals(courierId, event.deliveryManId());
+            assertNull(event.previousDeliveryManId());
+            assertEquals(location, event.location());
+
+            OrderTrackingEvent nullLocationEvent = OrderTrackingEvent.locationUpdated(
+                    orderId, userId, OrderStatus.SHIPPED, null
+            );
+            assertNull(nullLocationEvent.deliveryManId());
+            assertNull(nullLocationEvent.previousDeliveryManId());
+        }
+    }
 }

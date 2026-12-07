@@ -299,8 +299,16 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
             eventsStore.push(ev);
             return ev;
         };
-        ConversationEvent.findAll = async ({ where }) =>
-            eventsStore.filter((ev) => ev.chatId === where.chatId);
+        ConversationEvent.findAll = async ({ where, order, limit }) => {
+            let list = eventsStore.filter((ev) => ev.chatId === where.chatId);
+            if (Array.isArray(order) && order[0]?.[0] === 'createdAt' && String(order[0]?.[1]).toUpperCase() === 'DESC') {
+                list = [...list].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            }
+            if (typeof limit === 'number') {
+                list = list.slice(0, limit);
+            }
+            return list;
+        };
     });
 
     beforeEach(() => {
@@ -712,5 +720,106 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
             Array.from(chatsStore.values()).filter((c) => c.type === 'direct' && [customerId, strangerId].includes(c.createdBy)).length,
             0
         );
+    });
+
+    it('validates chat filters/cursors/lastSeen (400), scopes ConversationEvents to admins (latest 30 DESC), and avoids self-kick on reassign', async () => {
+        const httpServer = http.createServer(app);
+        const io = new Server(httpServer);
+        const revokedEmissions = [];
+        const origTo = io.to.bind(io);
+        io.to = (room) => {
+            const b = origTo(room);
+            return {
+                emit: (event, payload) => {
+                    if (event === 'chat-access-revoked') {
+                        revokedEmissions.push({ room, event, payload });
+                    }
+                    return b.emit(event, payload);
+                },
+            };
+        };
+        RealtimeService.init(io);
+
+        try {
+            const supportRes = await request(app)
+                .post('/chats/support')
+                .set('Authorization', `Bearer ${customerToken}`)
+                .send({});
+            assert.strictEqual(supportRes.status, 201);
+            const ticketId = supportRes.body.data.id;
+
+            // Seed >30 newer ConversationEvents with ascending timestamps to verify DESC limit 30 + reverse order
+            const baseMs = Date.now() + 60_000;
+            for (let i = 1; i <= 35; i += 1) {
+                eventsStore.push({
+                    id: `018f4a3e-62b1-7890-a234-5000000000${String(i).padStart(2, '0')}`,
+                    chatId: ticketId,
+                    actorId: adminAId,
+                    eventType: `event_${i}`,
+                    targetId: null,
+                    createdAt: new Date(baseMs + i * 1000),
+                });
+            }
+
+            // Validation checks: bogus chat type, non-ISO cursor "1", and invalid lastSeen
+            const badTypeRes = await request(app)
+                .get('/chats?type=bogus')
+                .set('Authorization', `Bearer ${customerToken}`);
+            assert.strictEqual(badTypeRes.status, 400);
+
+            const badListCursorRes = await request(app)
+                .get(`/chats?cursorLastSent=1&cursorId=${ticketId}`)
+                .set('Authorization', `Bearer ${customerToken}`);
+            assert.strictEqual(badListCursorRes.status, 400);
+
+            const badDetailCursorRes = await request(app)
+                .get(`/chats/${ticketId}?cursorCreatedAt=1&cursorId=${ticketId}`)
+                .set('Authorization', `Bearer ${customerToken}`);
+            assert.strictEqual(badDetailCursorRes.status, 400);
+
+            const badViewRes = await request(app)
+                .post(`/chats/${ticketId}/view`)
+                .set('Authorization', `Bearer ${customerToken}`)
+                .send({ lastSeen: '1' });
+            assert.strictEqual(badViewRes.status, 400);
+
+            // Customer sees empty events array (internal audit log hidden)
+            const custDetailRes = await request(app)
+                .get(`/chats/${ticketId}`)
+                .set('Authorization', `Bearer ${customerToken}`);
+            assert.strictEqual(custDetailRes.status, 200);
+            assert.deepStrictEqual(custDetailRes.body.data.events, []);
+
+            // Admin sees latest 30 events in chronological order
+            const adminDetailRes = await request(app)
+                .get(`/chats/${ticketId}`)
+                .set('Authorization', `Bearer ${adminAToken}`);
+            assert.strictEqual(adminDetailRes.status, 200);
+            assert.strictEqual(adminDetailRes.body.data.events.length, 30);
+            assert.strictEqual(adminDetailRes.body.data.events[0].eventType, 'event_6');
+            assert.strictEqual(adminDetailRes.body.data.events[29].eventType, 'event_35');
+
+            // Admin A claims then reassigns self -> Admin B: Admin A should NOT receive chat-access-revoked
+            await request(app)
+                .post(`/chats/support/${ticketId}/claim`)
+                .set('Authorization', `Bearer ${adminAToken}`);
+
+            const selfReassignRes = await request(app)
+                .post(`/chats/support/${ticketId}/reassign`)
+                .set('Authorization', `Bearer ${adminAToken}`)
+                .send({ assigneeId: adminBId });
+            assert.strictEqual(selfReassignRes.status, 200);
+            assert.strictEqual(revokedEmissions.some((e) => e.room === `user_${adminAId}`), false);
+
+            // Admin A reassigning Admin B's ticket away from Admin B DOES revoke Admin B's chat access
+            const thirdPartyReassignRes = await request(app)
+                .post(`/chats/support/${ticketId}/reassign`)
+                .set('Authorization', `Bearer ${adminAToken}`)
+                .send({ assigneeId: adminAId });
+            assert.strictEqual(thirdPartyReassignRes.status, 200);
+            assert.strictEqual(revokedEmissions.some((e) => e.room === `user_${adminBId}`), true);
+        } finally {
+            await new Promise((resolve) => io.close(resolve));
+        }
     });
 });

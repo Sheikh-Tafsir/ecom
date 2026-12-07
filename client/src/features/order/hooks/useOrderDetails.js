@@ -77,7 +77,7 @@ export const useOrderDetails = (id) => {
             await refreshOrder();
         },
         onError: (err) => {
-            toastify(TOAST_TYPE.ERROR, err?.response?.data?.message || "Failed to cancel order");
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to cancel order"));
         },
     });
 
@@ -93,7 +93,7 @@ export const useOrderDetails = (id) => {
             await refreshOrder();
         },
         onError: (err) => {
-            toastify(TOAST_TYPE.ERROR, err?.response?.data?.message || "Failed to update order status");
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to update order status"));
         },
     });
 
@@ -105,7 +105,7 @@ export const useOrderDetails = (id) => {
             await refreshOrder();
         },
         onError: (err) => {
-            toastify(TOAST_TYPE.ERROR, err?.response?.data?.message || "Failed to assign delivery partner");
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to assign delivery partner"));
         },
     });
 
@@ -117,7 +117,7 @@ export const useOrderDetails = (id) => {
             toastify(TOAST_TYPE.SUCCESS, "bKash payment queried");
         },
         onError: (err) => {
-            toastify(TOAST_TYPE.ERROR, err?.response?.data?.message || "Failed to query bKash payment");
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to query bKash payment"));
         },
     });
 
@@ -148,7 +148,7 @@ export const useOrderDetails = (id) => {
             await refreshOrder();
         },
         onError: (err) => {
-            toastify(TOAST_TYPE.ERROR, err?.response?.data?.message || "Failed to refund bKash payment");
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(err, "Failed to refund bKash payment"));
         },
     });
 

@@ -29,7 +29,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             LEFT JOIN o.items i
             LEFT JOIN i.product p
             WHERE (:userId IS NULL OR o.user.id = :userId)
-              AND (:deliveryManId IS NULL OR o.deliveryMan.id = :deliveryManId OR o.deliveryMan IS NULL)
+              AND (:deliveryManId IS NULL OR o.deliveryMan.id = :deliveryManId OR (o.deliveryMan IS NULL AND o.status <> com.example.ecom.order.enums.OrderStatus.ACCEPTED))
               AND (:statuses IS NULL OR o.status IN :statuses)
               AND o.createdAt BETWEEN :fromDate AND :toDate
               AND (:productName IS NULL OR LOWER(CAST(p.name AS string)) LIKE LOWER(CONCAT('%', CAST(:productName AS string), '%')))

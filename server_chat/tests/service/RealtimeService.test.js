@@ -7,6 +7,8 @@ const {
     MESSAGES_SEEN_EVENT,
     USER_BLOCKED_EVENT,
     USER_PRESENCE_EVENT,
+    CHAT_ACCESS_REVOKED_EVENT,
+    ORDER_STATUS_UPDATED_EVENT,
 } = require('../../src/sockets/socketEvents');
 
 describe('RealtimeService Unit Tests', () => {
@@ -179,5 +181,46 @@ describe('RealtimeService Unit Tests', () => {
 
         RealtimeService.leaveChatRoom(mockSocket, 'chat-abc');
         assert.strictEqual(RealtimeService.isSocketInChatRoom(mockSocket, 'chat-abc'), false);
+    });
+
+    it('should evict order tracking room and emit ACCESS_REVOKED in revokeOrderTrackingAccess', () => {
+        const leftCalls = [];
+        mockIo.in = (room) => ({
+            socketsLeave: (targetRoom) => {
+                leftCalls.push({ room, targetRoom });
+            },
+        });
+
+        const ok = RealtimeService.revokeOrderTrackingAccess('order-123', 'courier-1', 'delivery_reassigned');
+        assert.strictEqual(ok, true);
+        assert.deepStrictEqual(leftCalls, [{ room: 'user_courier-1', targetRoom: 'order_order-123' }]);
+        assert.strictEqual(emittedEvents.length, 1);
+        assert.strictEqual(emittedEvents[0].target, 'user_courier-1');
+        assert.strictEqual(emittedEvents[0].event, ORDER_STATUS_UPDATED_EVENT);
+        assert.deepStrictEqual(emittedEvents[0].payload, {
+            eventType: 'ACCESS_REVOKED',
+            orderId: 'order-123',
+            reason: 'delivery_reassigned',
+        });
+    });
+
+    it('should handle adapter exceptions cleanly in revokeChatAccess, revokeOrderTrackingAccess, and disconnectUser', () => {
+        mockIo.in = () => {
+            throw new Error('Redis adapter unavailable');
+        };
+
+        assert.doesNotThrow(() => {
+            const chatOk = RealtimeService.revokeChatAccess('chat-1', 'user-1', 'support_reassigned');
+            const orderOk = RealtimeService.revokeOrderTrackingAccess('order-1', 'user-1', 'delivery_reassigned');
+            const discOk = RealtimeService.disconnectUser('user-1');
+
+            assert.strictEqual(chatOk, false);
+            assert.strictEqual(orderOk, false);
+            assert.strictEqual(discOk, false);
+        });
+
+        // Personal room notifications still delivered on best-effort basis when socketsLeave fails
+        assert.strictEqual(emittedEvents.some((e) => e.target === 'user_user-1' && e.event === CHAT_ACCESS_REVOKED_EVENT), true);
+        assert.strictEqual(emittedEvents.some((e) => e.target === 'user_user-1' && e.event === ORDER_STATUS_UPDATED_EVENT), true);
     });
 });

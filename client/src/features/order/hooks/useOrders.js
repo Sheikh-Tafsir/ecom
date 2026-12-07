@@ -8,7 +8,7 @@ import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {ORDER_STATUS, PAYMENT_METHOD} from "@/constants/order.constants";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {ALL_SELECTED} from "@/utils/PaginationUtils";
-import {handleErrors} from "@/utils/ErrorUtils";
+import {extractApiErrorMessage, handleErrors} from "@/utils/ErrorUtils";
 import {toastify} from "@/common/toastify.js";
 import {createPayment} from "@/features/order/orderApi";
 import {useUserStore} from "@/store/useUserStore";
@@ -61,12 +61,7 @@ export const useOrderListMutations = () => {
             toastify(TOAST_TYPE.SUCCESS, `Order #${id} status changed to ${status}`);
         },
         onError: (error) => {
-            toastify(
-                TOAST_TYPE.ERROR,
-                error?.response?.data?.errors?.global?.[0]
-                || error?.response?.data?.message
-                || "Failed to update order"
-            );
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to update order"));
         },
     });
 
@@ -82,12 +77,7 @@ export const useOrderListMutations = () => {
             toastify(TOAST_TYPE.SUCCESS, "Courier assigned and delivery chat synchronized");
         },
         onError: (error) => {
-            toastify(
-                TOAST_TYPE.ERROR,
-                error?.response?.data?.errors?.global?.[0]
-                || error?.response?.data?.message
-                || "Failed to assign courier"
-            );
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to assign courier"));
         },
     });
 
@@ -101,12 +91,7 @@ export const useOrderListMutations = () => {
             toastify(TOAST_TYPE.SUCCESS, `Cancelled order #${id}`);
         },
         onError: (error) => {
-            toastify(
-                TOAST_TYPE.ERROR,
-                error?.response?.data?.errors?.global?.[0]
-                || error?.response?.data?.message
-                || "Failed to cancel order"
-            );
+            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to cancel order"));
         },
     });
 
