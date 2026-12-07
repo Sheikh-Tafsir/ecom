@@ -2,7 +2,7 @@ const ChatService = require('../service/ChatService');
 const PresenceService = require('../service/PresenceService');
 const RealtimeService = require('../service/RealtimeService');
 const {JOIN_CHAT_EVENT, LEAVE_CHAT_EVENT} = require('./socketEvents');
-const {buildErrorResponse, buildSafeErrorResponse} = require('../utils/ResponseUtils');
+const {buildErrorResponse} = require('../utils/ResponseUtils');
 const {isValidUuid} = require('../utils/UuidUtils');
 const {logger} = require('../config/logger');
 
@@ -26,12 +26,8 @@ const setupChatRoomHandlers = (io, socket) => {
                 return safeAck(buildErrorResponse('Invalid chat ID'));
             }
 
-            // Verify user is authorized to access this chat (participant, or admin inspecting a support ticket)
-            if (typeof ChatService.checkChatRoomAccess === 'function') {
-                await ChatService.checkChatRoomAccess(chatId, user);
-            } else {
-                await ChatService.checkChatParticipant(chatId, user.id);
-            }
+            // Verify user is authorized to access this chat
+            await ChatService.checkChatParticipant(chatId, user.id);
 
             RealtimeService.joinChatRoom(socket, chatId);
             logger.info(`${user.name} joined chat ${chatId}`);
@@ -43,7 +39,7 @@ const setupChatRoomHandlers = (io, socket) => {
             safeAck({success: true, presence});
         } catch (err) {
             logger.warn(`${user.name} failed to join chat ${chatId}: ${err.message}`);
-            safeAck(buildSafeErrorResponse(err));
+            safeAck(buildErrorResponse(err.message));
         }
     });
 
@@ -67,7 +63,7 @@ const setupChatRoomHandlers = (io, socket) => {
             safeAck({success: true});
         } catch (err) {
             logger.warn(`${user.name} failed to leave chat ${chatId}: ${err.message}`);
-            safeAck(buildSafeErrorResponse(err));
+            safeAck(buildErrorResponse(err.message));
         }
     });
 };

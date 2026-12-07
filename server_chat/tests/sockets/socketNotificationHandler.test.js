@@ -59,12 +59,10 @@ test('Notification Subscriber - USER notification routing', async (t) => {
         initNotificationSubscriber(mockIo);
 
         const userPayload = {
-            id: 'notif-123',
             recipientType: 'USER',
             recipientId: '123e4567-e89b-12d3-a456-426614174000',
             type: 'ORDER_PLACED',
             message: 'Your order has been placed successfully.',
-            link: '/orders/018f4a3e-62b1-7890-a234-400000000001',
             createdAt: '2026-10-15T10:00:00.000Z'
         };
 
@@ -73,10 +71,8 @@ test('Notification Subscriber - USER notification routing', async (t) => {
         assert.strictEqual(emitted.length, 1);
         assert.strictEqual(emitted[0].room, 'user_123e4567-e89b-12d3-a456-426614174000');
         assert.strictEqual(emitted[0].event, 'notification');
-        assert.strictEqual(emitted[0].payload.id, 'notif-123');
         assert.strictEqual(emitted[0].payload.type, 'ORDER_PLACED');
         assert.strictEqual(emitted[0].payload.message, 'Your order has been placed successfully.');
-        assert.strictEqual(emitted[0].payload.link, '/orders/018f4a3e-62b1-7890-a234-400000000001');
         assert.strictEqual(emitted[0].payload.createdAt, '2026-10-15T10:00:00.000Z');
     } finally {
         await closeNotificationSubscriber();
@@ -272,24 +268,20 @@ test('Notification Subscriber - targetPermissions routing', async (t) => {
         initNotificationSubscriber(mockIo);
 
         const permPayload = {
-            id: 'notif-perm-1',
             targetPermissions: ['admin:access', 'super_admin:access'],
             type: 'WARNING',
             message: '5 pending orders',
-            link: '/orders',
             createdAt: '2026-10-19T10:00:00.000Z'
         };
 
         mockSubClient.emit('message', 'ecom:notifications', JSON.stringify(permPayload));
 
-        assert.strictEqual(emitted.length, 1, 'Should emit once across both permission rooms so overlapping sockets get 1 event');
-        const targetRooms = Array.isArray(emitted[0].room) ? emitted[0].room : [emitted[0].room];
-        assert.ok(targetRooms.includes('perm_admin:access'), 'Should target perm_admin:access');
-        assert.ok(targetRooms.includes('perm_super_admin:access'), 'Should target perm_super_admin:access');
-        assert.strictEqual(targetRooms.includes('admin_room'), false, 'Should NOT emit to admin_room (perm_ rooms replace it)');
+        assert.strictEqual(emitted.length, 2, 'Should emit exactly to the 2 permission rooms (no duplicate admin_room)');
+        const rooms = emitted.map(e => e.room);
+        assert.ok(rooms.includes('perm_admin:access'), 'Should emit to perm_admin:access');
+        assert.ok(rooms.includes('perm_super_admin:access'), 'Should emit to perm_super_admin:access');
+        assert.strictEqual(rooms.includes('admin_room'), false, 'Should NOT emit to admin_room (perm_ rooms replace it)');
         assert.strictEqual(emitted[0].event, 'notification');
-        assert.strictEqual(emitted[0].payload.id, 'notif-perm-1');
-        assert.strictEqual(emitted[0].payload.link, '/orders');
         assert.strictEqual(emitted[0].payload.message, '5 pending orders');
     } finally {
         await closeNotificationSubscriber();

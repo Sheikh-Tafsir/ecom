@@ -2,7 +2,6 @@ const PresenceService = require('../service/PresenceService');
 const RealtimeService = require('../service/RealtimeService');
 const { PRESENCE_QUERY_EVENT } = require('./socketEvents');
 const { findContactUserIds } = require('../service/ChatService');
-const { isValidUuid } = require('../utils/UuidUtils');
 const { logger } = require('../config/logger');
 
 /**
@@ -52,15 +51,9 @@ const setupPresenceHandler = (io, socket) => {
                 return safeAck({});
             }
 
-            // Cap at 500 to prevent abuse, and filter to valid UUIDs only
-            const validUserIds = Array.from(new Set(
-                userIds.slice(0, 500).filter((uid) => isValidUuid(uid))
-            ));
-            if (validUserIds.length === 0) {
-                return safeAck({});
-            }
-
-            const presenceMap = await PresenceService.getUsersPresence(validUserIds);
+            // Cap at 500 to prevent abuse
+            const capped = userIds.slice(0, 500);
+            const presenceMap = await PresenceService.getUsersPresence(capped);
             safeAck(presenceMap);
         } catch (err) {
             logger.error(`Presence query failed for ${socket.user?.id}:`, err.message);

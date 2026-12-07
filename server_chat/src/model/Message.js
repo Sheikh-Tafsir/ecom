@@ -25,20 +25,22 @@ module.exports = (sequelize, DataTypes) => {
             },
 
             contentType: {
-                type: DataTypes.STRING(32),
+                type: DataTypes.ENUM(...Object.values(CONTENT_TYPE)),
                 allowNull: false,
                 defaultValue: CONTENT_TYPE.TEXT,
                 field: 'content_type',
                 validate: {
                     notNull: { msg: IS_REQUIRED },
-                    isIn: [Object.values(CONTENT_TYPE)],
                 }
             },
 
             senderId: {
                 type: DataTypes.UUID,
-                allowNull: true,
+                allowNull: false,
                 field: 'sender_id',
+                validate: {
+                    notNull: { msg: IS_REQUIRED },
+                },
             },
 
             clientId: {

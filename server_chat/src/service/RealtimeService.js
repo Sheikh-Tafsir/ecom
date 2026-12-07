@@ -6,10 +6,6 @@ const {
     MESSAGES_SEEN_EVENT,
     USER_BLOCKED_EVENT,
     USER_PRESENCE_EVENT,
-    SUPPORT_QUEUE_UPDATED_EVENT,
-    CHAT_ACCESS_REVOKED_EVENT,
-    CHAT_LIFECYCLE_UPDATED_EVENT,
-    ORDER_STATUS_UPDATED_EVENT,
 } = require('../sockets/socketEvents');
 const ApiResponse = require('../common/ApiResponse');
 const { RECEIVED } = require('../utils/Messages');
@@ -110,21 +106,6 @@ class RealtimeService {
     emitToPermission(permission, event, payload) {
         if (!this._io) return false;
         this._io.to(permRoom(permission)).emit(event, payload);
-        return true;
-    }
-
-    /**
-     * Emit an event once per unique connected socket across multiple permission rooms.
-     * @param {string[]} permissions - Permission names/values
-     * @param {string} event - Event name
-     * @param {any} payload - Event data payload
-     * @returns {boolean} True if emitted, false if io is unavailable or rooms empty
-     */
-    emitToPermissions(permissions, event, payload) {
-        if (!this._io || !Array.isArray(permissions) || permissions.length === 0) return false;
-        const rooms = Array.from(new Set(permissions.filter(Boolean).map((p) => permRoom(p))));
-        if (rooms.length === 0) return false;
-        this._io.to(rooms).emit(event, payload);
         return true;
     }
 
@@ -251,95 +232,6 @@ class RealtimeService {
         }));
     }
 
-    /**
-     * Notify connected administrators that the support queue changed (opened/claimed/reassigned/closed/new message).
-     * @param {object} payload
-     */
-    notifySupportQueueUpdated(payload = {}) {
-        return this.emitToAdmins(SUPPORT_QUEUE_UPDATED_EVENT, ApiResponse({
-            message: 'Support queue updated',
-            data: payload,
-        }));
-    }
-
-    /**
-     * Broadcast lifecycle state change (claimed, reassigned, closed, reopened) to active room viewers and participants.
-     * @param {string} chatId
-     * @param {object} payload
-     * @param {string[]} userIds
-     */
-    notifyChatLifecycleUpdated(chatId, payload = {}, userIds = []) {
-        if (!this._io || !chatId) return;
-        const wrapped = ApiResponse({
-            message: 'Chat lifecycle updated',
-            data: { chatId, ...payload },
-        });
-        this.emitToChat(chatId, CHAT_LIFECYCLE_UPDATED_EVENT, wrapped);
-
-        const uniqueUsers = Array.from(new Set((userIds || []).filter(Boolean).map(String)));
-        if (uniqueUsers.length > 0) {
-            this.emitToUsers(uniqueUsers, CHAT_LIFECYCLE_UPDATED_EVENT, wrapped);
-        }
-    }
-
-    /**
-     * Revoke a user's access to a chat: evict all of their sockets from the chat room and notify personal tabs.
-     * Works across cluster instances when the Socket.IO Redis adapter is active.
-     * @param {string} chatId
-     * @param {string} userId
-     * @param {string} [reason]
-     * @returns {boolean}
-     */
-    revokeChatAccess(chatId, userId, reason = 'access_revoked') {
-        if (!this._io || !chatId || !userId) return false;
-        let success = true;
-        try {
-            this._io.in(userRoom(userId)).socketsLeave(chatRoom(chatId));
-        } catch (err) {
-            success = false;
-            logger.warn(`RealtimeService: Failed to evict sockets for user ${userId} from chat ${chatId}:`, err.message);
-        }
-        try {
-            this.emitToUser(userId, CHAT_ACCESS_REVOKED_EVENT, ApiResponse({
-                message: 'Chat access revoked',
-                data: { chatId, reason },
-            }));
-        } catch (err) {
-            success = false;
-            logger.warn(`RealtimeService: Failed to notify chat access revocation to user ${userId}:`, err.message);
-        }
-        return success;
-    }
-
-    /**
-     * Revoke a user's access to an order tracking room and notify their personal room.
-     * @param {string} orderId
-     * @param {string} userId
-     * @param {string} [reason]
-     * @returns {boolean}
-     */
-    revokeOrderTrackingAccess(orderId, userId, reason = 'delivery_reassigned') {
-        if (!this._io || !orderId || !userId) return false;
-        let success = true;
-        try {
-            this._io.in(userRoom(userId)).socketsLeave(orderRoom(orderId));
-        } catch (err) {
-            success = false;
-            logger.warn(`RealtimeService: Failed to evict sockets for user ${userId} from order ${orderId}:`, err.message);
-        }
-        try {
-            this.emitToUser(userId, ORDER_STATUS_UPDATED_EVENT, {
-                eventType: 'ACCESS_REVOKED',
-                orderId,
-                reason,
-            });
-        } catch (err) {
-            success = false;
-            logger.warn(`RealtimeService: Failed to notify order tracking revocation to user ${userId}:`, err.message);
-        }
-        return success;
-    }
-
     /* =========================================================================
      * SOCKET ROOM MANAGEMENT
      * ========================================================================= */
@@ -418,13 +310,8 @@ class RealtimeService {
      */
     disconnectUser(userId) {
         if (!this._io || !userId) return false;
-        try {
-            this._io.in(userRoom(userId)).disconnectSockets(true);
-            return true;
-        } catch (err) {
-            logger.warn(`RealtimeService: Failed to disconnect sockets for user ${userId}:`, err.message);
-            return false;
-        }
+        this._io.in(userRoom(userId)).disconnectSockets(true);
+        return true;
     }
 
     /**

@@ -14,8 +14,7 @@ export const useNotificationStore = create((set) => ({
   addAlert: (alert) =>
     set((state) => {
       const newAlert = { ...alert, id: alert?.id || generateId() };
-      const deduped = state.alerts.filter((existing) => existing.id !== newAlert.id);
-      const updated = [...deduped, newAlert];
+      const updated = [...state.alerts, newAlert];
       return { alerts: updated.slice(-MAX_ALERTS) };
     }),
   removeAlert: (id) =>

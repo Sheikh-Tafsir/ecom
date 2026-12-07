@@ -70,24 +70,4 @@ class NotificationEventTest {
         assertEquals(e1, e2);
         assertEquals(e1.hashCode(), e2.hashCode());
     }
-
-    @Test
-    @DisplayName("7-arg canonical constructor sets id and link while legacy constructors default them to null")
-    void constructor_withIdAndLink_setsFields() {
-        UUID notifId = UUID.fromString("01927d76-3c0f-7dfa-6aee-637485960718");
-        UUID recipientId = UUID.fromString("01927d76-097f-7afa-9aeb-304152637485");
-        Instant ts = Instant.parse("2026-12-07T04:00:00Z");
-
-        NotificationEvent full = new NotificationEvent(
-                notifId, recipientId, null, NotificationType.SUCCESS, "Approved", "/orders/123", ts
-        );
-        assertEquals(notifId, full.id());
-        assertEquals("/orders/123", full.link());
-
-        NotificationEvent legacy = new NotificationEvent(
-                recipientId, List.of(Permission.USER), NotificationType.INFO, "Legacy"
-        );
-        assertNull(legacy.id());
-        assertNull(legacy.link());
-    }
 }

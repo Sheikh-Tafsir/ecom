@@ -3,7 +3,6 @@ import {Outlet} from 'react-router-dom'
 
 import Footer from '@/common/Footer.jsx'
 import NavigationBar from '@/common/NavigationBar.jsx'
-import SupportLauncher from '@/components/common/SupportLauncher.jsx'
 import {PageContentSkeleton} from '@/components/common/RouteShellSkeleton'
 
 const PublicRoute = () => {
@@ -16,7 +15,6 @@ const PublicRoute = () => {
                 </Suspense>
             </main>
             <Footer/>
-            <SupportLauncher/>
         </div>
     )
 }

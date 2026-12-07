@@ -1,5 +1,5 @@
 import {useEffect} from "react";
-import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {useNavigate} from "react-router-dom";
 
 import {AuthenticatedAxios} from "@/services/http/Axios";
@@ -8,7 +8,7 @@ import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {ORDER_STATUS, PAYMENT_METHOD} from "@/constants/order.constants";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {ALL_SELECTED} from "@/utils/PaginationUtils";
-import {extractApiErrorMessage, handleErrors} from "@/utils/ErrorUtils";
+import {handleErrors} from "@/utils/ErrorUtils";
 import {toastify} from "@/common/toastify.js";
 import {createPayment} from "@/features/order/orderApi";
 import {useUserStore} from "@/store/useUserStore";
@@ -29,73 +29,46 @@ export const fetchOrders = createListFetcher("/orders", {
     }),
 });
 
-export const useDeliveryMen = ({enabled = true} = {}) =>
-    useQuery({
-        queryKey: queryKeys.users.deliveryMen,
-        enabled,
-        queryFn: async () => {
-            const response = await AuthenticatedAxios.get("/users/staff/delivery-men");
-            return response.data?.data || [];
-        },
-    });
-
 /**
- * Provides mutations to update order status (admin/delivery), assign couriers, or cancel a pending order (customer).
+ * Provides mutations to update order status (admin/delivery) or cancel a pending order (customer).
  */
 export const useOrderListMutations = () => {
     const queryClient = useQueryClient();
 
     const changeStatusMutation = useMutation({
-        mutationFn: ({id, status, comment, deliveryManId}) =>
-            AuthenticatedAxios.patch(`/orders/${id}/status`, {
-                status,
-                ...(comment ? {comment} : {}),
-                ...(deliveryManId ? {deliveryManId} : {}),
-            }),
+        mutationFn: ({id, status}) =>
+            AuthenticatedAxios.patch(`/orders/${id}/status`, {status}),
         onSuccess: async (_res, {id, status}) => {
-            await Promise.all([
-                queryClient.invalidateQueries({queryKey: queryKeys.orders.all}),
-                queryClient.invalidateQueries({queryKey: queryKeys.orders.detail(id)}),
-                queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
-            ]);
+            await queryClient.invalidateQueries({queryKey: queryKeys.orders.all});
             toastify(TOAST_TYPE.SUCCESS, `Order #${id} status changed to ${status}`);
         },
         onError: (error) => {
-            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to update order"));
-        },
-    });
-
-    const assignCourierMutation = useMutation({
-        mutationFn: ({id, deliveryManId, comment}) =>
-            AuthenticatedAxios.put(`/orders/${id}/delivery-man`, {deliveryManId, comment}),
-        onSuccess: async (_res, {id}) => {
-            await Promise.all([
-                queryClient.invalidateQueries({queryKey: queryKeys.orders.all}),
-                queryClient.invalidateQueries({queryKey: queryKeys.orders.detail(id)}),
-                queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
-            ]);
-            toastify(TOAST_TYPE.SUCCESS, "Courier assigned and delivery chat synchronized");
-        },
-        onError: (error) => {
-            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to assign courier"));
+            toastify(
+                TOAST_TYPE.ERROR,
+                error?.response?.data?.errors?.global?.[0]
+                || error?.response?.data?.message
+                || "Failed to update order"
+            );
         },
     });
 
     const cancelOrderMutation = useMutation({
         mutationFn: (id) => AuthenticatedAxios.patch(`/orders/${id}/cancel`),
         onSuccess: async (_res, id) => {
-            await Promise.all([
-                queryClient.invalidateQueries({queryKey: queryKeys.orders.all}),
-                queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
-            ]);
+            await queryClient.invalidateQueries({queryKey: queryKeys.orders.all});
             toastify(TOAST_TYPE.SUCCESS, `Cancelled order #${id}`);
         },
         onError: (error) => {
-            toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to cancel order"));
+            toastify(
+                TOAST_TYPE.ERROR,
+                error?.response?.data?.errors?.global?.[0]
+                || error?.response?.data?.message
+                || "Failed to cancel order"
+            );
         },
     });
 
-    return {changeStatusMutation, assignCourierMutation, cancelOrderMutation};
+    return {changeStatusMutation, cancelOrderMutation};
 };
 
 /**

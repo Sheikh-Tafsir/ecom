@@ -1,6 +1,5 @@
 import {Routes, Route, BrowserRouter, useLocation} from "react-router-dom";
 import {useEffect, lazy, Suspense} from 'react';
-import {useQueryClient} from "@tanstack/react-query";
 import './App.css'
 import {Bounce, ToastContainer} from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -61,7 +60,6 @@ const Wishlist = lazy(() => import("@/features/wishlist/Wishlist"));
 const CategoryManager = lazy(() => import("@/features/category/CategoryManager"));
 
 import {useUserStore} from "@/store/useUserStore";
-import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {AppBootstrapSkeleton} from "@/components/common/RouteShellSkeleton";
 
 const App = () => {
@@ -77,7 +75,6 @@ const App = () => {
 }
 
 const InnerApp = () => {
-    const queryClient = useQueryClient();
     const initUser = useUserStore((state) => state.init);
     const user = useUserStore((state) => state.user);
     const isLoading = useUserStore((state) => state.isLoading);
@@ -113,10 +110,8 @@ const InnerApp = () => {
 
     useEffect(() => {
         if (!socket) return;
-        return registerNotificationListeners(socket, () => {
-            queryClient.invalidateQueries({queryKey: queryKeys.notifications.all});
-        });
-    }, [socket, queryClient]);
+        return registerNotificationListeners(socket);
+    }, [socket]);
 
     if (isLoading) {
         return <AppBootstrapSkeleton/>;

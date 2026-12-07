@@ -9,15 +9,13 @@ const {
     findChatByChatIdAndUserId,
     findOrCreateDirectChat,
     findChatParticipantsByChatId,
-    getChatMetadata,
+    getChatType,
 } = require('./ChatService');
-const MainServerClient = require('./MainServerClient');
 const BlockService = require('./BlockService');
 const RateLimiterService = require('./RateLimiterService');
 const RealtimeService = require('./RealtimeService');
-const { isAdminUser, isDeliveryUser, isStaffPermissions } = require('../middleware/AuthorizationMiddleware');
 const { MAX_MESSAGE_LENGTH } = require('../constants/chat.constants');
-const { CHAT_TYPE, CHAT_STATUS } = require('../utils/Enum');
+const { CHAT_TYPE } = require('../utils/Enum');
 const { logger } = require('../config/logger');
 
 const isUniqueConstraintError = (err) =>
@@ -169,55 +167,18 @@ const processAndSendMessage = async (user, body, io = null) => {
         throw new RuntimeError(400, "Invalid content type.");
     }
 
-    // 3. Role-scoped initiation & conversation lifecycle checks
+    // 3. Block checks — derive target from chatId when present to prevent receiverId bypass (F-28)
     let prefetchedParticipants = null;
-    let chatMeta = null;
-    let effectiveChatId = chatId || null;
-
-    if (effectiveChatId) {
-        chatMeta = await getChatMetadata(effectiveChatId);
-        if (chatMeta?.status === CHAT_STATUS.CLOSED) {
-            throw new RuntimeError(403, "This conversation is closed.");
-        }
-        if (chatMeta?.type === CHAT_TYPE.SUPPORT && isAdminUser(user)) {
-            if (!chatMeta.assignedTo) {
-                throw new RuntimeError(403, "Claim this support conversation before replying.");
-            }
-            if (String(chatMeta.assignedTo) !== String(userId)) {
-                throw new RuntimeError(403, "This support conversation is assigned to another agent.");
-            }
-        }
-        if (chatMeta?.type === CHAT_TYPE.DIRECT) {
-            prefetchedParticipants = await findChatParticipantsByChatId(effectiveChatId);
+    if (chatId) {
+        const chatType = await getChatType(chatId);
+        if (chatType === CHAT_TYPE.DIRECT) {
+            prefetchedParticipants = await findChatParticipantsByChatId(chatId);
             const otherUser = prefetchedParticipants.find(p => String(p.userId) !== String(userId));
             if (otherUser && await BlockService.isBlocked(userId, otherUser.userId)) {
                 throw new RuntimeError(403, "Cannot send message — user is blocked.");
             }
         }
     } else if (receiverId) {
-        if (String(receiverId) === String(userId)) {
-            throw new RuntimeError(400, "Cannot send a direct message to yourself.");
-        }
-        const callerIsAdmin = isAdminUser(user);
-        const callerIsDelivery = isDeliveryUser(user);
-        if (!callerIsAdmin && !callerIsDelivery) {
-            throw new RuntimeError(403, "Direct messaging without a support or delivery conversation is restricted.");
-        }
-
-        const targetAccess = await MainServerClient.fetchUserAccess(receiverId);
-        if (!targetAccess || !targetAccess.active) {
-            throw new RuntimeError(404, "Recipient account not found or inactive.");
-        }
-
-        const targetIsStaff = isStaffPermissions(targetAccess.permissions);
-        if (!targetIsStaff) {
-            throw new RuntimeError(
-                403,
-                callerIsAdmin
-                    ? "Direct customer messaging without an order-linked support conversation is disabled."
-                    : "Delivery partners can only initiate direct conversations with store staff."
-            );
-        }
         if (await BlockService.isBlocked(userId, receiverId)) {
             throw new RuntimeError(403, "Cannot send message — user is blocked.");
         }
@@ -225,8 +186,8 @@ const processAndSendMessage = async (user, body, io = null) => {
 
     // 4. Atomic persistence in PostgreSQL
     const { message, participants, duplicate } = await sendMessage(userId, {
-        chatId: effectiveChatId,
-        receiverId: effectiveChatId ? undefined : receiverId,
+        chatId,
+        receiverId: chatId ? undefined : receiverId,
         content: content.trim(),
         contentType,
         tempId,
@@ -252,16 +213,6 @@ const processAndSendMessage = async (user, body, io = null) => {
         RealtimeService.init(io);
     }
     RealtimeService.notifyMessageSent(message.chatId, messageData, participants);
-
-    // Notify Support Inbox watchers when an unassigned support ticket gets a new message
-    if (chatMeta?.type === CHAT_TYPE.SUPPORT && !chatMeta.assignedTo) {
-        RealtimeService.notifySupportQueueUpdated({
-            action: 'customer_message',
-            chatId: message.chatId,
-            lastMessage: messageData.content,
-            lastSent: messageData.createdAt,
-        });
-    }
 
     logger.info(`Message sent from ${user?.name || userId} (${userId}) in chat ${message.chatId}`);
 

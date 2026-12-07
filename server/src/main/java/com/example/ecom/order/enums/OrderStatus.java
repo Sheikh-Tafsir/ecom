@@ -40,16 +40,6 @@ public enum OrderStatus {
         return this == CANCELLED || this == REJECTED;
     }
 
-    public boolean isDeliveryChatClosedStatus() {
-        return this == DELIVERED
-                || this == COMPLETED
-                || this == CANCELLED
-                || this == REJECTED
-                || this == RETURNED
-                || this == REFUNDED
-                || this == LOST;
-    }
-
     public boolean canTransitionTo(OrderStatus newStatus) {
         if (newStatus == null) {
             return false;

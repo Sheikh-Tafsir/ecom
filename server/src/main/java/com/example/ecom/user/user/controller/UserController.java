@@ -50,17 +50,11 @@ public class UserController {
         return ResponseUtils.ok(users, messageService.get("successfully.found", "User search List"));
     }
 
-    @GetMapping("/staff/admins")
-    public ResponseEntity<ApiResponse<List<UserSearchResponse>>> findActiveAdmins() {
-        return ResponseUtils.ok(userService.findActiveAdmins(), messageService.get("successfully.found", "Admin List"));
-    }
-
-    @GetMapping("/staff/delivery-men")
-    public ResponseEntity<ApiResponse<List<UserSearchResponse>>> findActiveDeliveryMen() {
-        return ResponseUtils.ok(
-                userService.findActiveDeliveryMen(),
-                messageService.get("successfully.found", "Delivery Personnel List")
-        );
+    @GetMapping("/support")
+    public ResponseEntity<ApiResponse<UserSearchResponse>> findSupportAgent(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        UserSearchResponse support = userService.findSupportAgent(userDetails);
+        return ResponseUtils.ok(support, messageService.get("successfully.found", "Support Agent"));
     }
 
     @GetMapping("/{id}")

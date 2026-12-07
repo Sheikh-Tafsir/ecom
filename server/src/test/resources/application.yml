@@ -1,8 +1,6 @@
 app:
   internal:
     service-key: test-internal-service-key-for-testing
-  chat-service:
-    url: http://localhost:3001
   cache:
     strategy: local
     ttl:

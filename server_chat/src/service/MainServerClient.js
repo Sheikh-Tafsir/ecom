@@ -97,52 +97,6 @@ class MainServerClient {
             return false;
         }
     }
-
-    /**
-     * Fetch user active state and granted permissions for role verification (e.g. support reassign).
-     * @param {string} userId - Target user UUID
-     * @returns {Promise<{ id: string, name: string, image: string|null, active: boolean, permissions: string[] }|null>}
-     */
-    async fetchUserAccess(userId) {
-        if (!userId) {
-            return null;
-        }
-
-        try {
-            const url = `${this.baseUrl}/internal/users/${encodeURIComponent(userId)}/access`;
-            const response = await axios.get(url, {
-                headers: this._buildHeaders(),
-                timeout: this.defaultTimeoutMs,
-            });
-            return response.data?.data || null;
-        } catch (err) {
-            logger.warn(`MainServerClient: Failed to fetch user access for ${userId}: ${err.message}`);
-            return null;
-        }
-    }
-
-    /**
-     * Fetch order customer and assigned delivery person metadata from Main Server.
-     * @param {string} orderId - Order UUID
-     * @returns {Promise<{ orderId: string, customerId: string, customerName: string, deliveryManId: string|null, deliveryManName: string|null, status: string, deliveryChatClosed: boolean }|null>}
-     */
-    async fetchOrderDeliveryParticipants(orderId) {
-        if (!orderId) {
-            return null;
-        }
-
-        try {
-            const url = `${this.baseUrl}/internal/orders/${encodeURIComponent(orderId)}/delivery-participants`;
-            const response = await axios.get(url, {
-                headers: this._buildHeaders(),
-                timeout: this.defaultTimeoutMs,
-            });
-            return response.data?.data || null;
-        } catch (err) {
-            logger.warn(`MainServerClient: Failed to fetch delivery participants for order ${orderId}: ${err.message}`);
-            return null;
-        }
-    }
 }
 
 module.exports = new MainServerClient();

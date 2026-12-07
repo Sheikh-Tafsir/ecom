@@ -21,8 +21,6 @@ public class OrderResponse {
     private UUID id;
     private UUID userId;
     private String userName;
-    private UUID deliveryManId;
-    private String deliveryManName;
     private BigDecimal totalPrice;
     private OrderStatus status;
     private String name;
@@ -42,10 +40,6 @@ public class OrderResponse {
         if (order.getUser() != null) {
             userId = order.getUser().getId();
             userName = order.getUser().getName();
-        }
-        if (order.getDeliveryMan() != null) {
-            deliveryManId = order.getDeliveryMan().getId();
-            deliveryManName = order.getDeliveryMan().getName();
         }
         totalPrice = order.getTotalPrice();
         status = order.getStatus();

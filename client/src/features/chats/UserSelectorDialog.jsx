@@ -1,5 +1,6 @@
-import React, {useEffect, useMemo, useState} from "react"
+import React, {useEffect, useState} from "react"
 import {Search, X} from "lucide-react"
+import {useQuery} from '@tanstack/react-query';
 
 import {Button} from "@/components/ui/button"
 import {Checkbox} from "@/components/ui/checkbox"
@@ -14,12 +15,11 @@ import {
 import {Input} from "@/components/ui/input"
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar"
 import {Badge} from "@/components/ui/badge"
+import {AuthenticatedAxios} from "@/services/http/Axios";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import {REGULAR_ACTION} from "@/constants/app.constants";
 import {img, alt} from "@/utils/DisplayUtils";
 import {Skeleton} from "@/components/ui/skeleton";
-import {useStoreTeamDirectory} from "./hooks/useSupportQueue";
-import {useUserStore} from "@/store/useUserStore";
 
 const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds, confirmUsersSelection}) => {
     const [open, setOpen] = useState(isOpen);
@@ -27,12 +27,21 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
     const [selectedUsers, setSelectedUsers] = useState([]);
     const [errorMessage, setErrorMessage] = useState("");
     const [isButtonLoading, setIsButtonLoading] = useState(false);
-    const currentUserId = useUserStore((state) => state.user?.id);
 
-    const {teamDirectory: users, isLoading} = useStoreTeamDirectory({
+    const fetchUsers = async () => {
+        const response = await AuthenticatedAxios.get(`/users/search`, {
+            params: {
+                name: searchTerm.trim() || undefined,
+            }
+        });
+        return response.data?.data || [];
+    };
+
+    const {data: users = [], isLoading} = useQuery({
+        queryKey: ['groupSearchUsers', searchTerm],
+        queryFn: fetchUsers,
         enabled: open,
-        excludeUserId: currentUserId,
-    });
+    })
 
     useEffect(() => {
         if (!preSelecteedUserIds || preSelecteedUserIds.length == 0 || !users || users.length == 0) return;
@@ -62,14 +71,7 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
         return undefined;
     }, [isOpen]);
 
-    const filteredUsers = useMemo(() => {
-        const normalizedQuery = searchTerm.trim().toLowerCase();
-        return users.filter(
-            (user) =>
-                !avoidUserIds?.includes(user.id) &&
-                (!normalizedQuery || String(user.name || "").toLowerCase().includes(normalizedQuery))
-        );
-    }, [users, avoidUserIds, searchTerm]);
+    const filteredUsers = users?.filter((user) => !avoidUserIds?.includes(user.id));
 
     // Handle user selection
     const handleUserToggle = (user) => {
@@ -104,16 +106,13 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
             return;
         }
         setIsButtonLoading(true);
-        try {
-            const users = selectedUsers.map(user => ({
-                id: user.id,
-                name: user.name
-            }));
 
-            await confirmUsersSelection(users, (avoidUserIds?.length || 0) == 0 ? REGULAR_ACTION.CREATE : REGULAR_ACTION.UPDATE);
-        } finally {
-            setIsButtonLoading(false);
-        }
+        const users = selectedUsers.map(user => ({
+            id: user.id,
+            name: user.name
+        }));
+
+        confirmUsersSelection(users, (avoidUserIds?.length || 0) == 0 ? REGULAR_ACTION.CREATE : REGULAR_ACTION.UPDATE);
     }
 
     const handleCancel = () => {
@@ -129,8 +128,8 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
         <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent className="w-[calc(100%-2rem)] max-w-md max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Select Store Staff</DialogTitle>
-                    <DialogDescription>Search and select admins or delivery personnel for this staff group chat.</DialogDescription>
+                    <DialogTitle>Select Users</DialogTitle>
+                    <DialogDescription>Search and select users from the list below.</DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4">
@@ -139,7 +138,7 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                         <Search
                             className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
                         <Input
-                            placeholder="Search store team..."
+                            placeholder="Search users..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-10"
@@ -203,13 +202,8 @@ const UserSelectorDialog = ({isOpen, onClose, preSelecteedUserIds, avoidUserIds,
                                                     : "U"}
                                             </AvatarFallback>
                                         </Avatar>
-                                        <div className="flex-1 min-w-0 flex items-center gap-2">
+                                        <div className="flex-1 min-w-0">
                                             <p className="text-sm font-medium truncate">{user.name}</p>
-                                            {user.roleLabel && (
-                                                <Badge variant="outline" className="text-[10px] font-medium px-1.5 py-0 h-5 shrink-0">
-                                                    {user.roleLabel}
-                                                </Badge>
-                                            )}
                                         </div>
                                     </div>
                                 )

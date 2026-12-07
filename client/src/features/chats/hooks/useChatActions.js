@@ -104,7 +104,7 @@ export const useChatActions = (id, userId, updateChatOnMessage, onNewChat) => {
                     const targetChatId = sentMessage.chatId;
                     const currentChat = oldChats.find(c => c?.id == targetChatId);
                     if (!currentChat) {
-                        queryClient.invalidateQueries({queryKey: queryKeys.chats.all});
+                        queryClient.invalidateQueries(queryKeys.chats.all);
                         return oldChats;
                     }
                     const updatedChat = {
@@ -163,14 +163,12 @@ export const useChatActions = (id, userId, updateChatOnMessage, onNewChat) => {
             if (onSuccess && typeof onSuccess === 'function') {
                 onSuccess(res.data);
             }
-            return true;
         } catch (err) {
             const errorMsg = err.response?.data?.error?.global ||
                              err.response?.data?.message ||
                              err.message ||
                              'Failed to update group';
             toastify(TOAST_TYPE.ERROR, errorMsg);
-            return false;
         }
     }, [id]);
 

@@ -6,7 +6,6 @@ import com.example.ecom.common.enums.Permission;
 import com.example.ecom.user.user.model.Role;
 import com.example.ecom.common.utils.CacheConstants;
 import com.example.ecom.user.role.service.RoleService;
-import com.example.ecom.user.user.dto.InternalUserAccessResponse;
 import com.example.ecom.user.user.dto.UpdateUserRequest;
 import com.example.ecom.user.user.dto.UserResponse;
 import com.example.ecom.user.user.dto.UserSearchResponse;
@@ -69,8 +68,6 @@ public class UserService {
         return userRepository.findByRoleAndStatus(name, roleService.findByName(role), status, getValidPageable(pageable)).map(UserResponse::new);
     }
 
-    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
-            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     public List<UserSearchResponse> findAllByName(String name, CustomUserDetails userDetails) {
         return userRepository.findAllByNameAndStatus(name, UserStatus.ACTIVE, userDetails.getId(), getValidPageable(Pageable.unpaged()))
                 .stream()
@@ -88,39 +85,17 @@ public class UserService {
                 .toList();
     }
 
-    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
-            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue()," +
-            "T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue())")
-    @Transactional(readOnly = true)
-    public List<UserSearchResponse> findActiveAdmins() {
-        return userRepository.findActiveUsersWithPermissions(
-                        Set.of(Permission.ADMIN_ACCESS, Permission.SUPER_ADMIN_ACCESS))
-                .stream()
-                .map(UserSearchResponse::new)
-                .toList();
-    }
-
-    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
-            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue()," +
-            "T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue())")
-    @Transactional(readOnly = true)
-    public List<UserSearchResponse> findActiveDeliveryMen() {
-        return userRepository.findActiveUsersWithPermissions(Set.of(Permission.DELIVERY_MAN_ACCESS))
-                .stream()
-                .map(UserSearchResponse::new)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public InternalUserAccessResponse findUserAccessById(UUID id) {
-        User user = findByIdHelper(id);
-        return new InternalUserAccessResponse(
-                user.getId(),
-                user.getName(),
-                user.getImage(),
-                user.isEnabled(),
-                user.getPermissionValues()
+    public UserSearchResponse findSupportAgent(CustomUserDetails userDetails) {
+        List<User> agents = userRepository.findActiveUsersWithPermissions(
+                Set.of(com.example.ecom.common.enums.Permission.ADMIN_ACCESS,
+                        com.example.ecom.common.enums.Permission.SUPER_ADMIN_ACCESS)
         );
+        return agents.stream()
+                .filter(u -> userDetails == null || !u.getId().equals(userDetails.getId()))
+                .findFirst()
+                .or(() -> agents.stream().findFirst())
+                .map(UserSearchResponse::new)
+                .orElse(null);
     }
 
 

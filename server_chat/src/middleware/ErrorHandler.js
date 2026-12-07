@@ -40,10 +40,6 @@ const ErrorHandler = (err, req, res, next) => {
         return errorResponse(res, NOT_FOUND, err.status)
     }
 
-    if (err.status === 409) {
-        return errorResponse(res, err.message, err.status)
-    }
-
     if (err.status === 422) {
         return errorResponse(res, err.message, err.status)
     }

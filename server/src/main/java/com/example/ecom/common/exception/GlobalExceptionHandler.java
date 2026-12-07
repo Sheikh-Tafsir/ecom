@@ -15,7 +15,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import static com.example.ecom.common.utils.ResponseUtils.error;
@@ -49,12 +48,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<?> handleIllegalArgumentException(IllegalArgumentException ex) {
         log.error("Input values are invalid: {}", ex.getMessage());
         return error("Invalid input value", HttpStatusCode.valueOf(400));
-    }
-
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<?> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException ex) {
-        log.error("Parameter type mismatch for '{}': {}", ex.getName(), ex.getMessage());
-        return error("Invalid parameter value", HttpStatusCode.valueOf(400));
     }
 
     // 401
