@@ -48,12 +48,16 @@ class GlobalExceptionHandlerTest {
 
     @Test
     @DisplayName("MethodArgumentTypeMismatchException returns 400")
-    void handleMethodArgumentTypeMismatch_returns400() {
+    void handleMethodArgumentTypeMismatch_returns400() throws NoSuchMethodException {
+        org.springframework.core.MethodParameter methodParameter = new org.springframework.core.MethodParameter(
+                GlobalExceptionHandlerTest.class.getDeclaredMethod("sampleUuidEndpoint", java.util.UUID.class),
+                0
+        );
         MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
                 "not-a-uuid",
                 java.util.UUID.class,
                 "id",
-                null,
+                methodParameter,
                 new IllegalArgumentException("Invalid UUID string")
         );
 
@@ -61,6 +65,11 @@ class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatusCode.valueOf(400), response.getStatusCode());
         assertNotNull(response.getBody());
+    }
+
+    @SuppressWarnings("unused")
+    private void sampleUuidEndpoint(java.util.UUID id) {
+        // Fixture method for MethodParameter construction
     }
 
     // --- 401 ---
