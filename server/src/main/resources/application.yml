@@ -183,12 +183,13 @@ management:
   opentelemetry:
     resource-attributes:
       service.name: ecom-server
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACING_ENDPOINT}
   tracing:
     sampling:
       probability: ${TRACING_SAMPLING_PROBABILITY}
-  otlp:
-    tracing:
-      endpoint: ${OTLP_TRACING_ENDPOINT}
 
 springdoc:
   api-docs.path: /v3/api-docs

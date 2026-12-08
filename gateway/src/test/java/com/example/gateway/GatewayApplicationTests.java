@@ -23,7 +23,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
     "INTERNAL_SERVICE_KEY=test-internal-service-key-32-chars-long",
     "TRACING_SAMPLING_PROBABILITY=0.0",
     "OTLP_TRACING_ENDPOINT=http://localhost:4318/v1/traces",
-    "management.tracing.enabled=false"
+    "management.tracing.export.enabled=false"
 })
 class GatewayApplicationTests {
 

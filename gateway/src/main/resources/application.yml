@@ -132,12 +132,13 @@ management:
   opentelemetry:
     resource-attributes:
       service.name: ecom-gateway
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACING_ENDPOINT}
   tracing:
     sampling:
       probability: ${TRACING_SAMPLING_PROBABILITY}
-  otlp:
-    tracing:
-      endpoint: ${OTLP_TRACING_ENDPOINT}
 
 resilience4j:
   circuitbreaker:
