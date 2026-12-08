@@ -35,4 +35,18 @@ public enum UserStatus {
 
         throw new IllegalArgumentException("Invalid User Status: " + value);
     }
+
+    public boolean canTransitionTo(UserStatus target) {
+        if (target == null) {
+            return false;
+        }
+        return switch (this) {
+            case NOT_VERIFIED -> target == NOT_VERIFIED || target == BANNED || target == DELETED;
+            case ACTIVE -> target == ACTIVE || target == SUSPENDED || target == INACTIVE || target == BANNED || target == DELETED;
+            case SUSPENDED -> target == SUSPENDED || target == ACTIVE || target == INACTIVE || target == BANNED || target == DELETED;
+            case INACTIVE -> target == INACTIVE || target == ACTIVE || target == SUSPENDED || target == BANNED || target == DELETED;
+            case BANNED -> target == BANNED || target == ACTIVE;
+            case DELETED -> target == DELETED;
+        };
+    }
 }

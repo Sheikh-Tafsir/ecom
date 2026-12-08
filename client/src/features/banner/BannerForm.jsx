@@ -7,7 +7,6 @@ import {DialogFooter} from "@/components/ui/dialog";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import InputError from "@/components/common/InputError";
 import FormField from "@/components/common/FormField";
-import {cn} from "@/lib/utils";
 import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
 
 const BannerForm = ({register, control, errors, isPending, editingBanner, onSubmit, onCancel}) => {
@@ -15,45 +14,50 @@ const BannerForm = ({register, control, errors, isPending, editingBanner, onSubm
         <form onSubmit={onSubmit} className="space-y-4 pt-3">
             <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-            <FormField label="Banner Title" field="title" errors={errors} required labelClassName="text-xs font-medium text-slate-700">
+            <FormField label="Banner Title" field="title" errors={errors} required>
                 <Input
                     id="title"
+                    aria-invalid={Boolean(errors.title)}
                     {...register("title")}
-                    className={cn("h-10 rounded-lg border-slate-200", errors.title && "border-red-500")}
+                    className="h-10"
                 />
             </FormField>
 
-            <FormField label="Subtitle (Optional)" field="subtitle" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+            <FormField label="Subtitle (Optional)" field="subtitle" errors={errors}>
                 <Input
                     id="subtitle"
+                    aria-invalid={Boolean(errors.subtitle)}
                     {...register("subtitle")}
-                    className="h-10 rounded-lg border-slate-200"
+                    className="h-10"
                 />
             </FormField>
 
-            <FormField label="Image URL" field="imageUrl" errors={errors} required labelClassName="text-xs font-medium text-slate-700">
+            <FormField label="Image URL" field="imageUrl" errors={errors} required>
                 <Input
                     id="imageUrl"
+                    aria-invalid={Boolean(errors.imageUrl)}
                     {...register("imageUrl")}
-                    className={cn("h-10 rounded-lg border-slate-200", errors.imageUrl && "border-red-500")}
+                    className="h-10"
                 />
             </FormField>
 
-            <FormField label="Link URL (Optional)" field="linkUrl" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+            <FormField label="Link URL (Optional)" field="linkUrl" errors={errors}>
                 <Input
                     id="linkUrl"
+                    aria-invalid={Boolean(errors.linkUrl)}
                     {...register("linkUrl")}
-                    className={cn("h-10 rounded-lg border-slate-200", errors.linkUrl && "border-red-500")}
+                    className="h-10"
                 />
             </FormField>
 
             <div className="grid grid-cols-2 gap-4">
-                <FormField label="Display Order" field="displayOrder" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                <FormField label="Display Order" field="displayOrder" errors={errors}>
                     <Input
                         id="displayOrder"
                         type="number"
+                        aria-invalid={Boolean(errors.displayOrder)}
                         {...register("displayOrder")}
-                        className="h-10 rounded-lg border-slate-200"
+                        className="h-10"
                     />
                 </FormField>
 
@@ -63,29 +67,32 @@ const BannerForm = ({register, control, errors, isPending, editingBanner, onSubm
                         control={control}
                         render={({field}) => (
                             <Switch
+                                id="active"
                                 checked={field.value}
                                 onCheckedChange={field.onChange}
                             />
                         )}
                     />
-                    <Label className="text-sm font-medium text-slate-700">Active</Label>
+                    <Label htmlFor="active" className="text-xs font-medium text-slate-700">Active</Label>
                     <InputError errors={errors} field="active"/>
                 </div>
             </div>
 
-            <DialogFooter className="gap-2 pt-2">
+            <DialogFooter className="pt-2">
                 {onCancel && (
-                    <Button type="button" variant="outline" onClick={onCancel} className="rounded-lg font-medium">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isPending}
+                        onClick={onCancel}
+                    >
                         Cancel
                     </Button>
                 )}
                 {isPending ? (
-                    <ButtonLoading className="flex-1 bg-blue-600 rounded-lg"/>
+                    <ButtonLoading className="flex-1"/>
                 ) : (
-                    <Button
-                        type="submit"
-                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg"
-                    >
+                    <Button type="submit" className="flex-1">
                         {editingBanner ? "Save Changes" : "Create Banner"}
                     </Button>
                 )}

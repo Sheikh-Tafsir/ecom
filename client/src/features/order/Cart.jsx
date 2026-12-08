@@ -1,8 +1,11 @@
-import { Link, useLocation } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { Minus, Plus, Trash2, ShoppingBag, ArrowRight, ShieldCheck, LogIn } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { AlertAction } from "@/components/common/AlertAction"
+import { EmptyState } from "@/components/common/EmptyState"
 import ImageWithSkeleton from "@/components/common/ImageWithSkeleton"
+import { ALERT_TYPE } from "@/constants/app.constants"
 import { useUserStore } from '@/store/useUserStore';
 import { useCartStore } from "@/store/useCartStore"
 import { price, num } from "@/utils/DisplayUtils";
@@ -10,22 +13,24 @@ import { price, num } from "@/utils/DisplayUtils";
 export default function Cart() {
   const { user } = useUserStore();
   const location = useLocation();
+  const navigate = useNavigate();
   const { cart, removeFromCart, updateQuantity, clearCart, getCartTotal } = useCartStore();
   const cartTotal = getCartTotal();
 
   if (cart.length == 0) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center p-8 text-center bg-slate-50">
-        <div className="w-14 h-14 bg-white border border-slate-200 rounded-xl flex items-center justify-center shadow-sm mb-4">
-          <ShoppingBag className="h-6 w-6 text-slate-400" />
-        </div>
-        <h1 className="text-2xl font-semibold text-slate-900 mb-1.5 tracking-tight">Your cart is empty</h1>
-        <p className="text-sm text-slate-500 max-w-sm mb-6">Looks like you haven&apos;t added anything to your cart yet. Browse our catalog to get started.</p>
-        <Link to="/products">
-          <Button className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
-            Start Shopping
-          </Button>
-        </Link>
+      <div className="min-h-[70vh] flex items-center justify-center p-6 bg-slate-50">
+        <EmptyState
+          icon={ShoppingBag}
+          title="Your cart is empty"
+          description="Looks like you haven't added anything to your cart yet. Browse our catalog to get started."
+          className="max-w-md w-full py-12 px-6"
+          action={
+            <Button asChild className="h-10 px-6">
+              <Link to="/products">Start Shopping</Link>
+            </Button>
+          }
+        />
       </div>
     )
   }
@@ -38,14 +43,15 @@ export default function Cart() {
             <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Shopping Cart</h1>
             <p className="text-sm text-slate-500">You have <span className="text-slate-900 font-medium">{cart.length} {cart.length === 1 ? "item" : "items"}</span> in your cart</p>
           </div>
-          <Button 
-            variant="ghost" 
-            onClick={clearCart}
-            className="text-red-600 hover:text-red-700 hover:bg-red-50 font-medium text-sm w-fit rounded-lg"
-          >
-            <Trash2 className="h-4 w-4 mr-2" />
-            Clear Cart
-          </Button>
+          <AlertAction
+            type={ALERT_TYPE.DELETE}
+            title="Clear shopping cart?"
+            description="Remove all items currently in your cart?"
+            triggerLabel="Clear Cart"
+            confirmLabel="Clear Cart"
+            onConfirm={clearCart}
+            css="w-fit h-9 px-3.5 text-sm"
+          />
         </div>
 
         <div className="grid lg:grid-cols-12 gap-8 items-start">
@@ -102,14 +108,16 @@ export default function Cart() {
                         </Button>
                       </div>
 
-                      <button 
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon-sm"
                         aria-label={`Remove ${item.name} from cart`}
                         onClick={() => removeFromCart(item.productId)}
-                        className="text-slate-400 hover:text-red-500 transition-colors p-1.5"
+                        className="text-slate-400 hover:text-red-600 hover:bg-red-50"
                       >
                         <Trash2 className="h-4 w-4" />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -147,19 +155,23 @@ export default function Cart() {
               </div>
 
               {user?.id ? (
-                <Link to="/orders/create">
-                  <Button className="w-full h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm mb-3">
-                    Checkout Now
-                    <ArrowRight className="h-4 w-4 ml-1.5" />
-                  </Button>
-                </Link>
+                <Button
+                  type="button"
+                  onClick={() => navigate("/orders/create")}
+                  className="w-full h-10 mb-3"
+                >
+                  Checkout Now
+                  <ArrowRight className="h-4 w-4 ml-1.5" />
+                </Button>
               ) : (
-                <Link to="/auth/login" state={{ from: location }}>
-                  <Button className="w-full h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm mb-3">
-                    <LogIn className="h-4 w-4 mr-1.5" />
-                    Login to Checkout
-                  </Button>
-                </Link>
+                <Button
+                  type="button"
+                  onClick={() => navigate("/auth/login", { state: { from: location } })}
+                  className="w-full h-10 mb-3"
+                >
+                  <LogIn className="h-4 w-4 mr-1.5" />
+                  Login to Checkout
+                </Button>
               )}
               
               <div className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-500">

@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -199,6 +200,10 @@ class OrderServiceTest {
         Order order = new Order();
         order.setId(ORDER_ID);
         order.setUser(owner);
+        User existingCourier = new User();
+        existingCourier.setId(UUID.randomUUID());
+        existingCourier.setName("Assigned Courier");
+        order.setDeliveryMan(existingCourier);
         order.setStatus(com.example.ecom.order.enums.OrderStatus.ACCEPTED);
 
         UUID adminId = UUID.randomUUID();
@@ -230,7 +235,109 @@ class OrderServiceTest {
                 eq("/orders/" + ORDER_ID)
         );
         verify(mailEventPublisher).send(any(com.example.ecom.common.dto.MailMessageDto.class));
-        verify(orderDeliveryChatClient, never()).syncOrderDeliveryChat(any(), any(), any());
+        verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, existingCourier.getId(), adminId);
+    }
+
+    @Test
+    void updateStatus_toShippedWithoutCourier_throwsValidationException() {
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(new User());
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.ACCEPTED);
+
+        UUID adminId = UUID.randomUUID();
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                adminId, "admin@example.com", true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        assertThrows(jakarta.validation.ValidationException.class, () -> orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(com.example.ecom.order.enums.OrderStatus.SHIPPED, "No courier"),
+                adminDetails
+        ));
+    }
+
+    @Test
+    void updateStatus_toRefundedWhenUnpaid_throwsValidationException() {
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(new User());
+        order.setPaid(false);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.RETURNED);
+
+        UUID adminId = UUID.randomUUID();
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                adminId, "admin@example.com", true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        assertThrows(jakarta.validation.ValidationException.class, () -> orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(com.example.ecom.order.enums.OrderStatus.REFUNDED, "Refund"),
+                adminDetails
+        ));
+    }
+
+    @Test
+    void updateStatus_toCancelledByAdmin_throwsValidationException() {
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(new User());
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.PENDING);
+
+        CustomUserDetails adminDetails = new CustomUserDetails(
+                UUID.randomUUID(), "admin@example.com", true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.ADMIN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        assertThrows(jakarta.validation.ValidationException.class, () -> orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(com.example.ecom.order.enums.OrderStatus.CANCELLED, "Cancel"),
+                adminDetails
+        ));
+    }
+
+    @Test
+    void updateStatus_deliveryManOnUnassignedOrder_throwsAccessDenied() {
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setUser(new User());
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.SHIPPED);
+
+        CustomUserDetails deliveryDetails = new CustomUserDetails(
+                UUID.randomUUID(), "delivery@example.com", true,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(
+                        com.example.ecom.common.enums.Permission.DELIVERY_MAN_ACCESS.getValue()))
+        );
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> orderService.updateStatus(
+                ORDER_ID,
+                new com.example.ecom.order.dto.UpdateOrderStatusRequest(com.example.ecom.order.enums.OrderStatus.DELIVERED, "Delivered"),
+                deliveryDetails
+        ));
+    }
+
+    @Test
+    void acceptOrderForPrepayment_cancelledOrder_throwsValidationException() {
+        Order order = new Order();
+        order.setId(ORDER_ID);
+        order.setStatus(com.example.ecom.order.enums.OrderStatus.CANCELLED);
+
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+        assertThrows(jakarta.validation.ValidationException.class, () -> orderService.acceptOrderForPrepayment(ORDER_ID));
     }
 
     @Test
@@ -293,6 +400,10 @@ class OrderServiceTest {
         Order order = new Order();
         order.setId(ORDER_ID);
         order.setUser(owner);
+        User existingCourier = new User();
+        existingCourier.setId(UUID.randomUUID());
+        existingCourier.setName("Assigned Courier");
+        order.setDeliveryMan(existingCourier);
         order.setStatus(com.example.ecom.order.enums.OrderStatus.ACCEPTED);
 
         UUID adminId = UUID.randomUUID();
@@ -323,7 +434,7 @@ class OrderServiceTest {
 
         org.junit.jupiter.api.Assertions.assertEquals(courierId, response.getDeliveryManId());
         org.junit.jupiter.api.Assertions.assertEquals("David Courier", response.getDeliveryManName());
-        verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, null, adminId);
+        verify(orderDeliveryChatClient).syncOrderDeliveryChat(order, existingCourier.getId(), adminId);
     }
 
     @Test

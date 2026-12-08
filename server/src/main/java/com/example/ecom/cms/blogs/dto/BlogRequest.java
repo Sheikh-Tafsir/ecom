@@ -2,6 +2,7 @@ package com.example.ecom.cms.blogs.dto;
 
 import com.example.ecom.cms.blogs.enums.BlogPostStatus;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
@@ -17,7 +18,8 @@ public class BlogRequest {
 
     private String imageUrl;
 
-    private BlogPostStatus status;
+    @NotNull(message = "Blog status is required")
+    private BlogPostStatus status = BlogPostStatus.DRAFT;
 
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }

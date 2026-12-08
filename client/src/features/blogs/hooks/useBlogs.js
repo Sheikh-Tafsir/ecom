@@ -1,6 +1,6 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 
-import {AuthenticatedAxios, PublicAxios} from "@/services/http/Axios";
+import {AuthenticatedAxios} from "@/services/http/Axios";
 import {createListFetcher} from "@/services/api";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {TOAST_TYPE} from "@/constants/app.constants";
@@ -22,7 +22,7 @@ export const useBlogByTitle = (title) =>
         enabled: Boolean(title),
         queryKey: [...queryKeys.blogs.all, "detail", title],
         queryFn: async () => {
-            const response = await PublicAxios.get(`/blogs/${encodeURIComponent(title)}`);
+            const response = await AuthenticatedAxios.get(`/blogs/${encodeURIComponent(title)}`);
             return response.data.data;
         },
         retry: false,

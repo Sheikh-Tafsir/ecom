@@ -560,4 +560,58 @@ class ProductServiceTest {
 
         assertEquals(1, result.getTotalElements());
     }
+
+    @Test
+    @DisplayName("decreaseForOrder should throw ValidationException when product is STOCK_OUT or COMING_SOON")
+    void decreaseForOrder_nonAvailableStatus_throwsValidationException() {
+        product.setStatus(ProductStatus.COMING_SOON);
+
+        assertThrows(ValidationException.class, () -> productService.decreaseForOrder(product, 1));
+        verify(productRepository, never()).decreaseStockIfAvailable(any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("updateForStock should transition STOCK_OUT product to AVAILABLE when stock is added")
+    void updateForStock_stockOutProduct_setsStatusToAvailable() {
+        product.setStatus(ProductStatus.STOCK_OUT);
+        product.setQuantity(0);
+        CreateStockItemRequest itemRequest = new CreateStockItemRequest(PRODUCT_ID, 5, new BigDecimal("25.00"));
+        when(productRepository.findById(PRODUCT_ID)).thenReturn(Optional.of(product));
+        when(productRepository.save(any(Product.class))).thenReturn(product);
+
+        Product result = productService.updateForStock(itemRequest);
+
+        assertEquals(ProductStatus.AVAILABLE, result.getStatus());
+        assertEquals(5, result.getQuantity());
+    }
+
+    @Test
+    @DisplayName("create should reject DISCONTINUED initial status")
+    void create_discontinuedStatus_throwsValidationException() {
+        CreateProductRequest request = new CreateProductRequest();
+        request.setName("Discontinued Item");
+        request.setDescription("Cannot start discontinued");
+        request.setPrice(new BigDecimal("19.99"));
+        request.setCategoryIds(Set.of(CATEGORY_ID));
+        request.setImages(new HashSet<>());
+        request.setStatus(ProductStatus.DISCONTINUED);
+
+        assertThrows(ValidationException.class, () -> productService.create(request));
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("create should reject AVAILABLE status when initial stock is zero")
+    void create_availableZeroStock_throwsValidationException() {
+        CreateProductRequest request = new CreateProductRequest();
+        request.setName("Available Zero Stock Item");
+        request.setDescription("Cannot start available with zero stock");
+        request.setPrice(new BigDecimal("19.99"));
+        request.setCategoryIds(Set.of(CATEGORY_ID));
+        request.setImages(new HashSet<>());
+        request.setStatus(ProductStatus.AVAILABLE);
+
+        assertThrows(ValidationException.class, () -> productService.create(request));
+        verify(productRepository, never()).save(any());
+    }
 }

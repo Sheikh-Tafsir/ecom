@@ -83,6 +83,25 @@ class SaleResponseTest {
     }
 
     @Test
+    @DisplayName("Construction from Sale entity with product firstImage prefers formula value")
+    void constructor_fromEntityWithFirstImage_setsProductImage() {
+        Product product = new Product();
+        product.setId(UUID.fromString("01927d77-4dbf-7efa-5af2-071829304153"));
+        product.setName("Formula Product");
+        product.setFirstImage("https://cdn.example.com/first.jpg");
+
+        Sale sale = new Sale();
+        sale.setId(UUID.fromString("01927d77-4dbf-7efa-5af2-071829304154"));
+        sale.setProduct(product);
+        sale.setQuantity(2);
+        sale.setProfit(new BigDecimal("20.00"));
+
+        SaleResponse response = new SaleResponse(sale);
+
+        assertEquals("https://cdn.example.com/first.jpg", response.getProductImage());
+    }
+
+    @Test
     @DisplayName("No-args constructor creates empty response")
     void noArgsConstructor_createsEmpty() {
         SaleResponse response = new SaleResponse();

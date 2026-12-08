@@ -2,7 +2,7 @@ import {useEffect, useCallback, useState} from "react";
 import {useForm, Controller} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
-import {Filter, PackageOpen} from "lucide-react";
+import {Filter, PackageOpen, RotateCcw} from "lucide-react";
 
 import {
     Table,
@@ -30,7 +30,7 @@ import TableSkeleton from "@/components/common/TableSkeleton";
 import {hasPermission, isAdmin} from "@/utils/AuthUtils";
 import {formatDateAndTime} from "@/utils/DateUtils";
 import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
-import {FIRST_PAGE, getQueryString, ALL_SELECTED, getSelectValue} from "@/utils/PaginationUtils";
+import {FIRST_PAGE, ALL_SELECTED, getQueryString, getSelectValue} from "@/utils/PaginationUtils";
 import FormField from "@/components/common/FormField";
 import {
     Card,
@@ -41,14 +41,26 @@ import {
 } from "@/components/ui/card.jsx";
 import {Input} from "@/components/ui/input";
 import {Button} from "@/components/ui/button";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {AlertAction} from "@/components/common/AlertAction";
 import {APP_MODULE, ALERT_TYPE} from "@/constants/app.constants";
 import {PERMISSION} from "@/constants/auth.constants";
-import {ORDER_STATUS} from "@/constants/order.constants";
+import {getValidAdminOrderTransitions, ORDER_STATUS, ORDER_STATUS_VARIANT} from "@/constants/order.constants";
 import InputError from "@/components/common/InputError";
 import {useUserStore} from "@/store/useUserStore";
 import StatusBadge from "@/components/common/StatusBadge";
 import {ReportDialog} from "@/components/common/ReportDialog";
+import {UserAvatar} from "@/components/common/UserAvatar";
+import EmptyState from "@/components/common/EmptyState";
 import AssignCourierDialog from "./components/AssignCourierDialog";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
@@ -60,47 +72,6 @@ import {
     useOrderListMutations,
     useOrderListRealtime,
 } from "./hooks/useOrders";
-
-const ORDER_STATUS_VARIANT = {
-    [ORDER_STATUS.PENDING]: "amber",
-    [ORDER_STATUS.ACCEPTED]: "emerald",
-    [ORDER_STATUS.REJECTED]: "red",
-    [ORDER_STATUS.CANCELLED]: "slateDark",
-    [ORDER_STATUS.SHIPPED]: "indigo",
-    [ORDER_STATUS.DELIVERED]: "emeraldDark",
-    [ORDER_STATUS.LOST]: "orange",
-    [ORDER_STATUS.RETURNED]: "orange",
-    [ORDER_STATUS.REFUNDED]: "slate",
-    [ORDER_STATUS.COMPLETED]: "blue",
-};
-
-const ADMIN_TRANSITIONS = {
-    [ORDER_STATUS.PENDING]: [
-        {status: ORDER_STATUS.ACCEPTED, label: "Accept", className: "text-emerald-600 focus:text-emerald-600"},
-        {status: ORDER_STATUS.CANCELLED, label: "Cancel", className: "text-slate-600 focus:text-slate-600"},
-        {status: ORDER_STATUS.REJECTED, label: "Reject", className: "text-red-600 focus:text-red-600"},
-    ],
-    [ORDER_STATUS.ACCEPTED]: [
-        {status: ORDER_STATUS.SHIPPED, label: "Mark Shipped", className: "text-indigo-600 focus:text-indigo-600"},
-        {status: ORDER_STATUS.CANCELLED, label: "Cancel", className: "text-slate-600 focus:text-slate-600"},
-        {status: ORDER_STATUS.REJECTED, label: "Reject", className: "text-red-600 focus:text-red-600"},
-        {status: ORDER_STATUS.REFUNDED, label: "Mark Refunded", className: "text-amber-600 focus:text-amber-600"},
-    ],
-    [ORDER_STATUS.SHIPPED]: [
-        {status: ORDER_STATUS.DELIVERED, label: "Mark Delivered", className: "text-emerald-600 focus:text-emerald-600"},
-        {status: ORDER_STATUS.LOST, label: "Mark Lost", className: "text-orange-600 focus:text-orange-600"},
-        {status: ORDER_STATUS.RETURNED, label: "Mark Returned", className: "text-red-600 focus:text-red-600"},
-    ],
-    [ORDER_STATUS.DELIVERED]: [
-        {status: ORDER_STATUS.COMPLETED, label: "Complete", className: "text-blue-600 focus:text-blue-600"},
-    ],
-    [ORDER_STATUS.LOST]: [
-        {status: ORDER_STATUS.REFUNDED, label: "Mark Refunded", className: "text-amber-600 focus:text-amber-600"},
-    ],
-    [ORDER_STATUS.RETURNED]: [
-        {status: ORDER_STATUS.REFUNDED, label: "Mark Refunded", className: "text-amber-600 focus:text-amber-600"},
-    ],
-};
 
 const orderFilterSchema = z.object({
     productName: z.string().optional(),
@@ -159,6 +130,7 @@ const Orders = () => {
 
     const {changeStatusMutation, assignCourierMutation, cancelOrderMutation} = useOrderListMutations();
     const [courierDialog, setCourierDialog] = useState({open: false, order: null, mode: "ship"});
+    const [pendingStatusAction, setPendingStatusAction] = useState(null);
     useOrderListRealtime();
     const {productName, fromDate, toDate, status} = filters;
 
@@ -176,10 +148,10 @@ const Orders = () => {
             navigate(
                 getQueryString({
                     ...queryParams,
-                    productName: data.productName || undefined,
+                    productName: data.productName?.trim() || undefined,
                     fromDate: data.fromDate || undefined,
                     toDate: data.toDate || undefined,
-                    status: data.status || undefined,
+                    status: data.status || ALL_SELECTED,
                     page: FIRST_PAGE,
                 }),
                 {replace: true}
@@ -187,6 +159,28 @@ const Orders = () => {
         },
         [navigate, queryParams]
     );
+
+    const handleResetFilters = useCallback(() => {
+        reset({
+            productName: "",
+            fromDate: "",
+            toDate: "",
+            status: defaultStatus,
+        });
+        navigate(
+            getQueryString({
+                ...queryParams,
+                productName: undefined,
+                fromDate: undefined,
+                toDate: undefined,
+                status: defaultStatus,
+                page: FIRST_PAGE,
+            }),
+            {replace: true}
+        );
+    }, [defaultStatus, navigate, queryParams, reset]);
+
+    const hasCustomFilters = Boolean(productName || fromDate || toDate || (status && status !== defaultStatus));
 
     const isMutating = changeStatusMutation.isPending || assignCourierMutation.isPending || cancelOrderMutation.isPending;
     const showOrdersSkeleton = isOrdersPending || (isOrdersFetching && orders.length === 0);
@@ -266,7 +260,9 @@ const Orders = () => {
                                     labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <Input
+                                        id="productName"
                                         placeholder="Search by name..."
+                                        aria-invalid={Boolean(errors.productName)}
                                         className="h-10 rounded-lg border-slate-200"
                                         {...register("productName")}
                                     />
@@ -279,7 +275,9 @@ const Orders = () => {
                                     labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <Input
+                                        id="fromDate"
                                         type="date"
+                                        aria-invalid={Boolean(errors.fromDate)}
                                         className="h-10 rounded-lg border-slate-200"
                                         {...register("fromDate")}
                                     />
@@ -292,20 +290,33 @@ const Orders = () => {
                                     labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <Input
+                                        id="toDate"
                                         type="date"
+                                        aria-invalid={Boolean(errors.toDate)}
                                         className="h-10 rounded-lg border-slate-200"
                                         {...register("toDate")}
                                     />
                                 </FormField>
                             </CardContent>
 
-                            <CardFooter className="px-5 pb-5 pt-0">
+                            <CardFooter className="px-5 pb-5 pt-0 flex flex-col gap-2">
                                 <Button
                                     type="submit"
                                     className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
                                 >
                                     Apply Filters
                                 </Button>
+                                {hasCustomFilters && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleResetFilters}
+                                        className="w-full h-10 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5 mr-1.5"/>
+                                        Reset Filters
+                                    </Button>
+                                )}
                             </CardFooter>
                         </form>
                     </Card>
@@ -335,9 +346,7 @@ const Orders = () => {
                                             >
                                                 <TableCell className="px-5 py-3.5">
                                                     <div className="flex items-center gap-2.5">
-                                                        <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-700 shrink-0">
-                                                            {(item.userName || "U").slice(0, 1).toUpperCase()}
-                                                        </div>
+                                                        <UserAvatar name={item.userName} size="sm"/>
                                                         <span className="text-sm font-medium text-slate-900">{text(item.userName)}</span>
                                                     </div>
                                                 </TableCell>
@@ -358,9 +367,17 @@ const Orders = () => {
                                                         {item.status}
                                                     </StatusBadge>
                                                     {item.deliveryManName && (
-                                                        <span className="block text-[11px] text-slate-500 mt-1 truncate max-w-[140px] mx-auto">
-                                                            Courier: {item.deliveryManName}
-                                                        </span>
+                                                        <div className="inline-flex items-center justify-center gap-1.5 mt-1.5 max-w-[160px] mx-auto">
+                                                            <UserAvatar
+                                                                name={item.deliveryManName}
+                                                                image={item.deliveryManImage}
+                                                                size="xs"
+                                                                className="h-5 w-5 text-[9px]"
+                                                            />
+                                                            <span className="text-[11px] text-slate-600 font-medium truncate">
+                                                                {item.deliveryManName}
+                                                            </span>
+                                                        </div>
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="px-5 py-3.5 text-right">
@@ -375,8 +392,13 @@ const Orders = () => {
                                                             View
                                                         </Button>
 
-                                                        {userIsAdmin ? (
-                                                            ADMIN_TRANSITIONS[item.status]?.length > 0 && (
+                                                        {userIsAdmin ? (() => {
+                                                            const validTransitions = getValidAdminOrderTransitions(item);
+                                                            const canAssignCourier = [ORDER_STATUS.ACCEPTED, ORDER_STATUS.SHIPPED].includes(item.status);
+                                                            if (validTransitions.length === 0 && !canAssignCourier) {
+                                                                return null;
+                                                            }
+                                                            return (
                                                                 <DropdownMenu>
                                                                     <DropdownMenuTrigger asChild>
                                                                         <Button
@@ -390,13 +412,28 @@ const Orders = () => {
                                                                         </Button>
                                                                     </DropdownMenuTrigger>
                                                                     <DropdownMenuContent align="end" className="w-48">
-                                                                        {ADMIN_TRANSITIONS[item.status].map((action) => (
+                                                                        {canAssignCourier && !item.deliveryManId && (
+                                                                            <DropdownMenuItem
+                                                                                className="font-medium text-xs text-blue-600 focus:text-blue-600"
+                                                                                onClick={() => setCourierDialog({open: true, order: item, mode: "assign"})}
+                                                                            >
+                                                                                Assign Courier
+                                                                            </DropdownMenuItem>
+                                                                        )}
+                                                                        {validTransitions.map((action) => (
                                                                             <DropdownMenuItem
                                                                                 key={action.status}
-                                                                                className={cn("font-medium text-xs", action.className)}
+                                                                                className={cn("font-medium text-xs", action.menuClassName)}
                                                                                 onClick={() => {
-                                                                                    if (action.status === ORDER_STATUS.SHIPPED) {
-                                                                                        setCourierDialog({open: true, order: item, mode: "ship"});
+                                                                                    if (action.confirmDescription) {
+                                                                                        setPendingStatusAction({
+                                                                                            id: item.id,
+                                                                                            status: action.status,
+                                                                                            label: action.detailLabel || action.label,
+                                                                                            confirmTitle: action.confirmTitle,
+                                                                                            confirmDescription: action.confirmDescription,
+                                                                                            tone: action.tone,
+                                                                                        });
                                                                                         return;
                                                                                     }
                                                                                     changeStatusMutation.mutate({
@@ -408,59 +445,62 @@ const Orders = () => {
                                                                                 {action.label}
                                                                             </DropdownMenuItem>
                                                                         ))}
-                                                                        {[ORDER_STATUS.ACCEPTED, ORDER_STATUS.SHIPPED].includes(item.status) && (
+                                                                        {canAssignCourier && item.deliveryManId && (
                                                                             <DropdownMenuItem
                                                                                 className="font-medium text-xs text-blue-600 focus:text-blue-600"
                                                                                 onClick={() => setCourierDialog({open: true, order: item, mode: "assign"})}
                                                                             >
-                                                                                {item.deliveryManId ? "Reassign Courier" : "Assign Courier"}
+                                                                                Reassign Courier
                                                                             </DropdownMenuItem>
                                                                         )}
                                                                     </DropdownMenuContent>
                                                                 </DropdownMenu>
-                                                            )
-                                                        ) : isDeliveryOnly ? (
-                                                            item.status === ORDER_STATUS.SHIPPED && (
-                                                                <div className="flex gap-2">
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        disabled={isMutating}
-                                                                        className="h-8 px-3 rounded-lg font-medium text-xs text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                                                                        onClick={() =>
-                                                                            changeStatusMutation.mutate({
-                                                                                id: item.id,
-                                                                                status: ORDER_STATUS.DELIVERED,
-                                                                            })
-                                                                        }
-                                                                    >
-                                                                        Deliver
-                                                                    </Button>
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        disabled={isMutating}
-                                                                        className="h-8 px-3 rounded-lg font-medium text-xs text-orange-700 border-orange-200 hover:bg-orange-50"
-                                                                        onClick={() =>
-                                                                            changeStatusMutation.mutate({
-                                                                                id: item.id,
-                                                                                status: ORDER_STATUS.RETURNED,
-                                                                            })
-                                                                        }
-                                                                    >
-                                                                        Return
-                                                                    </Button>
-                                                                </div>
-                                                            )
+                                                            );
+                                                        })() : isDeliveryOnly && item.status === ORDER_STATUS.SHIPPED && String(item.deliveryManId || "") === String(user?.id || "") ? (
+                                                            <div className="flex gap-2">
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    disabled={isMutating}
+                                                                    className="h-8 px-3 rounded-lg font-medium text-xs text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                                                    onClick={() =>
+                                                                        changeStatusMutation.mutate({
+                                                                            id: item.id,
+                                                                            status: ORDER_STATUS.DELIVERED,
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    Deliver
+                                                                </Button>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    disabled={isMutating}
+                                                                    className="h-8 px-3 rounded-lg font-medium text-xs text-orange-700 border-orange-200 hover:bg-orange-50"
+                                                                    onClick={() =>
+                                                                        changeStatusMutation.mutate({
+                                                                            id: item.id,
+                                                                            status: ORDER_STATUS.RETURNED,
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    Return
+                                                                </Button>
+                                                            </div>
                                                         ) : (
-                                                            item.status === ORDER_STATUS.PENDING && (
+                                                            item.status === ORDER_STATUS.PENDING &&
+                                                            (!item.userId || String(item.userId) === String(user?.id)) && (
                                                                 <AlertAction
                                                                     onConfirm={() => cancelOrderMutation.mutate(item.id)}
                                                                     type={ALERT_TYPE.DELETE}
+                                                                    title="Cancel pending order?"
+                                                                    triggerLabel="Cancel"
+                                                                    confirmLabel="Cancel Order"
+                                                                    triggerVariant="outline"
                                                                     description="Cancel this pending order? Reserved items will be returned to inventory."
-                                                                    css="h-8 px-3 rounded-lg font-medium text-xs"
+                                                                    css="h-8 px-3 rounded-lg font-medium text-xs border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
                                                                 />
                                                             )
                                                         )}
@@ -471,13 +511,12 @@ const Orders = () => {
                                     ) : (
                                         <TableRow>
                                             <TableCell colSpan={7} className="py-16 text-center">
-                                                <div className="flex flex-col items-center gap-2">
-                                                    <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
-                                                        <PackageOpen className="w-5 h-5 text-slate-400"/>
-                                                    </div>
-                                                    <p className="text-sm font-medium text-slate-700">No orders found</p>
-                                                    <p className="text-xs text-slate-500">Try adjusting your filters</p>
-                                                </div>
+                                                <EmptyState
+                                                    variant="inline"
+                                                    icon={PackageOpen}
+                                                    title="No orders found"
+                                                    description="Try adjusting your filters"
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     )}
@@ -491,35 +530,75 @@ const Orders = () => {
             </div>
 
             {userIsAdmin && (
-                <AssignCourierDialog
-                    open={courierDialog.open}
-                    onOpenChange={(open) => setCourierDialog((prev) => ({...prev, open}))}
-                    order={courierDialog.order}
-                    mode={courierDialog.mode}
-                    isSubmitting={changeStatusMutation.isPending || assignCourierMutation.isPending}
-                    onConfirm={async ({deliveryManId, comment}) => {
-                        if (!courierDialog.order?.id) return;
-                        try {
-                            if (courierDialog.mode === "ship") {
-                                await changeStatusMutation.mutateAsync({
-                                    id: courierDialog.order.id,
-                                    status: ORDER_STATUS.SHIPPED,
-                                    deliveryManId,
-                                    comment,
-                                });
-                            } else {
-                                await assignCourierMutation.mutateAsync({
-                                    id: courierDialog.order.id,
-                                    deliveryManId,
-                                    comment,
-                                });
+                <>
+                    <AssignCourierDialog
+                        open={courierDialog.open}
+                        onOpenChange={(open) => setCourierDialog((prev) => ({...prev, open}))}
+                        order={courierDialog.order}
+                        mode={courierDialog.mode}
+                        isSubmitting={changeStatusMutation.isPending || assignCourierMutation.isPending}
+                        onConfirm={async ({deliveryManId, comment}) => {
+                            if (!courierDialog.order?.id) return;
+                            try {
+                                if (courierDialog.mode === "ship") {
+                                    await changeStatusMutation.mutateAsync({
+                                        id: courierDialog.order.id,
+                                        status: ORDER_STATUS.SHIPPED,
+                                        deliveryManId,
+                                        comment,
+                                    });
+                                } else {
+                                    await assignCourierMutation.mutateAsync({
+                                        id: courierDialog.order.id,
+                                        deliveryManId,
+                                        comment,
+                                    });
+                                }
+                                setCourierDialog({open: false, order: null, mode: "ship"});
+                            } catch {
+                                // Error toast handled by mutation onError
                             }
-                            setCourierDialog({open: false, order: null, mode: "ship"});
-                        } catch {
-                            // Error toast handled by mutation onError
-                        }
-                    }}
-                />
+                        }}
+                    />
+
+                    <AlertDialog
+                        open={Boolean(pendingStatusAction)}
+                        onOpenChange={(open) => {
+                            if (!open) setPendingStatusAction(null);
+                        }}
+                    >
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                    {pendingStatusAction?.confirmTitle || `${pendingStatusAction?.label}?`}
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    {pendingStatusAction?.confirmDescription}
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Keep Order</AlertDialogCancel>
+                                <AlertDialogAction
+                                    className={cn(
+                                        pendingStatusAction?.tone === "danger"
+                                            ? "bg-red-600 hover:bg-red-700 text-white"
+                                            : "bg-blue-600 hover:bg-blue-700 text-white"
+                                    )}
+                                    onClick={() => {
+                                        if (!pendingStatusAction) return;
+                                        changeStatusMutation.mutate({
+                                            id: pendingStatusAction.id,
+                                            status: pendingStatusAction.status,
+                                        });
+                                        setPendingStatusAction(null);
+                                    }}
+                                >
+                                    {pendingStatusAction?.label}
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </>
             )}
         </div>
     );

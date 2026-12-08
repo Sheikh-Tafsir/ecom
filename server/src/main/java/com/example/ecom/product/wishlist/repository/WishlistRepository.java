@@ -17,7 +17,7 @@ public interface WishlistRepository extends JpaRepository<Wishlist, UUID> {
     @EntityGraph(attributePaths = {"product", "product.categories"})
     List<Wishlist> findAllByUser_IdOrderByCreatedAtDesc(UUID userId);
 
-    @Query("SELECT w.product.id FROM Wishlist w WHERE w.user.id = :userId")
+    @Query("SELECT w.product.id FROM Wishlist w WHERE w.user.id = :userId AND w.product.deleted = false AND w.product.status <> com.example.ecom.product.product.enums.ProductStatus.DISCONTINUED")
     List<UUID> findProductIdsByUserId(@Param("userId") UUID userId);
 
     Optional<Wishlist> findByUser_IdAndProduct_Id(UUID userId, UUID productId);

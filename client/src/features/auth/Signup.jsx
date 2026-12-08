@@ -64,7 +64,7 @@ const Signup = () => {
     return (
         <div className="flex min-h-[calc(100vh-4rem)] bg-slate-50">
             <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-                <div className="w-full max-w-[460px]">
+                <div className="w-full max-w-[440px]">
                     <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
                         <form onSubmit={handleSubmit((data) => signupMutation.mutate(data))}>
                             <CardHeader>
@@ -82,15 +82,14 @@ const Signup = () => {
                                     field="name"
                                     errors={errors}
                                     required
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <Input
                                         id="name"
                                         type="text"
                                         placeholder="Jane Doe"
-                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        aria-invalid={Boolean(errors.name)}
+                                        className="h-10"
                                         {...register("name")}
-                                        required
                                     />
                                 </FormField>
 
@@ -99,15 +98,14 @@ const Signup = () => {
                                     field="email"
                                     errors={errors}
                                     required
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <Input
                                         id="email"
                                         type="email"
                                         placeholder="name@example.com"
-                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        aria-invalid={Boolean(errors.email)}
+                                        className="h-10"
                                         {...register("email")}
-                                        required
                                     />
                                 </FormField>
 
@@ -117,16 +115,15 @@ const Signup = () => {
                                     errors={errors}
                                     required
                                     helperText="8–15 characters"
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <div className="relative">
                                         <Input
                                             id="password"
                                             type={showPassword ? "text" : "password"}
                                             placeholder="••••••••"
-                                            className="h-10 rounded-lg border-slate-200 pr-10 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                            aria-invalid={Boolean(errors.password)}
+                                            className="h-10 pr-10"
                                             {...register("password")}
-                                            required
                                         />
                                         <Button
                                             type="button"
@@ -146,16 +143,15 @@ const Signup = () => {
                                     field="confirmPassword"
                                     errors={errors}
                                     required
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <div className="relative">
                                         <Input
                                             id="confirmPassword"
                                             type={showConfirmPassword ? "text" : "password"}
                                             placeholder="••••••••"
-                                            className="h-10 rounded-lg border-slate-200 pr-10 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                            aria-invalid={Boolean(errors.confirmPassword)}
+                                            className="h-10 pr-10"
                                             {...register("confirmPassword")}
-                                            required
                                         />
                                         <Button
                                             type="button"
@@ -173,12 +169,9 @@ const Signup = () => {
 
                             <CardFooter className="flex flex-col gap-3.5 pt-2">
                                 {signupMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-10 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="w-full h-10"/>
                                 ) : (
-                                    <Button
-                                        type="submit"
-                                        className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
-                                    >
+                                    <Button type="submit" className="w-full h-10">
                                         Create Account
                                     </Button>
                                 )}

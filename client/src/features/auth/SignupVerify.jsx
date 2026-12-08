@@ -59,7 +59,7 @@ const SignupVerify = () => {
                                 <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mb-2">
                                     <MailCheck className="w-5 h-5"/>
                                 </div>
-                                <CardTitle className="text-xl font-semibold text-slate-900">Verify Your Email</CardTitle>
+                                <CardTitle className="text-2xl font-semibold text-slate-900">Verify Your Email</CardTitle>
                                 <CardDescription className="text-sm text-slate-500">
                                     {email
                                         ? `Enter the 6-digit verification code sent to ${email}`
@@ -114,25 +114,25 @@ const SignupVerify = () => {
 
                             <CardFooter className="flex flex-col gap-3 pt-2">
                                 {verifySignupMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-10 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="w-full h-10"/>
                                 ) : (
                                     <Button
                                         type="submit"
                                         disabled={!email || resendSignupOtpMutation.isPending}
-                                        className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                        className="w-full h-10"
                                     >
                                         Verify &amp; Continue
                                     </Button>
                                 )}
 
                                 {resendSignupOtpMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-10 rounded-lg"/>
+                                    <ButtonLoading variant="outline" className="w-full h-10"/>
                                 ) : (
                                     <Button
                                         type="button"
                                         variant="outline"
                                         disabled={!email || verifySignupMutation.isPending}
-                                        className="w-full h-10 rounded-lg border-slate-200 text-slate-700 font-medium"
+                                        className="w-full h-10 border-slate-200 text-slate-700"
                                         onClick={() => resendSignupOtpMutation.mutate(email)}
                                     >
                                         Resend Verification Code

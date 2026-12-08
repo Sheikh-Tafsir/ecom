@@ -15,29 +15,29 @@ const FaqTable = ({faqs, handleEdit, deleteMutation}) => {
     return (
         <Table>
             <TableHeader>
-                <TableRow className="bg-slate-50 border-b border-slate-200">
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 w-20 text-center">Order</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">Question</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-right">Actions</TableHead>
+                <TableRow className="bg-slate-50 hover:bg-slate-50 transition-none border-b border-slate-200">
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 w-20 text-center">Order</TableHead>
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">Question</TableHead>
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-right">Actions</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {faqs?.map((faq) => (
                     <TableRow key={faq.id} className="hover:bg-slate-50 border-b border-slate-100 transition-colors">
-                        <TableCell className="px-6 py-4 text-center">
+                        <TableCell className="px-5 py-3.5 text-center">
                             <span className="text-sm text-slate-500">{faq.displayOrder}</span>
                         </TableCell>
-                        <TableCell className="px-6 py-4">
+                        <TableCell className="px-5 py-3.5">
                             <span className="font-medium text-slate-900">{faq.question}</span>
                         </TableCell>
-                        <TableCell className="px-6 py-4 text-right">
+                        <TableCell className="px-5 py-3.5 text-right">
                             <div className="flex justify-end gap-2">
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    size="icon"
+                                    size="icon-sm"
                                     aria-label={`Edit ${faq.question}`}
-                                    className="h-9 w-9 text-blue-600 hover:bg-blue-50"
+                                    className="border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
                                     onClick={() => handleEdit(faq)}
                                 >
                                     <Pencil className="w-4 h-4"/>

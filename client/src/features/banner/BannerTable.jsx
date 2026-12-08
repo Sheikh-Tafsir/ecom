@@ -18,18 +18,18 @@ const BannerTable = ({banners, handleEdit, deleteMutation}) => {
     return (
         <Table>
             <TableHeader>
-                <TableRow className="bg-slate-50 border-b border-slate-200">
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">Preview</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">Title &amp; Subtitle</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-center">Order</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-center">Status</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-right">Actions</TableHead>
+                <TableRow className="bg-slate-50 hover:bg-slate-50 transition-none border-b border-slate-200">
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">Preview</TableHead>
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">Title &amp; Subtitle</TableHead>
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-center">Order</TableHead>
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-center">Status</TableHead>
+                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-right">Actions</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
                 {banners?.map((banner) => (
                     <TableRow key={banner.id} className="hover:bg-slate-50 border-b border-slate-100 transition-colors">
-                        <TableCell className="px-6 py-4">
+                        <TableCell className="px-5 py-3.5">
                             <ImageWithSkeleton
                                 src={banner.imageUrl}
                                 alt={alt(banner.title, "Banner preview")}
@@ -39,28 +39,28 @@ const BannerTable = ({banners, handleEdit, deleteMutation}) => {
                                 loading="lazy"
                             />
                         </TableCell>
-                        <TableCell className="px-6 py-4">
+                        <TableCell className="px-5 py-3.5">
                             <div className="flex flex-col">
                                 <span className="font-medium text-slate-900">{text(banner.title, "Untitled")}</span>
                                 <span className="text-xs text-slate-500 line-clamp-1">{banner?.subtitle}</span>
                             </div>
                         </TableCell>
-                        <TableCell className="px-6 py-4 text-center">
+                        <TableCell className="px-5 py-3.5 text-center">
                             <span className="text-sm text-slate-500">{banner.displayOrder}</span>
                         </TableCell>
-                        <TableCell className="px-6 py-4 text-center">
+                        <TableCell className="px-5 py-3.5 text-center">
                             <StatusBadge variant={banner.active ? "emerald" : "slate"}>
                                 {banner.active ? "Active" : "Inactive"}
                             </StatusBadge>
                         </TableCell>
-                        <TableCell className="px-6 py-4 text-right">
+                        <TableCell className="px-5 py-3.5 text-right">
                             <div className="flex justify-end gap-2">
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    size="icon"
+                                    size="icon-sm"
                                     aria-label={`Edit ${banner.title}`}
-                                    className="h-9 w-9 text-blue-600 hover:bg-blue-50"
+                                    className="border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
                                     onClick={() => handleEdit(banner)}
                                 >
                                     <Pencil className="w-4 h-4"/>

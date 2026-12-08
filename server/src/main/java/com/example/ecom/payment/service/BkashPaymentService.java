@@ -24,6 +24,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 import com.example.ecom.common.dto.CustomUserDetails;
 import com.example.ecom.order.enums.OrderStatus;
+import com.example.ecom.order.enums.PaymentMethod;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
@@ -71,6 +72,14 @@ public class BkashPaymentService implements PaymentService {
 
         if (order.isCancelledOrRejected()) {
             throw new ValidationException("Cannot pay for cancelled or rejected order");
+        }
+
+        if (order.getPaymentMethod() != PaymentMethod.BKASH) {
+            throw new ValidationException("Order does not use bKash payment");
+        }
+
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.ACCEPTED) {
+            throw new ValidationException("Cannot initiate payment for order in status: " + order.getStatus().getValue());
         }
 
         for (OrderItem item : order.getItems()) {
@@ -145,7 +154,7 @@ public class BkashPaymentService implements PaymentService {
                 payment.setTransactionId(result.getTrxID());
                 payment.setMerchantInvoiceNumber(result.getMerchantInvoiceNumber());
                 payment.setStatus(PaymentStatus.COMPLETED);
-            } else {
+            } else if (payment.getStatus() != PaymentStatus.COMPLETED && payment.getStatus() != PaymentStatus.REFUNDED) {
                 payment.setStatus(PaymentStatus.FAILED);
             }
             paymentRepository.save(payment);
@@ -232,14 +241,48 @@ public class BkashPaymentService implements PaymentService {
      * Refund a payment
      */
     @Override
+    @Transactional
     public JsonNode refundPayment(String paymentID, String trxID, String amount, String reason) {
+        if (paymentID == null || paymentID.isBlank() || trxID == null || trxID.isBlank()) {
+            throw new ValidationException("Payment ID and Transaction ID are required for refund");
+        }
+
+        BigDecimal refundAmount;
+        try {
+            refundAmount = new BigDecimal(amount);
+        } catch (Exception e) {
+            throw new ValidationException("Invalid refund amount");
+        }
+        if (refundAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ValidationException("Refund amount must be positive");
+        }
+
+        Payment payment = paymentRepository.findByPaymentIntentId(paymentID)
+                .orElseThrow(() -> new EntityNotFoundException("Payment not found with paymentID: " + paymentID));
+
+        if (!trxID.equals(payment.getTransactionId())) {
+            throw new ValidationException("Transaction ID does not match payment record");
+        }
+        if (payment.getStatus() != PaymentStatus.COMPLETED) {
+            throw new ValidationException("Only completed payments can be refunded");
+        }
+        if (refundAmount.compareTo(payment.getAmount()) > 0) {
+            throw new ValidationException("Refund amount cannot exceed original payment amount");
+        }
+
+        Order order = orderRepository.findById(payment.getOrderId())
+                .orElseThrow(() -> new EntityNotFoundException("Order not found for payment: " + payment.getOrderId()));
+        if (order.getStatus() == OrderStatus.REFUNDED) {
+            throw new ValidationException("Order is already refunded");
+        }
+
         HttpHeaders headers = authHeaders();
 
         Map<String, String> body = Map.of(
                 "paymentID", paymentID,
                 "trxID", trxID,
-                "amount", amount,
-                "reason", reason,
+                "amount", refundAmount.setScale(2, RoundingMode.HALF_UP).toString(),
+                "reason", reason != null && !reason.isBlank() ? reason : "Customer request",
                 "sku", "refund"
         );
 
@@ -252,7 +295,15 @@ public class BkashPaymentService implements PaymentService {
                 .block();
 
         try {
-            return objectMapper.readTree(responseBody);
+            JsonNode result = objectMapper.readTree(responseBody);
+            if (!"0000".equals(result.path("statusCode").asString())) {
+                throw new RuntimeException("bKash refund failed: " + result.path("statusMessage").asString());
+            }
+            payment.setStatus(PaymentStatus.REFUNDED);
+            paymentRepository.save(payment);
+            return result;
+        } catch (RuntimeException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException("Failed to refund payment", e);
         }

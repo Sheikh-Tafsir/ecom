@@ -20,12 +20,14 @@ const ImageInput = ({
                         existingImage,
                         onExistingImageChange,
                         onImageChange,
+                        errors,
                         error,
                         setError,
                         label = "Image",
                         isRequired = false,
                         disabled = true
                     }) => {
+    const resolvedErrors = errors || error;
 
     const inputRef = useRef(null);
 
@@ -74,18 +76,20 @@ const ImageInput = ({
 
     return (
         <div className="space-y-2">
-            {!image && !existingImage ?
-                isRequired?
-                <StaredLabel label={label}/>
-                : <Label htmlFor="image">{label}</Label>
-                : <></>
-
-            }
+            {isRequired ? (
+                <StaredLabel label={label} field={disabled ? undefined : "image"}/>
+            ) : (
+                <Label htmlFor={disabled ? undefined : "image"} className="text-xs font-medium text-slate-700 block">
+                    {label}
+                </Label>
+            )}
 
             <Input
+                id="image"
                 ref={inputRef}
                 type="file"
                 accept="image/*"
+                disabled={disabled}
                 className="hidden"
                 onChange={handleChange}
             />
@@ -93,7 +97,7 @@ const ImageInput = ({
                 <Button
                     type="button"
                     variant="outline"
-                    className="w-full"
+                    className="w-full h-10 rounded-lg border-slate-200"
                     onClick={() => inputRef.current?.click()}
                 >
                     Upload Image
@@ -104,7 +108,7 @@ const ImageInput = ({
                     <img
                         src={DOMPurify.sanitize(existingImage)}
                         alt=""
-                        className="w-[120px] h-[120px] object-cover rounded-md border"
+                        className="w-[120px] h-[120px] object-cover rounded-lg border border-slate-200"
                     />
 
                     {!disabled &&
@@ -128,7 +132,7 @@ const ImageInput = ({
                         <img
                             src={image.previewUrl}
                             alt=""
-                            className="w-[120px] h-[120px] object-cover rounded-md border"
+                            className="w-[120px] h-[120px] object-cover rounded-lg border border-slate-200"
                         />
 
                         <Button
@@ -145,7 +149,7 @@ const ImageInput = ({
                     </p>
                 </div>}
 
-            <InputError errors={error} field="image"/>
+            <InputError errors={resolvedErrors} field="image"/>
         </div>
     );
 };

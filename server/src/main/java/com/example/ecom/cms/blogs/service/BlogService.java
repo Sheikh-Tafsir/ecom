@@ -50,7 +50,7 @@ public class BlogService {
 
         boolean isAdmin = hasPermission(List.of(ADMIN_ACCESS.getValue(), SUPER_ADMIN_ACCESS.getValue()), userDetails);
 
-        if (post.getStatus() == BlogPostStatus.DRAFT && !isAdmin) {
+        if (post.getStatus() != BlogPostStatus.PUBLISHED && !isAdmin) {
             throw new EntityNotFoundException(messageService.get("error.entity.not.found", "BlogPost", title));
         }
 
@@ -102,15 +102,21 @@ public class BlogService {
     }
 
     private void updatePostFromRequest(Blogs post, BlogRequest request) {
+        BlogPostStatus targetStatus = request.getStatus() != null ? request.getStatus() : BlogPostStatus.DRAFT;
+
         post.setTitle(request.getTitle());
         post.setContent(request.getContent());
         post.setAuthor(request.getAuthor());
         post.setImageUrl(request.getImageUrl());
-        
-        if (post.getStatus() != request.getStatus() && request.getStatus() == BlogPostStatus.PUBLISHED) {
-            post.setPublishedAt(java.time.Instant.now());
+
+        if (targetStatus == BlogPostStatus.PUBLISHED) {
+            if (post.getStatus() != BlogPostStatus.PUBLISHED || post.getPublishedAt() == null) {
+                post.setPublishedAt(java.time.Instant.now());
+            }
+        } else {
+            post.setPublishedAt(null);
         }
 
-        post.setStatus(request.getStatus());
+        post.setStatus(targetStatus);
     }
 }

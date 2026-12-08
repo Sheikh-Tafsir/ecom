@@ -13,6 +13,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
+import {ButtonLoading} from "@/components/common/ButtonLoading";
 import StatusBadge from "@/components/common/StatusBadge";
 import {ORDER_STATUS} from "@/constants/order.constants";
 import {price, text} from "@/utils/DisplayUtils";
@@ -34,9 +35,11 @@ const OrderAdminPaymentCard = ({
     const canRefundBkash =
         Boolean(paymentSummary.paymentIntentId) &&
         Boolean(paymentSummary.transactionId) &&
-        orderStatus !== ORDER_STATUS.REFUNDED;
+        paymentSummary.status === "Completed" &&
+        [ORDER_STATUS.ACCEPTED, ORDER_STATUS.LOST, ORDER_STATUS.RETURNED].includes(orderStatus);
 
     const handleConfirmRefund = () => {
+        if (refundMutation.isPending) return;
         refundMutation.mutate(refundReason, {
             onSuccess: () => setIsRefundOpen(false),
         });
@@ -48,7 +51,7 @@ const OrderAdminPaymentCard = ({
                 <span className="text-xs font-semibold text-slate-700">
                     bKash Record
                 </span>
-                <StatusBadge variant={paymentSummary.status === "COMPLETED" ? "emerald" : "amber"}>
+                <StatusBadge variant={paymentSummary.status === "Completed" ? "emerald" : "amber"}>
                     {paymentSummary.status}
                 </StatusBadge>
             </div>
@@ -86,35 +89,50 @@ const OrderAdminPaymentCard = ({
                                 Refund
                             </Button>
                         </DialogTrigger>
-                        <DialogContent className="sm:max-w-[420px]">
+                        <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[420px] max-h-[90vh] overflow-y-auto">
                             <DialogHeader>
                                 <DialogTitle>Refund bKash Payment</DialogTitle>
                                 <DialogDescription>
                                     Refund {price(paymentSummary.amount)} for TrxID {paymentSummary.transactionId}.
                                 </DialogDescription>
                             </DialogHeader>
-                            <div className="space-y-3 py-2">
-                                <Label htmlFor="refund-reason">Reason</Label>
-                                <Input
-                                    id="refund-reason"
-                                    value={refundReason}
-                                    onChange={(e) => setRefundReason(e.target.value)}
-                                    placeholder="Customer request"
-                                />
-                            </div>
-                            <DialogFooter>
-                                <Button type="button" variant="outline" onClick={() => setIsRefundOpen(false)}>
-                                    Cancel
-                                </Button>
-                                <Button
-                                    type="button"
-                                    disabled={refundMutation.isPending}
-                                    className="bg-red-600 hover:bg-red-700"
-                                    onClick={handleConfirmRefund}
-                                >
-                                    {refundMutation.isPending ? "Refunding..." : "Confirm Refund"}
-                                </Button>
-                            </DialogFooter>
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    handleConfirmRefund();
+                                }}
+                                className="space-y-4"
+                            >
+                                <div className="space-y-1.5 pt-1">
+                                    <Label htmlFor="refund-reason" className="text-xs font-medium text-slate-700">
+                                        Reason
+                                    </Label>
+                                    <Input
+                                        id="refund-reason"
+                                        value={refundReason}
+                                        onChange={(e) => setRefundReason(e.target.value)}
+                                        placeholder="Customer request"
+                                        className="h-10"
+                                    />
+                                </div>
+                                <DialogFooter className="pt-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={refundMutation.isPending}
+                                        onClick={() => setIsRefundOpen(false)}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    {refundMutation.isPending ? (
+                                        <ButtonLoading variant="destructive" label="Refunding..."/>
+                                    ) : (
+                                        <Button type="submit" variant="destructive">
+                                            Confirm Refund
+                                        </Button>
+                                    )}
+                                </DialogFooter>
+                            </form>
                         </DialogContent>
                     </Dialog>
                 )}

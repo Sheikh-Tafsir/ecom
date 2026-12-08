@@ -16,6 +16,7 @@ import {AuthenticatedAxios} from "@/services/http/Axios";
 import {toastify} from "@/common/toastify.js";
 import InputError from "./InputError";
 import FormField from "./FormField";
+import {ButtonLoading} from "./ButtonLoading";
 import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
 import {useForm} from "react-hook-form";
 import {z} from "zod";
@@ -130,46 +131,62 @@ export function ReportDialog({module = APP_MODULE.USER, trigger}) {
         }}>
             <DialogTrigger asChild>
                 {trigger || (
-                    <Button variant="outline" size="sm" className="gap-2">
+                    <Button type="button" variant="outline" className="h-10 rounded-lg border-slate-200 bg-white hover:bg-slate-50 gap-2">
                         <Download className="h-4 w-4"/>
                         Generate Report
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                    <DialogTitle>Generate {module} Report</DialogTitle>
-                    <DialogDescription>
-                        Select the date range for the report.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                    <InputError errors={errors} field={GLOBAL_ERROR}/>
+            <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[425px] max-h-[90vh] overflow-y-auto">
+                <form onSubmit={handleSubmit(handleDownload)}>
+                    <DialogHeader>
+                        <DialogTitle>Generate {module} Report</DialogTitle>
+                        <DialogDescription>
+                            Select the date range for the report.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                    <FormField label="From Date" field="fromDate" errors={errors} className="grid gap-2">
-                        <Input
-                            id="fromDate"
-                            type="date"
-                            {...register("fromDate", {
-                                valueAsDate: true,
-                            })}
-                        />
-                    </FormField>
-                    <FormField label="To Date" field="toDate" errors={errors} className="grid gap-2">
-                        <Input
-                            id="toDate"
-                            type="date"
-                            {...register("toDate", {
-                                valueAsDate: true,
-                            })}
-                        />
-                    </FormField>
-                </div>
-                <DialogFooter>
-                    <Button onClick={handleSubmit(handleDownload)} disabled={isSubmitting}>
-                        {isSubmitting ? "Generating..." : "Download CSV"}
-                    </Button>
-                </DialogFooter>
+                        <FormField label="From Date" field="fromDate" errors={errors}>
+                            <Input
+                                id="fromDate"
+                                type="date"
+                                aria-invalid={Boolean(errors.fromDate)}
+                                {...register("fromDate", {
+                                    valueAsDate: true,
+                                })}
+                            />
+                        </FormField>
+                        <FormField label="To Date" field="toDate" errors={errors}>
+                            <Input
+                                id="toDate"
+                                type="date"
+                                aria-invalid={Boolean(errors.toDate)}
+                                {...register("toDate", {
+                                    valueAsDate: true,
+                                })}
+                            />
+                        </FormField>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isSubmitting}
+                            onClick={() => setOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        {isSubmitting ? (
+                            <ButtonLoading label="Generating..."/>
+                        ) : (
+                            <Button type="submit">
+                                Download CSV
+                            </Button>
+                        )}
+                    </DialogFooter>
+                </form>
             </DialogContent>
         </Dialog>
     );

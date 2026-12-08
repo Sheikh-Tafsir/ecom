@@ -91,22 +91,21 @@ const Login = () => {
                                     field="email"
                                     errors={errors}
                                     required
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <Input
                                         id="email"
                                         type="email"
                                         placeholder="name@example.com"
-                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        aria-invalid={Boolean(errors.email)}
+                                        className="h-10"
                                         {...register("email")}
-                                        required
                                     />
                                 </FormField>
 
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between">
                                         <Label htmlFor="password" className="text-xs font-medium text-slate-700">
-                                            Password
+                                            Password <span className="text-red-500 ml-0.5">*</span>
                                         </Label>
                                         <Link to="/auth/forget-password" className="text-xs font-medium text-blue-600 hover:text-blue-700">
                                             Forgot password?
@@ -117,9 +116,9 @@ const Login = () => {
                                             id="password"
                                             type={showPassword ? "text" : "password"}
                                             placeholder="••••••••"
-                                            className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 pr-10"
+                                            aria-invalid={Boolean(errors.password)}
+                                            className="h-10 pr-10"
                                             {...register("password")}
-                                            required
                                         />
                                         <Button
                                             type="button"
@@ -138,11 +137,11 @@ const Login = () => {
 
                             <CardFooter className="flex flex-col gap-3.5 pt-2">
                                 {isSubmitting ? (
-                                    <ButtonLoading className="w-full h-10 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="w-full h-10"/>
                                 ) : (
                                     <Button
                                         type="submit"
-                                        className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                        className="w-full h-10"
                                         disabled={isSubmitting}
                                     >
                                         Sign In

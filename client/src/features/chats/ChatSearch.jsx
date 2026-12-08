@@ -9,7 +9,7 @@ import {
     CommandItem,
     CommandList,
 } from "@/components/ui/command"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {UserAvatar} from "@/components/common/UserAvatar"
 
 const ChatSearch = ({
     setSearchedUser,
@@ -77,10 +77,12 @@ const ChatSearch = ({
                                             }}
                                             className="flex items-center gap-3 p-2.5 mx-1 my-1 rounded-lg cursor-pointer hover:bg-slate-50 aria-selected:bg-blue-50 transition-colors"
                                         >
-                                            <Avatar className="h-9 w-9 shrink-0 border border-slate-200">
-                                                <AvatarImage src={user.image} alt={user.name} />
-                                                <AvatarFallback className="bg-slate-100 text-slate-600 text-xs">{user.name?.slice(0, 1)}</AvatarFallback>
-                                            </Avatar>
+                                            <UserAvatar
+                                                name={user.name}
+                                                image={user.image}
+                                                size="md"
+                                                className="h-9 w-9"
+                                            />
                                             <div className="flex flex-col min-w-0 flex-1">
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-sm font-medium text-slate-900 truncate">{user.name}</span>

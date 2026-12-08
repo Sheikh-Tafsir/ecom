@@ -116,18 +116,18 @@ const SupportInboxList = ({
                                                         #{String(chat.orderId).slice(0, 8)}
                                                     </Badge>
                                                 )}
-                                                {chat.assignedToUser ? (
+                                                {chat.status === 'closed' ? (
+                                                    <Badge className="text-[10px] px-1.5 py-0 h-5 bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-100">
+                                                        Closed
+                                                    </Badge>
+                                                ) : chat.assignedToUser ? (
                                                     <Badge className="text-[10px] px-1.5 py-0 h-5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-50">
                                                         <UserCheck className="w-2.5 h-2.5 mr-1"/>
                                                         {chat.assignedToUser.name}
                                                     </Badge>
-                                                ) : chat.status === 'open' ? (
+                                                ) : (
                                                     <Badge className="text-[10px] px-1.5 py-0 h-5 bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-50">
                                                         Unassigned
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge className="text-[10px] px-1.5 py-0 h-5 bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-100">
-                                                        Closed
                                                     </Badge>
                                                 )}
                                             </div>

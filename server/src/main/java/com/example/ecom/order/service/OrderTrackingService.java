@@ -172,8 +172,8 @@ public class OrderTrackingService {
         }
 
         boolean isAdmin = hasPermission(List.of(ADMIN_ACCESS.getValue(), SUPER_ADMIN_ACCESS.getValue()), userDetails);
-        if (!isAdmin && order.getDeliveryMan() != null && !order.getDeliveryMan().getId().equals(userDetails.getId())) {
-            throw new AccessDeniedException("Order is assigned to another delivery partner");
+        if (!isAdmin && (order.getDeliveryMan() == null || !order.getDeliveryMan().getId().equals(userDetails.getId()))) {
+            throw new AccessDeniedException("Order is not assigned to your delivery account");
         }
 
         String courierName = userRepository.findById(userDetails.getId())

@@ -33,7 +33,7 @@
 
     /* --primary: 222.2 47.4% 11.2%;  */
     --primary-foreground: 210 40% 98%;
-    --primary: 220 60% 50%;
+    --primary: 221.2 83.2% 53.3%;
 
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -41,7 +41,7 @@
     --accent: 210 40% 96.1%;
     --accent-foreground: 222.2 47.4% 11.2%;
 
-    --destructive: 0 100% 50%;
+    --destructive: 0 72.2% 50.6%;
     --destructive-foreground: 210 40% 98%;
 
     --ring: 215 20.2% 65.1%;

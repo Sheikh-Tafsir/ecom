@@ -43,7 +43,7 @@ const Homepage = () => {
                             </p>
                             <Button
                                 type="button"
-                                className="h-11 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm"
+                                className="h-10 px-6"
                                 onClick={() => navigate("/products")}
                             >
                                 Shop Now

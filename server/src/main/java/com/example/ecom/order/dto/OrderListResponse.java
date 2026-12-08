@@ -20,6 +20,7 @@ public class OrderListResponse {
     private String userName;
     private UUID deliveryManId;
     private String deliveryManName;
+    private String deliveryManImage;
     private BigDecimal totalPrice;
     private OrderStatus status;
     private PaymentMethod paymentMethod;
@@ -36,6 +37,7 @@ public class OrderListResponse {
         if (order.getDeliveryMan() != null) {
             deliveryManId = order.getDeliveryMan().getId();
             deliveryManName = order.getDeliveryMan().getName();
+            deliveryManImage = order.getDeliveryMan().getImage();
         }
         totalPrice = order.getTotalPrice();
         status = order.getStatus();

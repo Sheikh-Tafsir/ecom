@@ -1339,6 +1339,7 @@ const reassignSupportChat = async (chatId, assigneeId, adminUser, token = null) 
     const t = await sequelize.transaction();
     let previousAssigneeId = null;
     let createdBy = null;
+    let unchangedAssignee = false;
 
     try {
         const chat = await Chat.findByPk(chatId, {
@@ -1351,52 +1352,62 @@ const reassignSupportChat = async (chatId, assigneeId, adminUser, token = null) 
         if (chat.status !== CHAT_STATUS.OPEN) {
             throw new RuntimeError(409, 'Cannot reassign a closed support conversation.');
         }
+        if (!chat.assignedTo) {
+            throw new RuntimeError(409, 'Claim this support conversation before reassigning.');
+        }
 
         previousAssigneeId = chat.assignedTo;
         createdBy = chat.createdBy;
 
-        if (
-            previousAssigneeId &&
-            String(previousAssigneeId) !== String(assigneeId) &&
-            String(previousAssigneeId) !== String(createdBy)
-        ) {
-            await ChatParticipant.destroy({
-                where: { chatId, userId: previousAssigneeId },
+        if (String(previousAssigneeId) === String(assigneeId)) {
+            unchangedAssignee = true;
+        } else {
+            if (
+                previousAssigneeId &&
+                String(previousAssigneeId) !== String(createdBy)
+            ) {
+                await ChatParticipant.destroy({
+                    where: { chatId, userId: previousAssigneeId },
+                    transaction: t,
+                });
+            }
+
+            const [assigneeParticipant] = await ChatParticipant.findOrCreate({
+                where: { chatId, userId: assigneeId },
+                defaults: {
+                    id: generateUuidV7(),
+                    chatId,
+                    userId: assigneeId,
+                    role: CHAT_MEMBER_TYPE.ADMIN,
+                },
                 transaction: t,
             });
-        }
 
-        const [assigneeParticipant] = await ChatParticipant.findOrCreate({
-            where: { chatId, userId: assigneeId },
-            defaults: {
-                id: generateUuidV7(),
+            if (assigneeParticipant.role !== CHAT_MEMBER_TYPE.ADMIN) {
+                await assigneeParticipant.update({ role: CHAT_MEMBER_TYPE.ADMIN }, { transaction: t });
+            }
+
+            await chat.update({ assignedTo: assigneeId }, { transaction: t });
+            await appendConversationEvent(
                 chatId,
-                userId: assigneeId,
-                role: CHAT_MEMBER_TYPE.ADMIN,
-            },
-            transaction: t,
-        });
-
-        if (assigneeParticipant.role !== CHAT_MEMBER_TYPE.ADMIN) {
-            await assigneeParticipant.update({ role: CHAT_MEMBER_TYPE.ADMIN }, { transaction: t });
+                CONVERSATION_EVENT_TYPE.SUPPORT_REASSIGNED,
+                {
+                    actorId: adminUser.id,
+                    targetId: assigneeId,
+                    metadata: { from: previousAssigneeId, to: assigneeId },
+                },
+                t
+            );
         }
-
-        await chat.update({ assignedTo: assigneeId }, { transaction: t });
-        await appendConversationEvent(
-            chatId,
-            CONVERSATION_EVENT_TYPE.SUPPORT_REASSIGNED,
-            {
-                actorId: adminUser.id,
-                targetId: assigneeId,
-                metadata: { from: previousAssigneeId, to: assigneeId },
-            },
-            t
-        );
 
         await t.commit();
     } catch (err) {
         await t.rollback();
         throw err;
+    }
+
+    if (unchangedAssignee) {
+        return await findDetailsChatById(chatId, {}, adminUser.id, token, adminUser);
     }
 
     if (
@@ -1447,22 +1458,24 @@ const closeSupportChat = async (chatId, actorUser, token = null) => {
         participantIds = participants.map((p) => p.userId);
         if (chat.createdBy) participantIds.push(chat.createdBy);
 
-        if (chat.status !== CHAT_STATUS.CLOSED) {
-            await chat.update(
-                {
-                    status: CHAT_STATUS.CLOSED,
-                    closedAt: new Date(),
-                    closedBy: actorUser.id,
-                },
-                { transaction: t }
-            );
-            await appendConversationEvent(
-                chatId,
-                CONVERSATION_EVENT_TYPE.SUPPORT_CLOSED,
-                { actorId: actorUser.id },
-                t
-            );
+        if (chat.status === CHAT_STATUS.CLOSED) {
+            throw new RuntimeError(409, 'Support conversation is already closed.');
         }
+
+        await chat.update(
+            {
+                status: CHAT_STATUS.CLOSED,
+                closedAt: new Date(),
+                closedBy: actorUser.id,
+            },
+            { transaction: t }
+        );
+        await appendConversationEvent(
+            chatId,
+            CONVERSATION_EVENT_TYPE.SUPPORT_CLOSED,
+            { actorId: actorUser.id },
+            t
+        );
 
         await t.commit();
     } catch (err) {
@@ -1502,44 +1515,72 @@ const reopenSupportChat = async (chatId, adminUser, token = null) => {
             throw new RuntimeError(404, 'Support conversation not found.');
         }
 
-        assignedTo = chat.assignedTo || adminUser.id;
+        if (chat.status === CHAT_STATUS.OPEN) {
+            throw new RuntimeError(409, 'Support conversation is already open.');
+        }
 
-        if (chat.status !== CHAT_STATUS.OPEN) {
+        let assigneeCandidate = chat.assignedTo;
+        if (assigneeCandidate && String(assigneeCandidate) !== String(adminUser.id)) {
             try {
-                await chat.update(
-                    {
-                        status: CHAT_STATUS.OPEN,
-                        closedAt: null,
-                        closedBy: null,
-                        assignedTo,
-                    },
-                    { transaction: t }
-                );
-            } catch (err) {
-                if (isUniqueConstraintError(err)) {
-                    throw new RuntimeError(409, 'Customer already has an active open support conversation.');
+                const prevAccess = await MainServerClient.fetchUserAccess(assigneeCandidate);
+                const prevPerms = Array.isArray(prevAccess?.permissions) ? prevAccess.permissions : [];
+                const prevStillAdmin =
+                    Boolean(prevAccess?.active) &&
+                    (prevPerms.includes(Permission.ADMIN_ACCESS) || prevPerms.includes(Permission.SUPER_ADMIN_ACCESS));
+                if (!prevStillAdmin) {
+                    assigneeCandidate = adminUser.id;
                 }
-                throw err;
+            } catch {
+                assigneeCandidate = adminUser.id;
             }
+        }
+        assignedTo = assigneeCandidate || adminUser.id;
 
-            await ChatParticipant.findOrCreate({
-                where: { chatId, userId: assignedTo },
-                defaults: {
-                    id: generateUuidV7(),
-                    chatId,
-                    userId: assignedTo,
-                    role: CHAT_MEMBER_TYPE.ADMIN,
-                },
+        if (
+            chat.assignedTo &&
+            String(chat.assignedTo) !== String(assignedTo) &&
+            String(chat.assignedTo) !== String(chat.createdBy)
+        ) {
+            await ChatParticipant.destroy({
+                where: { chatId, userId: chat.assignedTo },
                 transaction: t,
             });
-
-            await appendConversationEvent(
-                chatId,
-                CONVERSATION_EVENT_TYPE.SUPPORT_REOPENED,
-                { actorId: adminUser.id, targetId: assignedTo },
-                t
-            );
         }
+
+        try {
+            await chat.update(
+                {
+                    status: CHAT_STATUS.OPEN,
+                    closedAt: null,
+                    closedBy: null,
+                    assignedTo,
+                },
+                { transaction: t }
+            );
+        } catch (err) {
+            if (isUniqueConstraintError(err)) {
+                throw new RuntimeError(409, 'Customer already has an active open support conversation.');
+            }
+            throw err;
+        }
+
+        await ChatParticipant.findOrCreate({
+            where: { chatId, userId: assignedTo },
+            defaults: {
+                id: generateUuidV7(),
+                chatId,
+                userId: assignedTo,
+                role: CHAT_MEMBER_TYPE.ADMIN,
+            },
+            transaction: t,
+        });
+
+        await appendConversationEvent(
+            chatId,
+            CONVERSATION_EVENT_TYPE.SUPPORT_REOPENED,
+            { actorId: adminUser.id, targetId: assignedTo },
+            t
+        );
 
         const participants = await findChatParticipantsByChatId(chatId, t);
         participantIds = participants.map((p) => p.userId);
@@ -1657,6 +1698,24 @@ const reconcileExistingDeliveryChatInTx = async (
     const finalAssignedTo = deliveryManId || chat.assignedTo;
 
     const existingParticipants = await findChatParticipantsByChatId(chat.id, tx);
+    if (chat.status === CHAT_STATUS.CLOSED) {
+        if (closed && !chat.closedBy && actorId) {
+            await chat.update({ closedBy: actorId }, { transaction: tx });
+        }
+        const notifyUserIds = [
+            ownerId,
+            chat.assignedTo,
+            ...existingParticipants.map((p) => p.userId),
+        ].filter(Boolean);
+        return {
+            revokedUserIds: [],
+            notifyUserIds: Array.from(new Set(notifyUserIds.map(String))),
+            finalStatus: CHAT_STATUS.CLOSED,
+            finalAssignedTo: chat.assignedTo,
+            systemMessages: [],
+        };
+    }
+
     const keepIds = new Set([ownerId, finalAssignedTo].filter(Boolean).map(String));
 
     const revokedUserIds = existingParticipants

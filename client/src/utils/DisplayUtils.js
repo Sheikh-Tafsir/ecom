@@ -106,3 +106,19 @@ export const alt = (value, fallback = "Image") =>
  */
 export const str = (value) =>
     value != null ? String(value) : "";
+
+/**
+ * Extract uppercase initials from a user or courier name for avatar fallbacks.
+ * @param {*} name
+ * @param {string} fallback
+ * @returns {string}
+ */
+export const getUserInitials = (name, fallback = "U") => {
+    const cleaned = typeof name === "string" ? name.trim() : "";
+    if (!cleaned) return fallback;
+    const parts = cleaned.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) {
+        return parts[0].slice(0, 1).toUpperCase();
+    }
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};

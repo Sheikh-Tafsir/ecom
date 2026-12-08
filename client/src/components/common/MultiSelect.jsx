@@ -35,11 +35,12 @@ export function MultiSelect({
     <Popover open={open} onOpenChange={setOpen} {...props}>
       <PopoverTrigger asChild>
         <Button
+          type="button"
           variant="outline"
           role="combobox"
           aria-expanded={open}
           className={cn(
-            "w-full justify-between h-auto min-h-10",
+            "w-full justify-between h-auto min-h-10 rounded-lg border-slate-200",
             className
           )}
           onClick={() => setOpen(!open)}

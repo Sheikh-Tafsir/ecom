@@ -4,7 +4,7 @@ import {Link, useNavigate} from "react-router-dom"
 import {Star, ShoppingCart, Trash2, Heart} from "lucide-react"
 import {Card, CardContent, CardFooter} from "@/components/ui/card"
 import {Button} from "@/components/ui/button"
-import {Badge} from "@/components/ui/badge"
+import StatusBadge from "@/components/common/StatusBadge"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import {useCartStore} from "@/store/useCartStore"
 import {PERMISSION} from "@/constants/auth.constants";
+import {PRODUCT_STATUS} from "@/constants/product.constants";
 import {TOAST_TYPE} from "@/constants/app.constants";
 import {hasPermission} from "@/utils/AuthUtils";
 import {toastify} from "@/common/toastify.js"
@@ -30,7 +31,7 @@ import ImageWithSkeleton from "@/components/common/ImageWithSkeleton"
 
 const ProductCard = ({product}) => {
     const {user} = useUserStore();
-    const {addToCart} = useCartStore();
+    const {cart, addToCart} = useCartStore();
     const navigate = useNavigate();
     const {isWishlisted, toggleWishlist} = useWishlistToggle();
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -39,9 +40,20 @@ const ProductCard = ({product}) => {
         onSuccess: () => setIsDeleteDialogOpen(false),
     });
 
+    const isPurchasable =
+        Boolean(product) &&
+        product.quantity > 0 &&
+        (!product.status || product.status === PRODUCT_STATUS.AVAILABLE);
+    const inCartQty = cart.find((item) => item.productId === product?.id)?.quantity || 0;
+    const canAddMore = isPurchasable && inCartQty < product.quantity;
+
     const handleAddToCart = (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (!canAddMore) {
+            toastify(TOAST_TYPE.ERROR, isPurchasable ? "Stock limit reached in cart" : "Product is not available for purchase");
+            return;
+        }
         const response = addToCart(product, 1);
         toastify(TOAST_TYPE.SUCCESS, response ? "Added to cart" : "Item increased")
     }
@@ -85,39 +97,44 @@ const ProductCard = ({product}) => {
 
                     <div
                         className="absolute top-3 right-3 flex flex-col gap-1.5 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
-                        {product.quantity > 0 ? (
-                            <button
+                        {isPurchasable ? (
+                            <Button
                                 type="button"
+                                variant="outline"
+                                size="icon-sm"
                                 aria-label="Add to cart"
+                                disabled={!canAddMore}
                                 onClick={handleAddToCart}
-                                className="w-9 h-9 rounded-lg bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-colors"
+                                className="bg-white border-slate-200 shadow-sm text-slate-700 hover:bg-blue-600 hover:text-white hover:border-blue-600"
                             >
                                 <ShoppingCart className="h-4 w-4"/>
-                            </button>
+                            </Button>
                         ) : (
                             <div
                                 className="w-9 h-9 rounded-lg bg-slate-800/80 flex items-center justify-center text-white">
                                 <ShoppingCart className="h-4 w-4 opacity-60"/>
                             </div>
                         )}
-                        <button
+                        <Button
                             type="button"
+                            variant="outline"
+                            size="icon-sm"
                             aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
                             onClick={handleToggleWishlist}
                             className={cn(
-                                "w-9 h-9 rounded-lg bg-white border border-slate-200 shadow-sm flex items-center justify-center transition-colors",
-                                wishlisted ? "text-red-500" : "text-slate-500 hover:text-red-500"
+                                "bg-white border-slate-200 shadow-sm",
+                                wishlisted ? "text-red-500 hover:text-red-600 hover:bg-red-50" : "text-slate-500 hover:text-red-500 hover:bg-slate-50"
                             )}>
                             <Heart className={cn("h-4 w-4", wishlisted && "fill-current")}/>
-                        </button>
+                        </Button>
                     </div>
 
-                    {product.quantity <= 0 && (
+                    {!isPurchasable && (
                         <div
                             className="absolute inset-0 bg-slate-900/40 flex items-center justify-center">
                             <span
                                 className="px-3 py-1 rounded-md bg-white text-red-700 text-xs font-medium shadow-sm">
-                                Out of Stock
+                                {product.status && product.status !== PRODUCT_STATUS.AVAILABLE ? product.status : "Out of Stock"}
                             </span>
                         </div>
                     )}
@@ -144,10 +161,9 @@ const ProductCard = ({product}) => {
 
                         <div className="flex flex-wrap justify-end gap-1 max-w-[50%] min-w-0">
                             {product.categories?.slice(0, 1).map((category) => (
-                                <Badge key={category}
-                                       className="bg-slate-100 text-slate-700 hover:bg-slate-200 border-none px-2 py-0.5 rounded-md text-xs font-normal truncate max-w-full">
+                                <StatusBadge key={category} variant="slate" className="font-normal truncate max-w-full">
                                     {category}
-                                </Badge>
+                                </StatusBadge>
                             ))}
                         </div>
                     </div>
@@ -159,7 +175,8 @@ const ProductCard = ({product}) => {
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="flex-1 h-9 rounded-lg font-medium text-xs border-slate-200 hover:bg-slate-50"
+                                size="sm"
+                                className="flex-1 text-xs border-slate-200 hover:bg-slate-50"
                                 onClick={navigateToEdit}
                             >
                                 Edit
@@ -167,8 +184,9 @@ const ProductCard = ({product}) => {
                             <Button
                                 type="button"
                                 variant="outline"
+                                size="icon-sm"
                                 aria-label="Delete product"
-                                className="h-9 w-9 rounded-lg p-0 border-slate-200 text-red-600 hover:bg-red-50"
+                                className="border-slate-200 text-red-600 hover:bg-red-50"
                                 onClick={openDeleteDialog}
                             >
                                 <Trash2 className="h-4 w-4"/>
@@ -177,17 +195,17 @@ const ProductCard = ({product}) => {
                     ) : (
                         <Button
                             type="button"
+                            size="sm"
                             onClick={handleAddToCart}
-                            disabled={product.quantity <= 0}
-                            className={cn(
-                                "w-full h-9 rounded-lg font-medium text-sm transition-colors",
-                                product.quantity > 0
-                                    ? "bg-blue-600 hover:bg-blue-700 text-white"
-                                    : "bg-slate-100 text-slate-400 cursor-not-allowed"
-                            )}
+                            disabled={!canAddMore}
+                            className="w-full"
                         >
                             <ShoppingCart className="h-4 w-4 mr-2"/>
-                            Add to Cart
+                            {!isPurchasable
+                                ? (product.status && product.status !== PRODUCT_STATUS.AVAILABLE ? product.status : "Out of Stock")
+                                : canAddMore
+                                    ? "Add to Cart"
+                                    : "Max in Cart"}
                         </Button>
                     )}
                 </CardFooter>

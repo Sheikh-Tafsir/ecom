@@ -10,6 +10,7 @@ import {
     AlertTriangle,
     GitBranch,
     Plus,
+    RotateCcw,
 } from "lucide-react";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
@@ -32,8 +33,10 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {formatDate} from "@/utils/DateUtils";
 import {CURRENCY_SYMBOL, text, num, price} from "@/utils/DisplayUtils";
 import {GLOBAL_ERROR, handleErrors} from "@/utils/ErrorUtils";
-import {FIRST_PAGE, getQueryString} from "@/utils/PaginationUtils";
+import {FIRST_PAGE} from "@/utils/PaginationUtils";
 import {cn} from "@/lib/utils";
+import {toastify} from "@/common/toastify.js";
+import {TOAST_TYPE} from "@/constants/app.constants";
 
 import FormField from "@/components/common/FormField";
 import {
@@ -55,15 +58,42 @@ import {
 } from "@/components/ui/chart";
 
 import {ReportDialog} from "@/components/common/ReportDialog";
+import EmptyState from "@/components/common/EmptyState";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
 import {fetchSales, useSaleAnalytics} from "./hooks/useSales";
+
+const getLocalTodayString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
 
 const saleFilterSchema = z.object({
     productName: z.string().optional(),
     fromDate: z.string().optional(),
     toDate: z.string().optional(),
-});
+}).refine(
+    (data) => !data.fromDate || data.fromDate <= getLocalTodayString(),
+    {
+        message: "From Date cannot be in the future",
+        path: ["fromDate"],
+    }
+).refine(
+    (data) => !data.toDate || data.toDate <= getLocalTodayString(),
+    {
+        message: "To Date cannot be in the future",
+        path: ["toDate"],
+    }
+).refine(
+    (data) => !data.fromDate || !data.toDate || data.fromDate <= data.toDate,
+    {
+        message: "From Date cannot be after To Date",
+        path: ["toDate"],
+    }
+);
 
 const FUNNEL_BADGE_VARIANT = {
     Pending: "amber",
@@ -95,6 +125,7 @@ export default function Sales() {
         handleSubmit,
         reset,
         setError,
+        clearErrors,
         formState: {errors},
     } = useForm({
         resolver: zodResolver(saleFilterSchema),
@@ -109,9 +140,8 @@ export default function Sales() {
         items: sales,
         totalPages,
         filters,
-        queryParams,
-        query: {isPending: isLedgerPending, isFetching: isLedgerFetching},
-        navigate,
+        query: {isPending: isLedgerPending, isFetching: isLedgerFetching, isError: isLedgerError},
+        updateQuery,
     } = useListPage({
         queryKey: (f) => queryKeys.sales.list(f),
         queryFn: fetchSales,
@@ -130,6 +160,8 @@ export default function Sales() {
         data: analytics,
         isPending: isAnalyticsPending,
         isFetching: isAnalyticsFetching,
+        isError: isAnalyticsError,
+        error: analyticsError,
     } = useSaleAnalytics({productName, fromDate, toDate});
 
     useEffect(() => {
@@ -140,21 +172,43 @@ export default function Sales() {
         });
     }, [productName, fromDate, toDate, reset]);
 
+    useEffect(() => {
+        if (isAnalyticsError) {
+            if (!isLedgerError) {
+                toastify(TOAST_TYPE.ERROR, "Failed to load sales analytics");
+                handleErrors(analyticsError, setError);
+            }
+        } else if (!isLedgerError) {
+            clearErrors(GLOBAL_ERROR);
+        }
+    }, [isAnalyticsError, analyticsError, isLedgerError, setError, clearErrors]);
+
     const handleFilter = useCallback(
         (data) => {
-            navigate(
-                getQueryString({
-                    ...queryParams,
-                    productName: data.productName || undefined,
-                    fromDate: data.fromDate || undefined,
-                    toDate: data.toDate || undefined,
-                    page: FIRST_PAGE,
-                }),
-                {replace: true}
-            );
+            clearErrors(GLOBAL_ERROR);
+            updateQuery({
+                productName: data.productName?.trim() || "",
+                fromDate: data.fromDate || "",
+                toDate: data.toDate || "",
+                page: FIRST_PAGE,
+            });
         },
-        [navigate, queryParams]
+        [updateQuery, clearErrors]
     );
+
+    const handleResetFilters = useCallback(() => {
+        clearErrors();
+        reset({productName: "", fromDate: "", toDate: ""});
+        updateQuery({
+            productName: "",
+            fromDate: "",
+            toDate: "",
+            page: FIRST_PAGE,
+        });
+    }, [clearErrors, reset, updateQuery]);
+
+    const hasActiveFilters = Boolean(productName || fromDate || toDate);
+    const maxDate = getLocalTodayString();
 
     const totalRevenue = Number(analytics?.totalRevenue || 0);
     const totalProfit = Number(analytics?.totalProfit || 0);
@@ -271,53 +325,69 @@ export default function Sales() {
                 {/* Main Content Grid */}
                 <div className="grid lg:grid-cols-12 gap-6 items-start">
                     {/* Filter Sidebar */}
-                    <Card className="lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-24">
+                    <Card className="lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-20">
                         <form onSubmit={handleSubmit(handleFilter)}>
-                            <CardHeader className="bg-slate-50 border-b border-slate-200 px-6 py-4">
-                                <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2.5">
-                                    <div className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
-                                        <Filter className="w-4 h-4"/>
-                                    </div>
-                                    Narrow Results
+                            <CardHeader className="bg-white border-b border-slate-200 px-5 py-4">
+                                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                    <Filter className="w-4 h-4 text-slate-500"/>
+                                    Filter Sales
                                 </CardTitle>
                             </CardHeader>
 
-                            <CardContent className="space-y-5 p-6">
+                            <CardContent className="space-y-4 p-5">
                                 <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                                 <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
+                                        id="productName"
                                         placeholder="Search by product..."
-                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        aria-invalid={Boolean(errors.productName)}
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("productName")}
                                     />
                                 </FormField>
 
                                 <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
+                                        id="fromDate"
                                         type="date"
-                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        max={maxDate}
+                                        aria-invalid={Boolean(errors.fromDate)}
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("fromDate")}
                                     />
                                 </FormField>
 
                                 <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
+                                        id="toDate"
                                         type="date"
-                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        max={maxDate}
+                                        aria-invalid={Boolean(errors.toDate)}
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("toDate")}
                                     />
                                 </FormField>
                             </CardContent>
 
-                            <CardFooter className="px-6 pb-6 pt-0">
+                            <CardFooter className="px-5 pb-5 pt-0 flex flex-col gap-2">
                                 <Button
                                     type="submit"
                                     className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
                                 >
                                     Apply Filters
-                                    <TrendingUp className="w-4 h-4 ml-2"/>
                                 </Button>
+                                {hasActiveFilters && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleResetFilters}
+                                        className="w-full h-10 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5 mr-1.5"/>
+                                        Reset Filters
+                                    </Button>
+                                )}
                             </CardFooter>
                         </form>
                     </Card>
@@ -576,93 +646,88 @@ export default function Sales() {
 
                         {/* Detailed Sales Table */}
                         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                                 <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2.5">
                                     <Package className="w-5 h-5 text-blue-600"/>
                                     Transaction Ledger
                                 </h2>
                             </div>
-                            <div className="overflow-x-auto">
-                                <Table className="bg-white">
-                                    <TableHeader>
-                                        <TableRow className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50 transition-none">
-                                            <TableHead className="text-xs font-medium text-slate-600 px-6 py-3.5">
-                                                Product
-                                            </TableHead>
-                                            <TableHead className="text-xs font-medium text-slate-600 px-6 py-3.5 text-center">
-                                                Volume
-                                            </TableHead>
-                                            <TableHead className="text-xs font-medium text-slate-600 px-6 py-3.5 text-center">
-                                                Profitability
-                                            </TableHead>
-                                            <TableHead className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">
-                                                Timestamp
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
+                            <Table className="bg-white">
+                                <TableHeader>
+                                    <TableRow className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50 transition-none">
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5">
+                                            Product
+                                        </TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-center">
+                                            Volume
+                                        </TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-center">
+                                            Profitability
+                                        </TableHead>
+                                        <TableHead className="text-xs font-medium text-slate-600 px-5 py-3.5 text-right">
+                                            Timestamp
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
 
-                                    <TableBody className={cn(isLedgerFetching && sales.length > 0 && "opacity-60 transition-opacity")}>
-                                        {showLedgerSkeleton ? (
-                                            <TableSkeleton columns={4} rows={6} cellClassName="px-6 py-4"/>
-                                        ) : sales && sales.length > 0 ? (
-                                            sales.map((item) => (
-                                                <TableRow
-                                                    key={item.id}
-                                                    className="group hover:bg-slate-50 border-b border-slate-100 transition-colors"
-                                                >
-                                                    <TableCell className="px-6 py-4">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center">
-                                                                <TrendingUp className="w-4 h-4 text-blue-600"/>
-                                                            </div>
-                                                            <span className="font-medium text-slate-900 group-hover:text-blue-700 transition-colors">
-                                                                {text(item.productName)}
-                                                            </span>
+                                <TableBody className={cn(isLedgerFetching && sales.length > 0 && "opacity-60 transition-opacity")}>
+                                    {showLedgerSkeleton ? (
+                                        <TableSkeleton columns={4} rows={6} cellClassName="px-5 py-3.5"/>
+                                    ) : sales && sales.length > 0 ? (
+                                        sales.map((item) => (
+                                            <TableRow
+                                                key={item.id}
+                                                className="group hover:bg-slate-50 border-b border-slate-100 transition-colors"
+                                            >
+                                                <TableCell className="px-5 py-3.5">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center">
+                                                            <TrendingUp className="w-4 h-4 text-blue-600"/>
                                                         </div>
-                                                    </TableCell>
-                                                    <TableCell className="px-6 py-4 text-center">
-                                                        <span className="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
-                                                            {num(item.quantity)} units
+                                                        <span className="font-medium text-slate-900 group-hover:text-blue-700 transition-colors">
+                                                            {text(item.productName)}
                                                         </span>
-                                                    </TableCell>
-                                                    <TableCell className="px-6 py-4 text-center">
-                                                        <span className="font-semibold text-emerald-700">
-                                                            {price(item.profit)}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="px-5 py-3.5 text-center">
+                                                    <StatusBadge variant="slateDark">
+                                                        {num(item.quantity)} units
+                                                    </StatusBadge>
+                                                </TableCell>
+                                                <TableCell className="px-5 py-3.5 text-center">
+                                                    <span className="font-semibold text-emerald-700">
+                                                        {price(item.profit)}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell className="px-5 py-3.5 text-right">
+                                                    <div className="flex flex-col items-end">
+                                                        <span className="text-sm text-slate-700">
+                                                            {formatDate(item.createdAt)}
                                                         </span>
-                                                    </TableCell>
-                                                    <TableCell className="px-6 py-4 text-right">
-                                                        <div className="flex flex-col items-end">
-                                                            <span className="text-sm text-slate-700">
-                                                                {formatDate(item.createdAt)}
-                                                            </span>
-                                                            <span className="text-xs text-slate-400">
-                                                                Verified Sale
-                                                            </span>
-                                                        </div>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))
-                                        ) : (
-                                            <TableRow>
-                                                <TableCell colSpan={4} className="py-16 text-center">
-                                                    <div className="flex flex-col items-center gap-2 text-slate-500">
-                                                        <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
-                                                            <Banknote className="w-6 h-6 text-slate-400"/>
-                                                        </div>
-                                                        <p className="text-sm font-medium text-slate-700">No Sales Records</p>
-                                                        <p className="text-xs text-slate-500">Your sales data will appear here once processed</p>
+                                                        <span className="text-xs text-slate-400">
+                                                            Verified Sale
+                                                        </span>
                                                     </div>
                                                 </TableCell>
                                             </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </div>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="py-16 text-center">
+                                                <EmptyState
+                                                    variant="inline"
+                                                    icon={Banknote}
+                                                    title="No Sales Records"
+                                                    description="Your sales data will appear here once processed"
+                                                />
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
                         </div>
 
-                        <div className="flex items-center justify-center py-2">
-                            <PaginationButton totalPages={totalPages}/>
-                        </div>
+                        <PaginationButton totalPages={totalPages}/>
                     </div>
                 </div>
             </div>

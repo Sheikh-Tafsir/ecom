@@ -8,14 +8,16 @@ import {Button} from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
 import {toastify} from "@/common/toastify";
 import {TOAST_TYPE} from "@/constants/app.constants";
+import {EmptyState} from "@/components/common/EmptyState";
 import TableSkeleton from "@/components/common/TableSkeleton";
-import {Table, TableBody} from "@/components/ui/table";
+import {Table, TableBody, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import FaqForm from "./FaqForm";
 import FaqTable from "./FaqTable";
 import {useFaqMutations, useFaqs} from "./hooks/useFaqs";
@@ -85,10 +87,9 @@ const FaqManager = () => {
         <div className="bg-slate-50 min-h-screen">
 
             <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-6">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight flex items-center gap-2.5">
-                            <HelpCircle className="w-6 h-6 text-blue-600"/>
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
                             FAQ Management
                         </h1>
                         <p className="text-sm text-slate-500 mt-1">
@@ -107,7 +108,7 @@ const FaqManager = () => {
                             <Button
                                 type="button"
                                 onClick={() => setEditingFaq(null)}
-                                className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 h-10 rounded-lg"
+                                className="font-medium px-5 h-10 rounded-lg"
                             >
                                 <Plus className="w-4 h-4 mr-2"/> Add New FAQ
                             </Button>
@@ -117,6 +118,11 @@ const FaqManager = () => {
                                 <DialogTitle className="text-lg font-semibold text-slate-900">
                                     {editingFaq ? "Edit FAQ" : "Create New FAQ"}
                                 </DialogTitle>
+                                <DialogDescription className="text-xs text-slate-500">
+                                    {editingFaq
+                                        ? "Update the question, answer, and display order."
+                                        : "Add a frequently asked question and answer for shoppers."}
+                                </DialogDescription>
                             </DialogHeader>
                             <FaqForm
                                 register={register}
@@ -133,18 +139,25 @@ const FaqManager = () => {
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
                     {isPageLoading ? (
                         <Table>
+                            <TableHeader>
+                                <TableRow className="bg-slate-50 hover:bg-slate-50 transition-none border-b border-slate-200">
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 w-20 text-center">Order</TableHead>
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">Question</TableHead>
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
                             <TableBody>
-                                <TableSkeleton columns={3} rows={4} cellClassName="px-6 py-4"/>
+                                <TableSkeleton columns={3} rows={4} cellClassName="px-5 py-3.5"/>
                             </TableBody>
                         </Table>
                     ) : faqs.length === 0 ? (
-                        <div className="py-16 text-center flex flex-col items-center gap-2 text-slate-500">
-                            <div className="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
-                                <HelpCircle className="w-5 h-5 text-slate-400"/>
-                            </div>
-                            <p className="text-sm font-medium text-slate-700">No FAQs found</p>
-                            <p className="text-xs text-slate-500">Add frequently asked questions for your shoppers</p>
-                        </div>
+                        <EmptyState
+                            variant="inline"
+                            icon={HelpCircle}
+                            title="No FAQs found"
+                            description="Add frequently asked questions for your shoppers."
+                            className="py-16 px-4"
+                        />
                     ) : (
                         <FaqTable
                             faqs={faqs}

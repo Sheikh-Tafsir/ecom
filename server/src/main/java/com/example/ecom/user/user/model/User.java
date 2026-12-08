@@ -52,11 +52,11 @@ public class User extends AuditableEntity {
     private Boolean deleted = false;
 
     public boolean isNotActive() {
-        return status != UserStatus.ACTIVE;
+        return status != UserStatus.ACTIVE || Boolean.TRUE.equals(deleted);
     }
 
     public boolean isEnabled() {
-        return status == UserStatus.ACTIVE;
+        return status == UserStatus.ACTIVE && !Boolean.TRUE.equals(deleted);
     }
 
     public Set<String> getRoleValues() {

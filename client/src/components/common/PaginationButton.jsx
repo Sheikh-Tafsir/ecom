@@ -3,17 +3,22 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { PaginationEllipsis } from "@/components/ui/pagination";
+import {
+    Pagination,
+    PaginationContent,
+    PaginationEllipsis,
+    PaginationItem,
+} from "@/components/ui/pagination";
 import { FIRST_PAGE, getQueryString } from "@/utils/PaginationUtils";
+import { cn } from "@/lib/utils";
 
 const clamp = (value, min, max) =>
     Math.min(Math.max(value, min), max);
 
-const PaginationButton = ({ totalPages = 0 }) => {
+const PaginationButton = ({ totalPages = 0, className }) => {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
 
-    // convert query params (cheap, no need for useMemo)
     const queryParams = Object.fromEntries(searchParams.entries());
 
     const currentPage = useMemo(() => {
@@ -49,67 +54,87 @@ const PaginationButton = ({ totalPages = 0 }) => {
     const isLast = currentPage == totalPages;
 
     const PageButton = ({ page, active = false }) => (
-        <Button
-            variant={active ? "default" : "outline"}
-            aria-current={active ? "page" : undefined}
-            onClick={() => !active && goToPage(page)}
-            className={active ? "bg-primary text-primary-foreground" : ""}
-        >
-            {page}
-        </Button>
+        <PaginationItem>
+            <Button
+                type="button"
+                size="sm"
+                variant={active ? "default" : "outline"}
+                aria-current={active ? "page" : undefined}
+                onClick={() => !active && goToPage(page)}
+                className={cn(
+                    "min-w-9 h-9 px-3 rounded-lg",
+                    !active && "border-slate-200 text-slate-700 hover:bg-slate-50"
+                )}
+            >
+                {page}
+            </Button>
+        </PaginationItem>
     );
 
     return (
-        <div className="flex flex-wrap mt-6 justify-center gap-1">
-            {/* Prev */}
-            <Button
-                variant="outline"
-                onClick={() => goToPage(currentPage - 1)}
-                disabled={isFirst}
-            >
-                <ChevronLeft className="w-4 h-4 mr-1" />
-                Previous
-            </Button>
+        <Pagination className={cn("mt-6", className)}>
+            <PaginationContent className="flex-wrap justify-center gap-1.5">
+                <PaginationItem>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => goToPage(currentPage - 1)}
+                        disabled={isFirst}
+                        className="h-9 px-3 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+                    >
+                        <ChevronLeft className="w-4 h-4 mr-1" />
+                        Previous
+                    </Button>
+                </PaginationItem>
 
-            {/* First */}
-            {currentPage > FIRST_PAGE && (
-                <>
-                    <PageButton page={FIRST_PAGE} />
-                    {currentPage > FIRST_PAGE + 1 && <PaginationEllipsis />}
-                </>
-            )}
+                {currentPage > FIRST_PAGE && (
+                    <>
+                        <PageButton page={FIRST_PAGE} />
+                        {currentPage > FIRST_PAGE + 1 && (
+                            <PaginationItem>
+                                <PaginationEllipsis />
+                            </PaginationItem>
+                        )}
+                    </>
+                )}
 
-            {/* Prev page */}
-            {currentPage > FIRST_PAGE + 1 && (
-                <PageButton page={currentPage - 1} />
-            )}
+                {currentPage > FIRST_PAGE + 1 && (
+                    <PageButton page={currentPage - 1} />
+                )}
 
-            {/* Current */}
-            <PageButton page={currentPage} active />
+                <PageButton page={currentPage} active />
 
-            {/* Next page */}
-            {currentPage < totalPages && (
-                <PageButton page={currentPage + 1} />
-            )}
+                {currentPage < totalPages && (
+                    <PageButton page={currentPage + 1} />
+                )}
 
-            {/* Last */}
-            {currentPage < totalPages - 1 && (
-                <>
-                    {currentPage + 2 < totalPages && <PaginationEllipsis />}
-                    <PageButton page={totalPages} />
-                </>
-            )}
+                {currentPage < totalPages - 1 && (
+                    <>
+                        {currentPage + 2 < totalPages && (
+                            <PaginationItem>
+                                <PaginationEllipsis />
+                            </PaginationItem>
+                        )}
+                        <PageButton page={totalPages} />
+                    </>
+                )}
 
-            {/* Next */}
-            <Button
-                variant="outline"
-                onClick={() => goToPage(currentPage + 1)}
-                disabled={isLast}
-            >
-                Next
-                <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-        </div>
+                <PaginationItem>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => goToPage(currentPage + 1)}
+                        disabled={isLast}
+                        className="h-9 px-3 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+                    >
+                        Next
+                        <ChevronRight className="w-4 h-4 ml-1" />
+                    </Button>
+                </PaginationItem>
+            </PaginationContent>
+        </Pagination>
     );
 };
 

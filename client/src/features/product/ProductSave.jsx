@@ -184,7 +184,7 @@ const ProductSave = () => {
                                     <CardTitle className="text-base font-semibold text-slate-900">
                                         Product Details
                                     </CardTitle>
-                                    <CardDescription className="text-sm text-slate-500 mt-0.5">
+                                    <CardDescription className="text-xs text-slate-500 mt-0.5">
                                         Up to {MAX_IMAGES} images supported
                                     </CardDescription>
                                 </div>
@@ -218,12 +218,12 @@ const ProductSave = () => {
                                         field="name"
                                         errors={errors}
                                         required
-                                        labelClassName="text-xs font-medium text-slate-700"
                                     >
                                         <Input
                                             id="name"
                                             placeholder="e.g. Wireless Noise-Cancelling Headphones"
-                                            className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                            aria-invalid={Boolean(errors.name)}
+                                            className="h-10"
                                             {...register("name")}
                                         />
                                     </FormField>
@@ -233,13 +233,12 @@ const ProductSave = () => {
                                         field="description"
                                         errors={errors}
                                         required
-                                        labelClassName="text-xs font-medium text-slate-700"
                                     >
                                         <Textarea
                                             id="description"
                                             rows={5}
                                             placeholder="Describe key features, materials, and specifications..."
-                                            className="rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                            aria-invalid={Boolean(errors.description)}
                                             {...register("description")}
                                         />
                                     </FormField>
@@ -250,7 +249,6 @@ const ProductSave = () => {
                                             field="price"
                                             errors={errors}
                                             required
-                                            labelClassName="text-xs font-medium text-slate-700"
                                         >
                                             <Input
                                                 id="price"
@@ -258,7 +256,8 @@ const ProductSave = () => {
                                                 step="0.01"
                                                 min="0"
                                                 placeholder="0.00"
-                                                className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                                aria-invalid={Boolean(errors.price)}
+                                                className="h-10"
                                                 {...register("price")}
                                             />
                                         </FormField>
@@ -267,22 +266,31 @@ const ProductSave = () => {
                                             label="Availability Status"
                                             field="status"
                                             errors={errors}
-                                            labelClassName="text-xs font-medium text-slate-700"
                                         >
                                             <Controller
                                                 name="status"
                                                 control={control}
                                                 render={({field}) => (
                                                     <Select value={field.value} onValueChange={field.onChange}>
-                                                        <SelectTrigger className="h-10 rounded-lg border-slate-200">
+                                                        <SelectTrigger aria-invalid={Boolean(errors.status)} className="h-10">
                                                             <SelectValue placeholder="Select status"/>
                                                         </SelectTrigger>
                                                         <SelectContent>
-                                                            {Object.values(PRODUCT_STATUS).map((statusLabel) => (
-                                                                <SelectItem key={statusLabel} value={statusLabel}>
-                                                                    {statusLabel}
-                                                                </SelectItem>
-                                                            ))}
+                                                            {Object.values(PRODUCT_STATUS)
+                                                                .filter((statusLabel) => {
+                                                                    if (!isEditPage) {
+                                                                        return statusLabel !== PRODUCT_STATUS.DISCONTINUED && statusLabel !== PRODUCT_STATUS.AVAILABLE;
+                                                                    }
+                                                                    if (statusLabel === PRODUCT_STATUS.AVAILABLE && (product?.quantity ?? 0) <= 0) {
+                                                                        return false;
+                                                                    }
+                                                                    return true;
+                                                                })
+                                                                .map((statusLabel) => (
+                                                                    <SelectItem key={statusLabel} value={statusLabel}>
+                                                                        {statusLabel}
+                                                                    </SelectItem>
+                                                                ))}
                                                         </SelectContent>
                                                     </Select>
                                                 )}
@@ -295,7 +303,6 @@ const ProductSave = () => {
                                         field="categoryIds"
                                         errors={errors}
                                         required
-                                        labelClassName="text-xs font-medium text-slate-700"
                                     >
                                         <Controller
                                             name="categoryIds"
@@ -325,19 +332,17 @@ const ProductSave = () => {
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    className="h-10 px-5 rounded-lg font-medium border-slate-200 text-slate-700 hover:bg-slate-100"
+                                    disabled={productMutation.isPending}
+                                    className="h-10 px-5 border-slate-200 text-slate-700 hover:bg-slate-100"
                                     onClick={() => navigate(isEditPage ? `/products/${id}` : "/products")}
                                 >
                                     Cancel
                                 </Button>
 
                                 {productMutation.isPending ? (
-                                    <ButtonLoading className="h-10 px-6 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="h-10 px-6"/>
                                 ) : (
-                                    <Button
-                                        type="submit"
-                                        className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
-                                    >
+                                    <Button type="submit" className="h-10 px-6">
                                         {isEditPage ? "Save Changes" : "Create Product"}
                                     </Button>
                                 )}

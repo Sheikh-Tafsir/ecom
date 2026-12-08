@@ -91,4 +91,29 @@ class BlogValidatorTest {
         assertEquals("error.field.duplicate", errors.getFieldError("title").getCode());
         verify(blogRepository).existsByTitleAndIdNot("Advanced Java Concurrency Patterns", blogId);
     }
+
+    @Test
+    @DisplayName("validateCreate should reject reserved title 'published'")
+    void validateCreate_reservedTitlePublished_rejectsTitleField() {
+        blogRequest.setTitle("Published");
+        when(blogRepository.existsByTitle("Published")).thenReturn(false);
+
+        blogValidator.validateCreate(blogRequest, errors);
+
+        assertTrue(errors.hasFieldErrors("title"));
+        assertEquals("error.field.invalid", errors.getFieldError("title").getCode());
+    }
+
+    @Test
+    @DisplayName("validateUpdate should reject reserved title 'published'")
+    void validateUpdate_reservedTitlePublished_rejectsTitleField() {
+        UUID blogId = UUID.fromString("d4e5f6a7-b8c9-0123-defa-234567890123");
+        blogRequest.setTitle("published");
+        when(blogRepository.existsByTitleAndIdNot("published", blogId)).thenReturn(false);
+
+        blogValidator.validateUpdate(blogId, blogRequest, errors);
+
+        assertTrue(errors.hasFieldErrors("title"));
+        assertEquals("error.field.invalid", errors.getFieldError("title").getCode());
+    }
 }

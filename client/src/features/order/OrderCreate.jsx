@@ -8,7 +8,6 @@ import * as z from "zod";
 import {Button} from "@/components/ui/button";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
 import {Input} from "@/components/ui/input";
-import {Label} from "@/components/ui/label";
 import {Separator} from "@/components/ui/separator";
 import {BackButton} from "@/components/common/BackButton";
 import LocationPickerMap from "@/components/common/map/LocationPickerMap";
@@ -17,10 +16,11 @@ import {useUserStore} from "@/store/useUserStore";
 import {GLOBAL_ERROR} from "@/utils/ErrorUtils";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import InputError from "@/components/common/InputError.jsx";
+import InputReadOnly from "@/components/common/InputReadOnly";
 import FormField from "@/components/common/FormField";
 import {PAYMENT_METHOD} from "@/constants/order.constants";
 import {cn} from "@/lib/utils";
-import {alt, img, price} from "@/utils/DisplayUtils";
+import {alt, img, price, text} from "@/utils/DisplayUtils";
 import {
     removeAllIdempotencyKeys,
     removeOrderIdempotencyKey,
@@ -81,16 +81,16 @@ export default function OrderCreate() {
     if (!cart || cart.length === 0) {
         return (
             <div className="min-h-[75vh] bg-slate-50 flex flex-col items-center justify-center p-8 text-center">
-                <div className="w-20 h-20 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-6 shadow-inner">
-                    <ShoppingBag className="h-10 w-10"/>
+                <div className="w-16 h-16 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mb-4">
+                    <ShoppingBag className="h-8 w-8"/>
                 </div>
-                <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Your cart is empty</h1>
-                <p className="text-slate-500 max-w-sm mb-8 font-medium">
+                <h1 className="text-2xl font-semibold text-slate-900 mb-2 tracking-tight">Your cart is empty</h1>
+                <p className="text-sm text-slate-500 max-w-sm mb-6">
                     Add products to your cart before proceeding to checkout.
                 </p>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                     <BackButton url="/cart" label="Back to Cart"/>
-                    <Button asChild className="h-11 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-200">
+                    <Button asChild className="h-10 px-6">
                         <Link to="/products">Browse Products</Link>
                     </Button>
                 </div>
@@ -141,27 +141,20 @@ export default function OrderCreate() {
                                     <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                                     <div className="grid md:grid-cols-2 gap-5">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium text-slate-700">
-                                                Full Name
-                                            </Label>
-                                            <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm">
-                                                {user?.name}
-                                            </div>
-                                        </div>
+                                        <InputReadOnly label="Full Name" value={text(user?.name, "-")}/>
 
                                         <FormField
                                             label="Phone Number"
                                             field="phone"
                                             errors={errors}
                                             required
-                                            labelClassName="text-xs font-medium text-slate-700"
                                         >
                                             <Input
                                                 id="phone"
                                                 type="tel"
                                                 placeholder="01700000000"
-                                                className="h-10 rounded-lg border-slate-200"
+                                                aria-invalid={Boolean(errors.phone)}
+                                                className="h-10"
                                                 {...register("phone")}
                                             />
                                         </FormField>
@@ -172,20 +165,21 @@ export default function OrderCreate() {
                                         field="address"
                                         errors={errors}
                                         required
-                                        labelClassName="text-xs font-medium text-slate-700"
                                     >
                                         <Input
                                             id="address"
                                             placeholder="House 12, Road 5, Dhanmondi, Dhaka"
-                                            className="h-10 rounded-lg border-slate-200"
+                                            aria-invalid={Boolean(errors.address)}
+                                            className="h-10"
                                             {...register("address")}
                                         />
                                     </FormField>
 
-                                    <div className="space-y-1.5">
-                                        <Label className="text-xs font-medium text-slate-700">
-                                            Pin Exact Delivery Location (Optional)
-                                        </Label>
+                                    <FormField
+                                        label="Pin Exact Delivery Location (Optional)"
+                                        field="deliveryLat"
+                                        errors={errors}
+                                    >
                                         <LocationPickerMap
                                             value={deliveryCoords}
                                             onChange={setDeliveryCoords}
@@ -195,13 +189,14 @@ export default function OrderCreate() {
                                                 }
                                             }}
                                         />
-                                        <InputError errors={errors} field="deliveryLat"/>
-                                    </div>
+                                    </FormField>
 
-                                    <div className="space-y-2">
-                                        <Label className="text-xs font-medium text-slate-700">
-                                            Payment Method
-                                        </Label>
+                                    <FormField
+                                        label="Payment Method"
+                                        field="paymentMethod"
+                                        errors={errors}
+                                        required
+                                    >
                                         <Controller
                                             name="paymentMethod"
                                             control={control}
@@ -217,7 +212,7 @@ export default function OrderCreate() {
                                                                 aria-checked={isSelected}
                                                                 onClick={() => field.onChange(label)}
                                                                 className={cn(
-                                                                    "relative flex items-center gap-3 p-3.5 rounded-lg border text-left transition-colors cursor-pointer",
+                                                                    "relative flex items-center gap-3 p-3.5 rounded-lg border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/20",
                                                                     isSelected
                                                                         ? "border-blue-600 bg-blue-50/50"
                                                                         : "border-slate-200 bg-white hover:border-slate-300"
@@ -247,8 +242,7 @@ export default function OrderCreate() {
                                                 </div>
                                             )}
                                         />
-                                        <InputError errors={errors} field="paymentMethod"/>
-                                    </div>
+                                    </FormField>
                                 </form>
                             </CardContent>
                         </Card>
@@ -321,12 +315,12 @@ export default function OrderCreate() {
                                 </div>
 
                                 {checkoutMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-11 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="w-full h-10"/>
                                 ) : (
                                     <Button
                                         type="submit"
                                         form="checkout-form"
-                                        className="w-full h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm"
+                                        className="w-full h-10"
                                     >
                                         Place Order Now
                                         <ChevronRight className="h-4 w-4 ml-1.5"/>

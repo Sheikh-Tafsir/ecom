@@ -35,9 +35,10 @@ export default function EditStockItemDialog({stockId, item, onOpenChange}) {
                     .number()
                     .int("Quantity must be a whole number")
                     .min(minQuantity, `Quantity must be at least ${minQuantity}`),
-                purchasePrice: z.coerce
-                    .number()
-                    .min(0, "Purchase price cannot be negative"),
+                purchasePrice: z.preprocess(
+                    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+                    z.coerce.number({error: "Purchase price is required"}).min(0, "Purchase price cannot be negative")
+                ),
             }),
         [minQuantity]
     );
@@ -87,7 +88,7 @@ export default function EditStockItemDialog({stockId, item, onOpenChange}) {
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[460px]">
+            <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[460px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Edit Stock Item</DialogTitle>
                     <DialogDescription>
@@ -109,18 +110,24 @@ export default function EditStockItemDialog({stockId, item, onOpenChange}) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField label="Initial Quantity" field="quantity" errors={errors} required>
                             <Input
+                                id="quantity"
                                 type="number"
                                 min={minQuantity}
                                 step={1}
+                                aria-invalid={Boolean(errors.quantity)}
+                                className="h-10"
                                 {...register("quantity")}
                             />
                         </FormField>
 
                         <FormField label="Unit Purchase Price" field="purchasePrice" errors={errors} required>
                             <Input
+                                id="purchasePrice"
                                 type="number"
                                 min={0}
                                 step="0.01"
+                                aria-invalid={Boolean(errors.purchasePrice)}
+                                className="h-10"
                                 {...register("purchasePrice")}
                             />
                         </FormField>
@@ -137,14 +144,19 @@ export default function EditStockItemDialog({stockId, item, onOpenChange}) {
                         </div>
                     </div>
 
-                    <DialogFooter className="gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                    <DialogFooter className="pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={updateItemMutation.isPending}
+                            onClick={() => onOpenChange(false)}
+                        >
                             Cancel
                         </Button>
                         {updateItemMutation.isPending ? (
                             <ButtonLoading/>
                         ) : (
-                            <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white">
+                            <Button type="submit">
                                 Save Item
                             </Button>
                         )}

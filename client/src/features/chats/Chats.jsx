@@ -272,10 +272,10 @@ const Chat = () => {
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    size="icon"
+                                    size="icon-sm"
                                     aria-label="Start new staff group"
                                     title="New staff group"
-                                    className="h-9 w-9 rounded-lg bg-white border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
+                                    className="bg-white border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
                                     onClick={() => handleUserSelectorDialogOpen([], null)}
                                 >
                                     <span className="text-lg leading-none">+</span>
@@ -289,7 +289,7 @@ const Chat = () => {
                                     type="button"
                                     onClick={() => setSidebarTab('chats')}
                                     className={cn(
-                                        'text-xs font-medium py-1.5 rounded-md transition-colors',
+                                        'text-xs font-medium py-1.5 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/20',
                                         sidebarTab === 'chats'
                                             ? 'bg-white text-slate-900 shadow-sm'
                                             : 'text-slate-600 hover:text-slate-900'
@@ -301,7 +301,7 @@ const Chat = () => {
                                     type="button"
                                     onClick={() => setSidebarTab('support-inbox')}
                                     className={cn(
-                                        'text-xs font-medium py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5',
+                                        'text-xs font-medium py-1.5 rounded-md transition-colors flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/20',
                                         sidebarTab === 'support-inbox'
                                             ? 'bg-white text-slate-900 shadow-sm'
                                             : 'text-slate-600 hover:text-slate-900'

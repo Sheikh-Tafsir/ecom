@@ -357,4 +357,33 @@ class BlogServiceTest {
         verify(blogRepository).findById(nonExistentId);
         verify(blogRepository, never()).delete(any());
     }
+
+    @Test
+    @DisplayName("findByTitle should hide non-published blogs (null status) from non-admin users")
+    void findByTitle_nullStatusNonAdmin_throwsEntityNotFoundException() {
+        blog.setStatus(null);
+        when(blogRepository.findByTitle("Getting Started with Spring Boot")).thenReturn(Optional.of(blog));
+        when(messageService.get(eq("error.entity.not.found"), eq("BlogPost"), eq("Getting Started with Spring Boot")))
+                .thenReturn("BlogPost not found");
+
+        assertThrows(EntityNotFoundException.class,
+                () -> blogService.findByTitle("Getting Started with Spring Boot", null));
+    }
+
+    @Test
+    @DisplayName("update should clear publishedAt when reverting published blog to DRAFT")
+    void update_publishedToDraft_clearsPublishedAt() {
+        blog.setStatus(BlogPostStatus.PUBLISHED);
+        blog.setPublishedAt(Instant.parse("2025-06-15T10:30:00Z"));
+        blogRequest.setStatus(BlogPostStatus.DRAFT);
+
+        when(blogRepository.findById(blogId)).thenReturn(Optional.of(blog));
+        when(blogRepository.save(any(Blogs.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BlogResponse result = blogService.update(blogId, blogRequest);
+
+        assertEquals(BlogPostStatus.DRAFT, result.getStatus());
+        assertNull(blog.getPublishedAt());
+        verify(blogRepository).save(blog);
+    }
 }

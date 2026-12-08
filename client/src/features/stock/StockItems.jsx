@@ -1,5 +1,5 @@
 import {useEffect, useCallback} from 'react';
-import {Filter, Layers} from "lucide-react";
+import {Filter, Layers, RotateCcw} from "lucide-react";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -26,8 +26,10 @@ import PaginationButton from '@/components/common/PaginationButton.jsx';
 import TableSkeleton from '@/components/common/TableSkeleton';
 import {formatDate} from '@/utils/DateUtils';
 import {GLOBAL_ERROR, handleErrors} from '@/utils/ErrorUtils';
-import {FIRST_PAGE, getQueryString} from '@/utils/PaginationUtils';
+import {FIRST_PAGE} from '@/utils/PaginationUtils';
 import InputError from "@/components/common/InputError";
+import StatusBadge from "@/components/common/StatusBadge";
+import EmptyState from "@/components/common/EmptyState";
 import {cn} from "@/lib/utils";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
 import {useListPage} from "@/hooks/useListPage";
@@ -60,9 +62,8 @@ const StockItems = () => {
         items: stockItems,
         totalPages,
         filters,
-        queryParams,
         query: {isPending: isItemsPending, isFetching: isItemsFetching},
-        navigate,
+        updateQuery,
     } = useListPage({
         queryKey: (f) => queryKeys.stockItems.list(f),
         queryFn: fetchStockItems,
@@ -88,31 +89,38 @@ const StockItems = () => {
 
     const handleFilter = useCallback(
         (data) => {
-            navigate(
-                getQueryString({
-                    ...queryParams,
-                    productName: data.productName || undefined,
-                    fromDate: data.fromDate || undefined,
-                    toDate: data.toDate || undefined,
-                    page: FIRST_PAGE,
-                }),
-                {replace: true}
-            );
+            updateQuery({
+                productName: data.productName?.trim() || "",
+                fromDate: data.fromDate || "",
+                toDate: data.toDate || "",
+                page: FIRST_PAGE,
+            });
         },
-        [navigate, queryParams]
+        [updateQuery]
     );
 
+    const handleResetFilters = useCallback(() => {
+        reset({productName: "", fromDate: "", toDate: ""});
+        updateQuery({
+            productName: "",
+            fromDate: "",
+            toDate: "",
+            page: FIRST_PAGE,
+        });
+    }, [reset, updateQuery]);
+
+    const hasActiveFilters = Boolean(productName || fromDate || toDate);
     const showItemsSkeleton = isItemsPending || (isItemsFetching && stockItems.length === 0);
 
     return (
         <div className="bg-slate-50 min-h-screen">
 
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1.5">Detailed Stock
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Detailed Stock
                             Inventory</h1>
-                        <p className="text-slate-500 font-medium">Granular view of item-level stock purchases and
+                        <p className="text-sm text-slate-500">Granular view of item-level stock purchases and
                             remaining quantities</p>
                     </div>
                 </div>
@@ -120,25 +128,25 @@ const StockItems = () => {
                 <div className='grid lg:grid-cols-12 gap-6 items-start'>
                     {/* Filter Sidebar */}
                     <Card
-                        className='lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-24'>
+                        className='lg:col-span-3 border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white lg:sticky lg:top-20'>
                         <form onSubmit={handleSubmit(handleFilter)}>
-                            <CardHeader className="bg-slate-100 border-b border-slate-100 pb-4">
-                                <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                                    <span className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">
-                                        <Filter className="w-4 h-4"/>
-                                    </span>
+                            <CardHeader className="bg-white border-b border-slate-200 px-5 py-4">
+                                <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                    <Filter className="w-4 h-4 text-slate-500"/>
                                     Filter Items
                                 </CardTitle>
                             </CardHeader>
 
-                            <CardContent className="space-y-6 pt-6">
+                            <CardContent className="space-y-4 p-5">
                                 <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                                 {/* Product Name */}
                                 <FormField label="Product Name" field="productName" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
+                                        id="productName"
                                         placeholder="Search by product..."
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        aria-invalid={Boolean(errors.productName)}
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("productName")}
                                     />
                                 </FormField>
@@ -146,8 +154,10 @@ const StockItems = () => {
                                 {/* From Date */}
                                 <FormField label="From Date" field="fromDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
+                                        id="fromDate"
                                         type="date"
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        aria-invalid={Boolean(errors.fromDate)}
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("fromDate")}
                                     />
                                 </FormField>
@@ -155,49 +165,62 @@ const StockItems = () => {
                                 {/* To Date */}
                                 <FormField label="To Date" field="toDate" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
+                                        id="toDate"
                                         type="date"
-                                        className="h-11 rounded-lg border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400 transition-all"
+                                        aria-invalid={Boolean(errors.toDate)}
+                                        className="h-10 rounded-lg border-slate-200"
                                         {...register("toDate")}
                                     />
                                 </FormField>
                             </CardContent>
 
-                            <CardFooter className="pt-2">
+                            <CardFooter className="px-5 pb-5 pt-0 flex flex-col gap-2">
                                 <Button
                                     type="submit"
-                                    className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                    className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
                                 >
                                     Apply Filters
                                 </Button>
+                                {hasActiveFilters && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleResetFilters}
+                                        className="w-full h-10 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5 mr-1.5"/>
+                                        Reset Filters
+                                    </Button>
+                                )}
                             </CardFooter>
                         </form>
                     </Card>
 
                     <div className='lg:col-span-9 min-w-0 space-y-6'>
-                        <div className="bg-white rounded-lg border border-slate-100 shadow-sm overflow-hidden">
+                        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                             <Table className="bg-white">
                                 <TableHeader>
                                     <TableRow
-                                        className="bg-slate-100 border-b border-slate-100 hover:bg-slate-50/50 transition-none">
+                                        className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50 transition-none">
                                         <TableHead
-                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Item
+                                            className="text-xs font-medium text-slate-600 px-5 py-3.5">Item
                                             Details</TableHead>
                                         <TableHead
-                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Financials</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-5 py-3.5">Financials</TableHead>
                                         <TableHead
-                                            className="text-xs font-medium text-slate-600 px-6 py-3.5">Inventory</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-5 py-3.5">Inventory</TableHead>
                                         <TableHead
-                                            className="text-xs font-medium text-slate-600 px-6 py-3.5 text-right">Date</TableHead>
+                                            className="text-xs font-medium text-slate-600 px-5 py-3.5 text-right">Date</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody className={cn(isItemsFetching && stockItems.length > 0 && "opacity-60 transition-opacity")}>
                                     {showItemsSkeleton ? (
-                                        <TableSkeleton columns={4} rows={6} cellClassName="px-6 py-4"/>
+                                        <TableSkeleton columns={4} rows={6} cellClassName="px-5 py-3.5"/>
                                     ) : stockItems.length > 0 ?
                                         stockItems.map((stockItem) => (
                                             <TableRow key={stockItem.id}
-                                                      className="group hover:bg-slate-50/50 border-b border-slate-50 transition-colors">
-                                                <TableCell className="px-6 py-4">
+                                                      className="group hover:bg-slate-50 border-b border-slate-100 transition-colors">
+                                                <TableCell className="px-5 py-3.5">
                                                     <div className="flex items-center gap-3">
                                                         <div
                                                             className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-600">
@@ -211,7 +234,7 @@ const StockItems = () => {
                                                         </div>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4">
+                                                <TableCell className="px-5 py-3.5">
                                                     <div className="flex flex-col">
                                                         <span
                                                             className="font-semibold text-slate-900">{price(stockItem.purchasePrice)} / unit</span>
@@ -219,21 +242,17 @@ const StockItems = () => {
                                                             className="text-xs text-slate-500">Total: {price(stockItem.subtotal)}</span>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4">
+                                                <TableCell className="px-5 py-3.5">
                                                     <div className="flex items-center gap-2">
-                                                        <span
-                                                            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">
+                                                        <StatusBadge variant="slateDark">
                                                             Qty: {stockItem.quantity}
-                                                        </span>
-                                                        <span className={cn(
-                                                            "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium",
-                                                            stockItem.remaining <= 5 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"
-                                                        )}>
+                                                        </StatusBadge>
+                                                        <StatusBadge variant={stockItem.remaining <= 5 ? "red" : "emerald"}>
                                                             Rem: {stockItem.remaining}
-                                                        </span>
+                                                        </StatusBadge>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="px-6 py-4 text-right">
+                                                <TableCell className="px-5 py-3.5 text-right">
                                                     <span
                                                         className="text-xs font-semibold text-slate-500">{formatDate(stockItem.createdAt)}</span>
                                                 </TableCell>
@@ -241,15 +260,13 @@ const StockItems = () => {
                                         ))
                                         :
                                         <TableRow>
-                                            <TableCell colSpan={4} className="py-20 text-center">
-                                                <div className="flex flex-col items-center gap-2 opacity-40">
-                                                    <div
-                                                        className="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
-                                                        <Layers className="w-5 h-5 text-slate-400"/>
-                                                    </div>
-                                                    <p className="text-sm font-medium text-slate-700">No stock items found</p>
-                                                    <p className="text-xs text-slate-500">Try adjusting your filters</p>
-                                                </div>
+                                            <TableCell colSpan={4} className="py-16 text-center">
+                                                <EmptyState
+                                                    variant="inline"
+                                                    icon={Layers}
+                                                    title="No stock items found"
+                                                    description="Try adjusting your filters"
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     }

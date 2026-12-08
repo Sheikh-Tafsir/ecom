@@ -1,13 +1,14 @@
 import {getError} from "@/utils/ErrorUtils";
 
 const InputError = ({errors, field}) => {
-    return (
-        <>
-            <p className="validation-error">
-                {getError(errors, field)}
-            </p>
-        </>
-    )
-}
+    const message = getError(errors, field);
+    if (!message) return null;
 
-export default InputError
+    return (
+        <p role="alert" className="text-xs font-medium text-red-600 whitespace-pre-line">
+            {message}
+        </p>
+    );
+};
+
+export default InputError;

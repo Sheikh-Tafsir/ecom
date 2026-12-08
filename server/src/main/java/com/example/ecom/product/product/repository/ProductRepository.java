@@ -67,17 +67,29 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Modifying
     @Query("""
                 UPDATE Product p
-                SET p.quantity = p.quantity - :qty
+                SET p.quantity = p.quantity - :qty,
+                    p.status = CASE
+                        WHEN (p.quantity - :qty) = 0 THEN com.example.ecom.product.product.enums.ProductStatus.STOCK_OUT
+                        ELSE p.status
+                    END
                 WHERE p.id = :id
                   AND p.quantity >= :qty
                   AND p.deleted = false
+                  AND p.status = com.example.ecom.product.product.enums.ProductStatus.AVAILABLE
             """)
     int decreaseStockIfAvailable(@Param("id") UUID id, @Param("qty") int qty);
 
     @org.springframework.data.jpa.repository.Modifying
     @Query("""
                 UPDATE Product p
-                SET p.quantity = p.quantity + :qty
+                SET p.quantity = p.quantity + :qty,
+                    p.status = CASE
+                        WHEN (p.quantity + :qty) <= 0 AND p.status = com.example.ecom.product.product.enums.ProductStatus.AVAILABLE
+                            THEN com.example.ecom.product.product.enums.ProductStatus.STOCK_OUT
+                        WHEN (p.quantity + :qty) > 0 AND p.status = com.example.ecom.product.product.enums.ProductStatus.STOCK_OUT
+                            THEN com.example.ecom.product.product.enums.ProductStatus.AVAILABLE
+                        ELSE p.status
+                    END
                 WHERE p.id = :id
                   AND p.deleted = false
             """)

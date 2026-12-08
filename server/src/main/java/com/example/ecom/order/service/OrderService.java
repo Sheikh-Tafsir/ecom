@@ -260,6 +260,10 @@ public class OrderService {
             throw new IllegalArgumentException("Cancelled/Rejected order cannot be reopened");
         }
 
+        if (status == OrderStatus.CANCELLED) {
+            throw new ValidationException("Use the customer cancel action on pending orders, or reject the order instead");
+        }
+
         if (!order.getStatus().canTransitionTo(status)) {
             throw new IllegalArgumentException("Invalid order status transition");
         }
@@ -269,8 +273,8 @@ public class OrderService {
             if (status != OrderStatus.DELIVERED && status != OrderStatus.RETURNED) {
                 throw new AccessDeniedException("Delivery man " + userDetails + " can't access order: " + id);
             }
-            if (order.getDeliveryMan() != null && !order.getDeliveryMan().getId().equals(userDetails.getId())) {
-                throw new AccessDeniedException("Order is assigned to another delivery partner");
+            if (order.getDeliveryMan() == null || !order.getDeliveryMan().getId().equals(userDetails.getId())) {
+                throw new AccessDeniedException("Order is not assigned to your delivery account");
             }
         }
 
@@ -279,13 +283,22 @@ public class OrderService {
             order.setDeliveryMan(courier);
         }
 
+        if (status == OrderStatus.SHIPPED && order.getDeliveryMan() == null) {
+            throw new ValidationException("Assign a delivery courier before marking order as shipped");
+        }
+
+        if (status == OrderStatus.REFUNDED && !order.isPaid()) {
+            throw new ValidationException("Unpaid orders cannot be marked as refunded");
+        }
+
         if (status == OrderStatus.DELIVERED) {
             order.setPaid(true);
         }
 
         if (status == OrderStatus.ACCEPTED && order.getStatus() != OrderStatus.ACCEPTED) {
             consumeStockForAcceptedOrder(order);
-        } else if ((status == OrderStatus.CANCELLED || status == OrderStatus.REJECTED || status == OrderStatus.RETURNED)
+        } else if ((status == OrderStatus.CANCELLED || status == OrderStatus.REJECTED || status == OrderStatus.RETURNED
+                || (status == OrderStatus.REFUNDED && order.getStatus() == OrderStatus.ACCEPTED))
                 && (order.getStatus() == OrderStatus.PENDING || order.getStatus() == OrderStatus.ACCEPTED || order.getStatus() == OrderStatus.SHIPPED)) {
             restoreOrderStock(order);
         }
@@ -380,6 +393,9 @@ public class OrderService {
     @Transactional
     public void acceptOrderForPrepayment(UUID id) {
         Order order = findByIdHelper(id);
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.ACCEPTED) {
+            throw new ValidationException("Order cannot accept prepayment in status: " + order.getStatus().getValue());
+        }
         OrderStatus oldStatus = order.getStatus();
         boolean newlyAccepted = order.getStatus() != OrderStatus.ACCEPTED;
         if (newlyAccepted) {

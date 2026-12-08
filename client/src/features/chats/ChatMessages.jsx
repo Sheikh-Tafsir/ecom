@@ -550,7 +550,7 @@ const ChatMessages = ({
                                         <Lock className="w-4 h-4 text-slate-400"/>
                                         <span>
                                             {isDeliveryChat
-                                                ? 'This delivery conversation is closed because the order is complete.'
+                                                ? 'This delivery conversation is closed.'
                                                 : 'This support conversation is closed.'}
                                         </span>
                                     </div>
@@ -677,7 +677,7 @@ const ChatMessages = ({
                                 )}
                                 <Button
                                     type="button"
-                                    className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-5 font-medium transition-colors"
+                                    className="px-5"
                                     onClick={() => handleUserSelectorDialogOpen([], null)}
                                 >
                                     New Staff Group
@@ -687,7 +687,7 @@ const ChatMessages = ({
                             <Button
                                 type="button"
                                 disabled={isOpeningSupport}
-                                className="bg-blue-600 hover:bg-blue-700 rounded-lg h-10 px-5 font-medium transition-colors"
+                                className="px-5"
                                 onClick={onOpenSupport}
                             >
                                 <Headset className="w-4 h-4 mr-2"/>

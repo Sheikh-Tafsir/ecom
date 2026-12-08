@@ -153,8 +153,14 @@ public class ProductService {
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
         if (request.getStatus() != null) {
+            if (request.getStatus() == DISCONTINUED) {
+                throw new ValidationException("Cannot create a new product in Discontinued status");
+            }
+            if (request.getStatus() == ProductStatus.AVAILABLE) {
+                throw new ValidationException("Add stock before marking a new product as Available");
+            }
             product.setStatus(request.getStatus());
-            product.setDeleted(request.getStatus() == DISCONTINUED);
+            product.setDeleted(false);
         }
         product.setCategories(new HashSet<>(categoryRepository.findAllById(request.getCategoryIds())));
 
@@ -195,6 +201,9 @@ public class ProductService {
         product.setDescription(request.getDescription());
         product.setPrice(request.getPrice());
         if (request.getStatus() != null) {
+            if (request.getStatus() == ProductStatus.AVAILABLE && product.getQuantity() <= 0) {
+                throw new ValidationException("Cannot mark a product with zero stock as Available");
+            }
             product.setStatus(request.getStatus());
             product.setDeleted(request.getStatus() == DISCONTINUED);
         }
@@ -264,6 +273,9 @@ public class ProductService {
     })
     public void decreaseForOrder(Product product, int quantity) {
         checkActive(product);
+        if (product.getStatus() != ProductStatus.AVAILABLE) {
+            throw new ValidationException("Product is not available for purchase: " + product.getId());
+        }
 
         int updatedRows = productRepository.decreaseStockIfAvailable(product.getId(), quantity);
         if (updatedRows == 0) {
@@ -285,7 +297,7 @@ public class ProductService {
 
         product.setQuantity(product.getQuantity() + itemRequest.quantity());
 
-        if (product.getStatus() == ProductStatus.COMING_SOON) {
+        if (product.getStatus() == ProductStatus.COMING_SOON || product.getStatus() == ProductStatus.STOCK_OUT) {
             product.setStatus(ProductStatus.AVAILABLE);
         }
 

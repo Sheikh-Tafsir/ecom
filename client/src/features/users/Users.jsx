@@ -2,7 +2,7 @@ import {useEffect, useCallback} from "react";
 import {useForm, Controller} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
-import {Filter, Users as UsersIcon} from "lucide-react";
+import {Filter, RotateCcw, Users as UsersIcon} from "lucide-react";
 
 import {
     Table,
@@ -24,7 +24,9 @@ import TableSkeleton from "@/components/common/TableSkeleton";
 import {cn} from "@/lib/utils";
 import FormField from "@/components/common/FormField";
 import {handleErrors, GLOBAL_ERROR} from "@/utils/ErrorUtils";
-import {FIRST_PAGE, getQueryString, ALL_SELECTED, getSelectValue} from "@/utils/PaginationUtils";
+import {FIRST_PAGE, ALL_SELECTED, getSelectValue} from "@/utils/PaginationUtils";
+import EmptyState from "@/components/common/EmptyState";
+import {UserAvatar} from "@/components/common/UserAvatar";
 import {
     Card,
     CardContent,
@@ -88,8 +90,8 @@ const Users = () => {
         items: users,
         totalPages,
         filters,
-        queryParams,
         query: {isPending: isUsersPending, isFetching: isUsersFetching},
+        updateQuery,
         navigate,
     } = useListPage({
         queryKey: (f) => queryKeys.users.list(f),
@@ -118,19 +120,27 @@ const Users = () => {
 
     const handleFilter = useCallback(
         (data) => {
-            navigate(
-                getQueryString({
-                    ...queryParams,
-                    name: data.name || undefined,
-                    role: data.role || undefined,
-                    status: data.status || undefined,
-                    page: FIRST_PAGE,
-                }),
-                {replace: true}
-            );
+            updateQuery({
+                name: data.name?.trim() || "",
+                role: data.role || "",
+                status: data.status || "",
+                page: FIRST_PAGE,
+            });
         },
-        [navigate, queryParams]
+        [updateQuery]
     );
+
+    const handleResetFilters = useCallback(() => {
+        reset({name: "", role: ALL_SELECTED, status: ALL_SELECTED});
+        updateQuery({
+            name: "",
+            role: "",
+            status: "",
+            page: FIRST_PAGE,
+        });
+    }, [reset, updateQuery]);
+
+    const hasActiveFilters = Boolean(name || (role && role !== ALL_SELECTED) || (status && status !== ALL_SELECTED));
 
     const handleStatusToggle = (e, user) => {
         e.stopPropagation();
@@ -170,7 +180,9 @@ const Users = () => {
 
                                 <FormField label="Name" field="name" errors={errors} labelClassName="text-xs font-medium text-slate-700">
                                     <Input
+                                        id="name"
                                         placeholder="Search by name..."
+                                        aria-invalid={Boolean(errors.name)}
                                         className="h-10 rounded-lg border-slate-200"
                                         {...register("name")}
                                     />
@@ -227,13 +239,24 @@ const Users = () => {
                                 </FormField>
                             </CardContent>
 
-                            <CardFooter className="px-5 pb-5 pt-0">
+                            <CardFooter className="px-5 pb-5 pt-0 flex flex-col gap-2">
                                 <Button
                                     type="submit"
                                     className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
                                 >
                                     Apply Filters
                                 </Button>
+                                {hasActiveFilters && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleResetFilters}
+                                        className="w-full h-10 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5 mr-1.5"/>
+                                        Reset Filters
+                                    </Button>
+                                )}
                             </CardFooter>
                         </form>
                     </Card>
@@ -258,6 +281,7 @@ const Users = () => {
                                     ) : users && users.length > 0 ? (
                                         users.map((user) => {
                                             const isSelf = currentUser?.id && String(currentUser.id) === String(user.id);
+                                            const isProtectedSuperAdmin = Boolean(user.roles?.includes(USER_ROLE.SUPER_ADMIN));
                                             return (
                                                 <TableRow
                                                     key={user.id}
@@ -266,9 +290,7 @@ const Users = () => {
                                                 >
                                                     <TableCell className="px-5 py-3.5">
                                                         <div className="flex items-center gap-2.5">
-                                                            <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-700 shrink-0">
-                                                                {(user.name || user.email || "U").slice(0, 1).toUpperCase()}
-                                                            </div>
+                                                            <UserAvatar name={user.name || user.email} image={user.image} size="sm"/>
                                                             <span className="text-sm font-medium text-slate-900">{text(user.name)}</span>
                                                         </div>
                                                     </TableCell>
@@ -293,6 +315,8 @@ const Users = () => {
                                                         <TableCell className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
                                                             {isSelf ? (
                                                                 <span className="text-xs text-slate-400">You</span>
+                                                            ) : isProtectedSuperAdmin ? (
+                                                                <span className="text-xs text-slate-400">Protected</span>
                                                             ) : (
                                                                 <div className="flex justify-end items-center gap-2">
                                                                     {(user.status === USER_STATUS.ACTIVE || user.status === USER_STATUS.SUSPENDED) && (
@@ -307,12 +331,18 @@ const Users = () => {
                                                                             {user.status === USER_STATUS.ACTIVE ? "Suspend" : "Activate"}
                                                                         </Button>
                                                                     )}
-                                                                    <AlertAction
-                                                                        onConfirm={() => deleteUser.mutate(user.id)}
-                                                                        type={ALERT_TYPE.DELETE}
-                                                                        description="Ban this user? All active sessions will be revoked immediately."
-                                                                        icon={true}
-                                                                    />
+                                                                    {user.status !== USER_STATUS.BANNED && user.status !== USER_STATUS.DELETED && (
+                                                                        <AlertAction
+                                                                            onConfirm={() => deleteUser.mutate(user.id)}
+                                                                            type={ALERT_TYPE.DELETE}
+                                                                            title="Ban this user?"
+                                                                            triggerLabel={`Ban ${user.name || "user"}`}
+                                                                            confirmLabel="Ban User"
+                                                                            description="Ban this user? All active sessions will be revoked immediately."
+                                                                            icon={true}
+                                                                            css="h-8 w-8"
+                                                                        />
+                                                                    )}
                                                                 </div>
                                                             )}
                                                         </TableCell>
@@ -323,13 +353,12 @@ const Users = () => {
                                     ) : (
                                         <TableRow>
                                             <TableCell colSpan={canManageUsers ? 5 : 4} className="py-16 text-center">
-                                                <div className="flex flex-col items-center gap-2">
-                                                    <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
-                                                        <UsersIcon className="w-5 h-5 text-slate-400"/>
-                                                    </div>
-                                                    <p className="text-sm font-medium text-slate-700">No users found</p>
-                                                    <p className="text-xs text-slate-500">Try adjusting your filters</p>
-                                                </div>
+                                                <EmptyState
+                                                    variant="inline"
+                                                    icon={UsersIcon}
+                                                    title="No users found"
+                                                    description="Try adjusting your filters"
+                                                />
                                             </TableCell>
                                         </TableRow>
                                     )}

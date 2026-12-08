@@ -90,7 +90,7 @@ class SaleServiceTest {
 
         Page<SaleResponse> result = saleService.findAll(
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
-                PRODUCT_ID, "Speaker", pageable);
+                PRODUCT_ID, "  Speaker  ", pageable);
 
         assertEquals(1, result.getTotalElements());
         assertEquals(SALE_ID, result.getContent().get(0).getId());

@@ -141,6 +141,12 @@ public class UserService {
         User user = findByIdHelper(id);
         UUID currentUserId = getCurrentUserId();
 
+        if (user.getStatus() == DELETED) {
+            throw new ValidationException("Deleted users cannot be modified");
+        }
+
+        boolean targetIsSuperAdmin = user.getPermissionValues().contains(Permission.SUPER_ADMIN_ACCESS.getValue());
+
         if (request.roles() != null && !request.roles().isEmpty()) {
             Set<Role> roles = request.roles().stream()
                     .map(roleName -> {
@@ -152,11 +158,13 @@ public class UserService {
                     })
                     .collect(Collectors.toSet());
 
-            if (id.equals(currentUserId)) {
+            if (targetIsSuperAdmin) {
                 boolean retainsSuperAdmin = roles.stream()
                         .anyMatch(r -> r.getPermissions() != null && r.getPermissions().contains(Permission.SUPER_ADMIN_ACCESS));
                 if (!retainsSuperAdmin) {
-                    throw new ValidationException("You cannot remove SUPER_ADMIN_ACCESS from your own account");
+                    throw new ValidationException(id.equals(currentUserId)
+                            ? "You cannot remove SUPER_ADMIN_ACCESS from your own account"
+                            : "SUPER_ADMIN_ACCESS cannot be removed from a Super Admin account");
                 }
             }
 
@@ -169,10 +177,15 @@ public class UserService {
             if (id.equals(currentUserId) && newStatus != UserStatus.ACTIVE) {
                 throw new ValidationException("You cannot deactivate or suspend your own account");
             }
+            if (targetIsSuperAdmin && newStatus != UserStatus.ACTIVE) {
+                throw new ValidationException("Super Admin accounts cannot be deactivated or banned");
+            }
+            if (!user.getStatus().canTransitionTo(newStatus)) {
+                throw new ValidationException("Cannot change user status from " + user.getStatus().getValue() + " to " + newStatus.getValue());
+            }
             user.setStatus(newStatus);
-            if (newStatus == UserStatus.ACTIVE) {
-                user.setDeleted(false);
-            } else {
+            user.setDeleted(newStatus == DELETED || newStatus == BANNED);
+            if (newStatus != UserStatus.ACTIVE) {
                 authTokenService.revokeAllForUser(id);
             }
         }
@@ -191,7 +204,14 @@ public class UserService {
         if (id.equals(getCurrentUserId())) {
             throw new ValidationException("You cannot delete your own account");
         }
-        delete(findByIdHelper(id), DELETED);
+        User target = findByIdHelper(id);
+        if (target.getPermissionValues().contains(Permission.SUPER_ADMIN_ACCESS.getValue())) {
+            throw new ValidationException("Super Admin accounts cannot be deleted");
+        }
+        if (target.getStatus() == DELETED) {
+            throw new ValidationException("User is already deleted");
+        }
+        delete(target, DELETED);
         publishUserChanged(id);
     }
 
@@ -205,7 +225,17 @@ public class UserService {
         if (id.equals(getCurrentUserId())) {
             throw new ValidationException("You cannot ban your own account");
         }
-        delete(findByIdHelper(id), BANNED);
+        User target = findByIdHelper(id);
+        if (target.getPermissionValues().contains(Permission.SUPER_ADMIN_ACCESS.getValue())) {
+            throw new ValidationException("Super Admin accounts cannot be banned");
+        }
+        if (target.getStatus() == DELETED) {
+            throw new ValidationException("Deleted users cannot be banned");
+        }
+        if (target.getStatus() == BANNED) {
+            throw new ValidationException("User is already banned");
+        }
+        delete(target, BANNED);
         publishUserChanged(id);
     }
 

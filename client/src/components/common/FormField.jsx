@@ -8,7 +8,7 @@ const FormField = ({
     errors,
     required = false,
     className,
-    labelClassName,
+    labelClassName = "text-xs font-medium text-slate-700",
     htmlFor,
     helperText,
     children,
@@ -16,7 +16,7 @@ const FormField = ({
     const id = htmlFor ?? field;
 
     return (
-        <div className={cn("space-y-2", className)}>
+        <div className={cn("space-y-1.5", className)}>
             {label && (
                 <Label htmlFor={id} className={labelClassName}>
                     {label}
@@ -25,7 +25,7 @@ const FormField = ({
             )}
             {children}
             {helperText && (
-                <p className="text-[10px] text-slate-400 font-bold uppercase">
+                <p className="text-xs text-slate-500">
                     {helperText}
                 </p>
             )}

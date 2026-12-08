@@ -160,6 +160,7 @@ const RoleSave = () => {
                                         id="name"
                                         readOnly={isSystemRole}
                                         placeholder="e.g. Support Manager"
+                                        aria-invalid={Boolean(errors.name)}
                                         className="h-10 rounded-lg border-slate-200 read-only:bg-slate-50 read-only:text-slate-500"
                                         {...register("name")}
                                     />
@@ -193,6 +194,7 @@ const RoleSave = () => {
                             <Button
                                 type="button"
                                 variant="outline"
+                                disabled={saveRole.isPending}
                                 className="h-10 px-5 rounded-lg font-medium text-sm border-slate-200 text-slate-700 hover:bg-slate-100"
                                 onClick={() => navigate("/roles")}
                             >
@@ -200,7 +202,7 @@ const RoleSave = () => {
                             </Button>
 
                             {saveRole.isPending ? (
-                                <ButtonLoading className="h-10 px-6 rounded-lg bg-blue-600"/>
+                                <ButtonLoading className="h-10 px-6 rounded-lg"/>
                             ) : (
                                 <Button
                                     type="submit"

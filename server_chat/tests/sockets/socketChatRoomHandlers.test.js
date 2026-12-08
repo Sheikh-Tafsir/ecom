@@ -5,6 +5,8 @@ const setupChatRoomHandlers = require('../../src/sockets/socketChatRoomHandlers'
 const { setupPresenceHandler } = require('../../src/sockets/socketPresenceHandler');
 const setupTypingHandler = require('../../src/sockets/socketTypingHandler');
 const ChatService = require('../../src/service/ChatService');
+const CacheService = require('../../src/service/CacheService');
+const RealtimeService = require('../../src/service/RealtimeService');
 const PresenceService = require('../../src/service/PresenceService');
 const RuntimeError = require('../../src/common/RuntimeError');
 const {
@@ -119,6 +121,49 @@ describe('Socket Crash Safety Guards (F-11)', () => {
             assert.strictEqual(filteredAck[validUid2].online, true);
         } finally {
             PresenceService.getUsersPresence = origGetPresence;
+        }
+    });
+
+    it('drops typing events for closed chats and unassigned admin support tickets', async () => {
+        const chatId = '018f4a3e-62b1-7890-a234-56789abcdef8';
+        const socket = createMockSocket();
+        socket.user = {
+            id: '018f4a3e-62b1-7890-a234-56789abcdef1',
+            name: 'Admin User',
+            permissions: ['admin:access'],
+        };
+
+        const origInRoom = RealtimeService.isSocketInChatRoom;
+        const origBroadcast = RealtimeService.broadcastToChatExcept;
+        const origCacheSet = CacheService.set;
+        const origGetMeta = ChatService.getChatMetadata;
+        const broadcasts = [];
+
+        try {
+            RealtimeService.isSocketInChatRoom = () => true;
+            RealtimeService.broadcastToChatExcept = (...args) => broadcasts.push(args);
+            CacheService.set = async () => 'OK';
+            setupTypingHandler(null, socket);
+
+            const [typingListener] = socket.listeners(TYPING_EVENT);
+
+            ChatService.getChatMetadata = async () => ({ id: chatId, type: 'support', status: 'closed', assignedTo: socket.user.id });
+            await typingListener({ chatId });
+
+            ChatService.getChatMetadata = async () => ({ id: chatId, type: 'support', status: 'open', assignedTo: null });
+            await typingListener({ chatId });
+
+            assert.strictEqual(broadcasts.length, 0);
+
+            ChatService.getChatMetadata = async () => ({ id: chatId, type: 'support', status: 'open', assignedTo: socket.user.id });
+            await typingListener({ chatId });
+
+            assert.strictEqual(broadcasts.length, 1);
+        } finally {
+            RealtimeService.isSocketInChatRoom = origInRoom;
+            RealtimeService.broadcastToChatExcept = origBroadcast;
+            CacheService.set = origCacheSet;
+            ChatService.getChatMetadata = origGetMeta;
         }
     });
 });

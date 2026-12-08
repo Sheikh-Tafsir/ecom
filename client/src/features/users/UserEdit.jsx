@@ -14,7 +14,6 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
-import {Label} from "@/components/ui/label";
 import {
     Select,
     SelectContent,
@@ -29,11 +28,13 @@ import {BackButton} from "@/components/common/BackButton";
 import FormField from "@/components/common/FormField";
 import FormCardSkeleton from "@/components/common/FormCardSkeleton";
 import InputError from "@/components/common/InputError";
+import InputReadOnly from "@/components/common/InputReadOnly";
 import StatusBadge from "@/components/common/StatusBadge";
+import UserAvatar from "@/components/common/UserAvatar";
 
 import {ALERT_TYPE, TOAST_TYPE} from "@/constants/app.constants";
-import {PERMISSION} from "@/constants/auth.constants";
-import {USER_STATUS} from "@/constants/user.constants";
+import {PERMISSION, USER_ROLE} from "@/constants/auth.constants";
+import {USER_STATUS, getValidUserTargetStatuses} from "@/constants/user.constants";
 import {toastify} from "@/common/toastify.js";
 import {useUserStore} from "@/store/useUserStore";
 import {hasPermission} from "@/utils/AuthUtils";
@@ -55,8 +56,6 @@ const STATUS_BADGE_VARIANT = {
     [USER_STATUS.DELETED]: "red",
     [USER_STATUS.BANNED]: "red",
 };
-
-const EDITABLE_STATUSES = [USER_STATUS.ACTIVE, USER_STATUS.SUSPENDED, USER_STATUS.BANNED];
 
 const UserEdit = () => {
     const {id} = useParams();
@@ -117,7 +116,10 @@ const UserEdit = () => {
     };
 
     const isPageLoading = (isUserPending || isRolesPending) && !user;
-    const initials = (user?.name || user?.email || "U").slice(0, 2).toUpperCase();
+    const isTargetSuperAdmin = Boolean(user?.roles?.includes(USER_ROLE.SUPER_ADMIN));
+    const isTerminalUser = user?.status === USER_STATUS.DELETED;
+    const isBanProtected = isSelf || isTargetSuperAdmin || user?.status === USER_STATUS.BANNED || isTerminalUser;
+    const editableStatusOptions = getValidUserTargetStatuses(user?.status);
 
     if (isPageLoading) {
         return (
@@ -153,17 +155,12 @@ const UserEdit = () => {
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <CardHeader className="bg-white border-b border-slate-200 p-6">
                             <div className="flex flex-col sm:flex-row items-center gap-5">
-                                {user?.image ? (
-                                    <img
-                                        src={user.image}
-                                        alt={user?.name || "User"}
-                                        className="w-16 h-16 rounded-full object-cover border border-slate-200 shrink-0"
-                                    />
-                                ) : (
-                                    <div className="w-16 h-16 rounded-full bg-slate-800 text-white flex items-center justify-center text-lg font-medium shrink-0">
-                                        {initials}
-                                    </div>
-                                )}
+                                <UserAvatar
+                                    name={user?.name || user?.email}
+                                    image={user?.image}
+                                    size="xl"
+                                    fallbackClassName="bg-slate-800 text-white"
+                                />
 
                                 <div className="text-center sm:text-left space-y-1.5 min-w-0 flex-1">
                                     <CardTitle className="text-xl font-semibold text-slate-900 tracking-tight truncate">
@@ -198,33 +195,16 @@ const UserEdit = () => {
                                     </h3>
 
                                     <div className="space-y-4">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium text-slate-600">
-                                                Full Name
-                                            </Label>
-                                            <div className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3.5 flex items-center text-slate-800 text-sm">
-                                                {text(user?.name)}
-                                            </div>
-                                        </div>
+                                        <InputReadOnly label="Full Name" value={text(user?.name)}/>
 
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium text-slate-600">
-                                                Email Address
-                                            </Label>
-                                            <div className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3.5 flex items-center text-slate-700 text-sm min-w-0">
-                                                <span className="truncate">{text(user?.email)}</span>
-                                            </div>
-                                        </div>
+                                        <InputReadOnly label="Email Address" className="text-slate-700">
+                                            <span className="truncate">{text(user?.email)}</span>
+                                        </InputReadOnly>
 
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium text-slate-600">
-                                                Joined On
-                                            </Label>
-                                            <div className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3.5 flex items-center gap-2 text-slate-700 text-sm">
-                                                <Calendar className="w-4 h-4 text-slate-400 shrink-0"/>
-                                                {user?.createdAt ? formatDateAndTime(user.createdAt) : "-"}
-                                            </div>
-                                        </div>
+                                        <InputReadOnly label="Joined On" className="gap-2 text-slate-700">
+                                            <Calendar className="w-4 h-4 text-slate-400 shrink-0"/>
+                                            {user?.createdAt ? formatDateAndTime(user.createdAt) : "-"}
+                                        </InputReadOnly>
                                     </div>
                                 </div>
 
@@ -272,16 +252,19 @@ const UserEdit = () => {
                                                     name="status"
                                                     control={control}
                                                     render={({field}) => (
-                                                        <Select
+                                                            <Select
                                                             value={field.value}
                                                             onValueChange={field.onChange}
-                                                            disabled={isSelf}
+                                                            disabled={isSelf || isTerminalUser || isTargetSuperAdmin}
                                                         >
-                                                            <SelectTrigger className="h-10 rounded-lg border-slate-200">
+                                                            <SelectTrigger
+                                                                aria-invalid={Boolean(errors.status)}
+                                                                className="h-10"
+                                                            >
                                                                 <SelectValue placeholder="Select status"/>
                                                             </SelectTrigger>
                                                             <SelectContent>
-                                                                {EDITABLE_STATUSES.map((statusOption) => (
+                                                                {editableStatusOptions.map((statusOption) => (
                                                                     <SelectItem key={statusOption} value={statusOption}>
                                                                         {statusOption}
                                                                     </SelectItem>
@@ -292,43 +275,38 @@ const UserEdit = () => {
                                                 />
                                             </FormField>
 
-                                            {isSelf && (
+                                            {(isSelf || isTargetSuperAdmin) && (
                                                 <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5">
-                                                    Self-protection enabled: you cannot deactivate or remove Super Admin access from your own account.
+                                                    Super Admin protection enabled: Super Admin access and active status cannot be removed.
+                                                </p>
+                                            )}
+                                            {isTerminalUser && (
+                                                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5">
+                                                    Deleted accounts cannot be modified or reactivated.
                                                 </p>
                                             )}
                                         </div>
                                     ) : (
                                         <div className="space-y-4">
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs font-medium text-slate-600">
-                                                    Assigned Roles
-                                                </Label>
-                                                <div className="min-h-10 rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2 flex flex-wrap gap-2 items-center">
-                                                    {user?.roles?.length ? (
-                                                        user.roles.map((role) => (
-                                                            <StatusBadge key={role} variant="blueSoft">
-                                                                <Shield className="w-3 h-3 mr-1"/>
-                                                                {role}
-                                                            </StatusBadge>
-                                                        ))
-                                                    ) : (
-                                                        <span className="text-sm text-slate-400">No roles assigned</span>
-                                                    )}
-                                                </div>
-                                            </div>
+                                            <InputReadOnly label="Assigned Roles" className="py-2 flex-wrap gap-2">
+                                                {user?.roles?.length ? (
+                                                    user.roles.map((role) => (
+                                                        <StatusBadge key={role} variant="blueSoft">
+                                                            <Shield className="w-3 h-3 mr-1"/>
+                                                            {role}
+                                                        </StatusBadge>
+                                                    ))
+                                                ) : (
+                                                    <span className="text-sm text-slate-400">No roles assigned</span>
+                                                )}
+                                            </InputReadOnly>
 
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs font-medium text-slate-600">
-                                                    Account Status
-                                                </Label>
-                                                <div className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3.5 flex items-center gap-2">
-                                                    <UserCheck className="w-4 h-4 text-slate-400"/>
-                                                    <StatusBadge variant={STATUS_BADGE_VARIANT[user?.status] || "slate"}>
-                                                        {text(user?.status, "Unknown")}
-                                                    </StatusBadge>
-                                                </div>
-                                            </div>
+                                            <InputReadOnly label="Account Status" className="gap-2">
+                                                <UserCheck className="w-4 h-4 text-slate-400"/>
+                                                <StatusBadge variant={STATUS_BADGE_VARIANT[user?.status] || "slate"}>
+                                                    {text(user?.status, "Unknown")}
+                                                </StatusBadge>
+                                            </InputReadOnly>
                                         </div>
                                     )}
                                 </div>
@@ -337,43 +315,48 @@ const UserEdit = () => {
 
                         {canManageUsers && (
                             <CardFooter className="bg-slate-50 border-t border-slate-200 px-6 py-4">
-                                {updateUser.isPending ? (
-                                    <ButtonLoading className="h-10 px-6 rounded-lg bg-blue-600"/>
-                                ) : !isEditable ? (
+                                {!isEditable ? (
                                     <div className="w-full flex flex-col sm:flex-row justify-end gap-3">
-                                        {!isSelf && (
+                                        {!isBanProtected && (
                                             <AlertAction
                                                 onConfirm={() => deleteUser.mutate(id)}
                                                 type={ALERT_TYPE.DELETE}
+                                                title="Ban this user?"
                                                 description="Are you sure you want to ban this user? Their active sessions will be revoked immediately."
-                                                css="sm:w-36 h-10 rounded-lg font-medium text-sm"
+                                                triggerLabel="Ban User"
+                                                confirmLabel="Ban User"
+                                                css="sm:w-36 h-10 text-sm"
                                             />
                                         )}
-                                        <Button
-                                            type="button"
-                                            className="h-10 px-5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
-                                            onClick={() => navigate(`/users/${id}/edit`)}
-                                        >
-                                            <UserCog className="w-4 h-4 mr-2"/>
-                                            Edit Roles &amp; Status
-                                        </Button>
+                                        {!isTerminalUser && (
+                                            <Button
+                                                type="button"
+                                                className="h-10 px-5"
+                                                onClick={() => navigate(`/users/${id}/edit`)}
+                                            >
+                                                <UserCog className="w-4 h-4 mr-2"/>
+                                                Edit Roles &amp; Status
+                                            </Button>
+                                        )}
                                     </div>
                                 ) : (
                                     <div className="w-full flex justify-end gap-3">
                                         <Button
                                             type="button"
                                             variant="outline"
-                                            className="h-10 px-5 rounded-lg font-medium text-sm border-slate-200 text-slate-700 hover:bg-slate-100"
+                                            disabled={updateUser.isPending}
+                                            className="h-10 px-5 border-slate-200 text-slate-700 hover:bg-slate-100"
                                             onClick={() => navigate(`/users/${id}`)}
                                         >
                                             Cancel
                                         </Button>
-                                        <Button
-                                            type="submit"
-                                            className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
-                                        >
-                                            Save Changes
-                                        </Button>
+                                        {updateUser.isPending ? (
+                                            <ButtonLoading className="h-10 px-6"/>
+                                        ) : !isTerminalUser ? (
+                                            <Button type="submit" className="h-10 px-6">
+                                                Save Changes
+                                            </Button>
+                                        ) : null}
                                     </div>
                                 )}
                             </CardFooter>

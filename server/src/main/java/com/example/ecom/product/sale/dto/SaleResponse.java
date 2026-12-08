@@ -5,6 +5,7 @@ import com.example.ecom.product.sale.model.Sale;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.Hibernate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -27,7 +28,9 @@ public class SaleResponse {
         if (sale.getProduct() != null) {
             this.productId = sale.getProduct().getId();
             this.productName = sale.getProduct().getName();
-            if (sale.getProduct().getImages() != null) {
+            if (sale.getProduct().getFirstImage() != null) {
+                this.productImage = sale.getProduct().getFirstImage();
+            } else if (Hibernate.isInitialized(sale.getProduct().getImages()) && sale.getProduct().getImages() != null) {
                 this.productImage = sale.getProduct().getImages().stream()
                         .findFirst().map(ProductImage::getImage).orElse(null);
             }

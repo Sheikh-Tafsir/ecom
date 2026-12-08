@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/carousel"
 import {useCartStore} from '@/store/useCartStore'
 import {Skeleton} from "@/components/ui/skeleton"
+import {EmptyState} from "@/components/common/EmptyState"
 import ImageWithSkeleton from "@/components/common/ImageWithSkeleton"
 import ReviewCard from "./ReviewCard"
 import {TOAST_TYPE} from "@/constants/app.constants";
@@ -70,11 +71,17 @@ export default function ProductDetails() {
     const reviewsTotalPages = reviewsData?.totalPages ?? 0;
     const wishlisted = product?.id ? isWishlisted(product.id) : false;
 
+    const isPurchasable =
+        Boolean(product) &&
+        product.quantity > 0 &&
+        (!product.status || product.status === PRODUCT_STATUS.AVAILABLE);
+
     const itemInCart = product?.id ? cart.find(item => item.productId == product.id) : null;
     const inCartQuantity = itemInCart ? itemInCart.quantity : 0;
-    const maxAvailable = product?.quantity ? (product.quantity - inCartQuantity) : 0;
+    const maxAvailable = isPurchasable && product?.quantity ? (product.quantity - inCartQuantity) : 0;
 
     const handleAddToCart = () => {
+        if (!isPurchasable || maxAvailable <= 0) return;
         addToCart(product, quantity);
         setQuantity(1);
         toastify(TOAST_TYPE.SUCCESS, "Product added")
@@ -136,10 +143,15 @@ export default function ProductDetails() {
 
     if (!isProductPending && !product) {
         return (
-            <div className="bg-slate-50 min-h-[60vh] flex items-center justify-center px-4 py-12">
-                <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-8 text-center max-w-md w-full space-y-2">
-                    <h1 className="text-xl font-semibold text-slate-900">Product Not Found</h1>
-                    <p className="text-sm text-slate-500">The product you&apos;re looking for doesn&apos;t exist.</p>
+            <div className="bg-slate-50 min-h-[60vh] px-4 sm:px-6 lg:px-10 pt-3 pb-12">
+                <div className="w-full max-w-[1680px] mx-auto space-y-4">
+                    <BackButton url="/products"/>
+                    <div className="flex items-center justify-center py-8">
+                        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-8 text-center max-w-md w-full space-y-2">
+                            <h1 className="text-xl font-semibold text-slate-900">Product Not Found</h1>
+                            <p className="text-sm text-slate-500">The product you&apos;re looking for doesn&apos;t exist.</p>
+                        </div>
+                    </div>
                 </div>
             </div>
         )
@@ -262,7 +274,7 @@ export default function ProductDetails() {
                         <Separator className="mb-8 opacity-60"/>
 
                         <div className="space-y-6">
-                            {product?.quantity > 0 ? (
+                            {isPurchasable ? (
                                 <>
                                     <div className="flex items-center justify-between">
                                         <div>
@@ -295,8 +307,7 @@ export default function ProductDetails() {
                                     <div className="flex flex-col sm:flex-row gap-3">
                                         <Button
                                             onClick={handleAddToCart}
-                                            size="lg"
-                                            className="flex-1 h-11 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm"
+                                            className="flex-1 h-10"
                                             disabled={maxAvailable <= 0}
                                         >
                                             <ShoppingCart className="h-4 w-4 mr-2"/>
@@ -305,11 +316,11 @@ export default function ProductDetails() {
                                         <Button
                                             type="button"
                                             variant="outline"
-                                            size="lg"
+                                            size="icon"
                                             aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
                                             onClick={() => product?.id && toggleWishlist(product.id)}
                                             className={cn(
-                                                "h-11 w-11 rounded-lg border-slate-200 hover:bg-slate-50",
+                                                "h-10 w-10 border-slate-200 hover:bg-slate-50",
                                                 wishlisted ? "text-red-500 border-red-200 bg-red-50" : "text-slate-500 hover:text-red-500"
                                             )}
                                         >
@@ -318,12 +329,38 @@ export default function ProductDetails() {
                                     </div>
                                 </>
                             ) : (
-                                <div className="p-6 rounded-xl bg-red-50 border border-red-200 flex flex-col items-center text-center">
-                                    <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center text-red-600 mb-3">
+                                <div className="p-6 rounded-xl bg-red-50 border border-red-200 flex flex-col items-center text-center gap-3">
+                                    <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center text-red-600">
                                         <ShoppingCart className="h-5 w-5"/>
                                     </div>
-                                    <h3 className="text-base font-semibold text-red-900 mb-1">Out of Stock</h3>
-                                    <p className="text-sm text-red-700">This item is currently unavailable.</p>
+                                    <div>
+                                        <h3 className="text-base font-semibold text-red-900 mb-1">
+                                            {product?.status && product.status !== PRODUCT_STATUS.AVAILABLE ? product.status : "Out of Stock"}
+                                        </h3>
+                                        <p className="text-sm text-red-700">
+                                            {product?.status === PRODUCT_STATUS.COMING_SOON
+                                                ? "This item is coming soon and is not yet available to purchase."
+                                                : product?.status === PRODUCT_STATUS.DISCONTINUED
+                                                    ? "This product has been discontinued."
+                                                    : "This item is currently unavailable."}
+                                        </p>
+                                    </div>
+                                    {product?.status !== PRODUCT_STATUS.DISCONTINUED && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                                            onClick={() => product?.id && toggleWishlist(product.id)}
+                                            className={cn(
+                                                "border-slate-200 bg-white hover:bg-slate-50",
+                                                wishlisted ? "text-red-600 border-red-200" : "text-slate-700"
+                                            )}
+                                        >
+                                            <Heart className={cn("h-4 w-4 mr-1.5", wishlisted && "fill-current")}/>
+                                            {wishlisted ? "Wishlisted" : "Save to Wishlist"}
+                                        </Button>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -387,13 +424,12 @@ export default function ProductDetails() {
                                         )}
                                     </>
                                 ) : (
-                                    <div className="bg-white rounded-xl p-10 border border-slate-200 text-center shadow-sm">
-                                        <div className="w-12 h-12 rounded-lg bg-slate-50 flex items-center justify-center text-slate-300 mx-auto mb-3">
-                                            <Star className="h-6 w-6"/>
-                                        </div>
-                                        <h3 className="text-base font-medium text-slate-800 mb-1">No reviews yet</h3>
-                                        <p className="text-sm text-slate-500">Be the first to share your thoughts about this product.</p>
-                                    </div>
+                                    <EmptyState
+                                        icon={Star}
+                                        title="No reviews yet"
+                                        description="Be the first to share your thoughts about this product."
+                                        className="py-10"
+                                    />
                                 )}
                             </div>
                         </div>

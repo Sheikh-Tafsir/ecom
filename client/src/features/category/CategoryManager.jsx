@@ -9,6 +9,8 @@ import {Input} from "@/components/ui/input";
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
+    DialogFooter,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
@@ -25,6 +27,7 @@ import FormField from "@/components/common/FormField";
 import InputError from "@/components/common/InputError";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import {AlertAction} from "@/components/common/AlertAction";
+import {EmptyState} from "@/components/common/EmptyState";
 import TableSkeleton from "@/components/common/TableSkeleton";
 import {cn} from "@/lib/utils";
 import {ALERT_TYPE} from "@/constants/app.constants";
@@ -82,7 +85,7 @@ const CategoryManager = () => {
     return (
         <div className="bg-slate-50 min-h-screen">
             <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-6">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
                     <div>
                         <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">Categories</h1>
                         <p className="text-sm text-slate-500 mt-1">Organize products into browseable store categories</p>
@@ -96,16 +99,23 @@ const CategoryManager = () => {
                             <Button
                                 type="button"
                                 onClick={() => setEditingCategory(null)}
-                                className="bg-blue-600 hover:bg-blue-700 text-white font-medium h-10 px-5 rounded-lg"
+                                className="font-medium h-10 px-5 rounded-lg"
                             >
                                 <Plus className="w-4 h-4 mr-2"/>
                                 Add Category
                             </Button>
                         </DialogTrigger>
 
-                    <DialogContent className="sm:max-w-[440px]">
+                    <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[440px] max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
-                            <DialogTitle>{editingCategory ? "Edit Category" : "Create Category"}</DialogTitle>
+                            <DialogTitle className="text-lg font-semibold text-slate-900">
+                                {editingCategory ? "Edit Category" : "Create Category"}
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-slate-500">
+                                {editingCategory
+                                    ? "Update the display name for this product category."
+                                    : "Add a category to organize storefront products."}
+                            </DialogDescription>
                         </DialogHeader>
 
                         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
@@ -113,23 +123,31 @@ const CategoryManager = () => {
 
                             <FormField label="Category Name" field="name" errors={errors} required>
                                 <Input
+                                    id="name"
                                     placeholder="e.g., Electronics"
+                                    aria-invalid={Boolean(errors.name)}
+                                    className="h-10"
                                     {...register("name")}
                                 />
                             </FormField>
 
-                            <div className="flex justify-end gap-2 pt-2">
-                                <Button type="button" variant="outline" onClick={handleClose}>
+                            <DialogFooter className="pt-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={isSubmitting}
+                                    onClick={handleClose}
+                                >
                                     Cancel
                                 </Button>
                                 {isSubmitting ? (
                                     <ButtonLoading/>
                                 ) : (
-                                    <Button type="submit" className="bg-blue-600 hover:bg-blue-700">
+                                    <Button type="submit">
                                         {editingCategory ? "Save Changes" : "Create"}
                                     </Button>
                                 )}
-                            </div>
+                            </DialogFooter>
                         </form>
                     </DialogContent>
                 </Dialog>
@@ -139,37 +157,37 @@ const CategoryManager = () => {
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                         <Table>
                             <TableHeader>
-                                <TableRow className="bg-slate-50 border-b border-slate-200">
-                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">
+                                <TableRow className="bg-slate-50 hover:bg-slate-50 transition-none border-b border-slate-200">
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">
                                         Name
                                     </TableHead>
-                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">
                                         Created At
                                     </TableHead>
-                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-right">
+                                    <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-right">
                                         Actions
                                     </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody className={cn(isFetching && !isPending && "opacity-60 transition-opacity")}>
                                 {isPending ? (
-                                    <TableSkeleton columns={3} rows={5} cellClassName="px-6 py-4"/>
+                                    <TableSkeleton columns={3} rows={5} cellClassName="px-5 py-3.5"/>
                                 ) : categories.map((category) => (
                                     <TableRow key={category.id} className="hover:bg-slate-50 border-b border-slate-100 transition-colors">
-                                        <TableCell className="px-6 py-4 font-medium text-slate-900">
+                                        <TableCell className="px-5 py-3.5 font-medium text-slate-900">
                                             {category.name}
                                         </TableCell>
-                                        <TableCell className="px-6 py-4 text-sm text-slate-600">
+                                        <TableCell className="px-5 py-3.5 text-sm text-slate-600">
                                             {category.createdAt ? formatDateAndTime(category.createdAt) : "-"}
                                         </TableCell>
-                                        <TableCell className="px-6 py-4 text-right">
+                                        <TableCell className="px-5 py-3.5 text-right">
                                             <div className="flex justify-end gap-2">
                                                 <Button
                                                     type="button"
                                                     variant="outline"
-                                                    size="icon"
+                                                    size="icon-sm"
                                                     aria-label={`Edit ${category.name}`}
-                                                    className="h-9 w-9 border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                                                    className="border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
                                                     onClick={() => handleEdit(category)}
                                                 >
                                                     <Pencil className="w-4 h-4"/>
@@ -177,7 +195,9 @@ const CategoryManager = () => {
                                                 <AlertAction
                                                     type={ALERT_TYPE.DELETE}
                                                     icon={true}
+                                                    title="Delete Category"
                                                     description={`Delete category "${category.name}"? Products linked to it will be untagged.`}
+                                                    confirmLabel="Delete"
                                                     onConfirm={() => deleteMutation.mutate(category.id)}
                                                 />
                                             </div>
@@ -188,11 +208,11 @@ const CategoryManager = () => {
                         </Table>
                     </div>
                 ) : (
-                    <div className="text-center py-20 bg-white rounded-xl border border-dashed border-slate-300">
-                        <FolderTree className="w-12 h-12 text-slate-300 mx-auto mb-3"/>
-                        <h3 className="text-base font-semibold text-slate-900 mb-1">No categories yet</h3>
-                        <p className="text-sm text-slate-500">Create your first category to help customers browse products.</p>
-                    </div>
+                    <EmptyState
+                        icon={FolderTree}
+                        title="No categories yet"
+                        description="Create your first category to help customers browse products."
+                    />
                 )}
             </div>
         </div>

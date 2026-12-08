@@ -17,9 +17,9 @@ import java.util.UUID;
 @Repository
 public interface SaleRepository extends JpaRepository<Sale, UUID> {
 
-    @EntityGraph(attributePaths = {"product", "product.images"})
+    @EntityGraph(attributePaths = {"product"})
     @Query("""
-                SELECT DISTINCT s
+                SELECT s
                 FROM Sale s
                 JOIN s.product p
                 WHERE s.createdAt BETWEEN :fromDate AND :toDate

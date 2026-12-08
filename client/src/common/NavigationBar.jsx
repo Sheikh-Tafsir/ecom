@@ -15,6 +15,7 @@ import {useUserStore} from "@/store/useUserStore.js";
 import {useCartStore} from "@/store/useCartStore.js";
 import {PERMISSION} from "@/constants/auth.constants";
 import NotificationBell from "@/components/common/NotificationBell.jsx";
+import UserAvatar from "@/components/common/UserAvatar.jsx";
 
 const PROFILE_MENU = [
     {name: "Profile", href: "/profile", icon: UserIcon},
@@ -106,7 +107,6 @@ export default function Navbar() {
     };
 
     const finalMenuItems = getMenuItems();
-    const userInitial = (user?.name || user?.email || "U").slice(0, 1).toUpperCase();
 
     return (
         <nav className="w-full sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-slate-200">
@@ -204,9 +204,12 @@ export default function Navbar() {
                                             variant="ghost"
                                             className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 h-auto rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors"
                                         >
-                                            <div className="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-xs font-medium text-white">
-                                                {userInitial}
-                                            </div>
+                                            <UserAvatar
+                                                name={user?.name || user?.email}
+                                                image={user?.image}
+                                                size="xs"
+                                                fallbackClassName="bg-slate-800 text-white"
+                                            />
                                             <p className="text-sm font-medium text-slate-700">
                                                 {user?.name?.split(" ")[0] || "Account"}
                                             </p>
@@ -236,12 +239,11 @@ export default function Navbar() {
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             ) : (
-                                <Link
-                                    to="/auth/login"
-                                    className="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
-                                >
-                                    Login
-                                </Link>
+                                <Button asChild size="sm" className="px-4">
+                                    <Link to="/auth/login">
+                                        Login
+                                    </Link>
+                                </Button>
                             )}
                         </div>
 
@@ -350,13 +352,14 @@ export default function Navbar() {
                                 </Button>
                             </div>
                         ) : (
-                            <Link
-                                to="/auth/login"
-                                className="block w-full text-center py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
-                                onClick={() => setIsMobileMenuOpen(false)}
-                            >
-                                Login
-                            </Link>
+                            <Button asChild className="w-full h-10">
+                                <Link
+                                    to="/auth/login"
+                                    onClick={() => setIsMobileMenuOpen(false)}
+                                >
+                                    Login
+                                </Link>
+                            </Button>
                         )}
                     </div>
                 </div>

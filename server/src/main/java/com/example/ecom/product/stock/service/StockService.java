@@ -212,6 +212,9 @@ public class StockService {
 
     private void addItem(Stock stock, CreateStockItemRequest request) {
         Product product = productService.findByIdHelper(request.productId());
+        if (product.isNotActive()) {
+            throw new ValidationException("Cannot add stock for discontinued product: " + product.getId());
+        }
         productService.increaseQuantity(product, request.quantity());
         stock.addItem(product, request.quantity(), request.purchasePrice());
     }
@@ -241,6 +244,9 @@ public class StockService {
 
     private void updateItem(Stock stock, UUID itemId, UpdateStockItemRequest request) {
         StockItem item = getItem(stock, itemId);
+        if (item.getProduct() != null && item.getProduct().isNotActive()) {
+            throw new ValidationException("Cannot update stock for discontinued product: " + item.getProduct().getId());
+        }
         int quantityChange = request.quantity() - item.getQuantity();
         int updatedRemaining = item.getRemaining() + quantityChange;
 

@@ -33,8 +33,9 @@ const ProductFilterToolbar = ({
                     </div>
                     <Input
                         placeholder="Search products..."
+                        aria-label="Search products"
                         {...register("search")}
-                        className="h-11 pl-10 rounded-lg bg-white border-slate-200 shadow-sm font-normal"
+                        className="h-10 pl-10 bg-white shadow-sm font-normal"
                     />
                 </div>
 
@@ -49,7 +50,7 @@ const ProductFilterToolbar = ({
                                 updateQuery({category: val});
                             }}
                         >
-                            <SelectTrigger className="h-11 rounded-lg bg-white border-slate-200 shadow-sm text-sm font-medium text-slate-700">
+                            <SelectTrigger className="h-10 rounded-lg bg-white border-slate-200 shadow-sm text-sm font-medium text-slate-700">
                                 <div className="flex items-center gap-2">
                                     <span className="text-xs text-slate-400 font-normal">Category:</span>
                                     <SelectValue placeholder="All Categories"/>
@@ -81,7 +82,7 @@ const ProductFilterToolbar = ({
                                 updateQuery({sort: val});
                             }}
                         >
-                            <SelectTrigger className="h-11 rounded-lg bg-white border-slate-200 shadow-sm text-sm font-medium text-slate-700">
+                            <SelectTrigger className="h-10 rounded-lg bg-white border-slate-200 shadow-sm text-sm font-medium text-slate-700">
                                 <div className="flex items-center gap-2">
                                     <span className="text-xs text-slate-400 font-normal">Sort:</span>
                                     <SelectValue placeholder="Latest"/>
@@ -179,8 +180,9 @@ const ProductFilterToolbar = ({
 
                     <Button
                         type="button"
+                        variant="outline"
                         onClick={onOpenAiFilter}
-                        className="h-10 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-medium text-sm gap-2"
+                        className="h-10 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200 font-medium text-sm gap-2"
                     >
                         <Sparkles className="h-4 w-4"/>
                         Ask AI Chatbot
@@ -203,19 +205,21 @@ const ProductFilterToolbar = ({
                                     type="button"
                                     onClick={chip.clear}
                                     aria-label={`Remove ${chip.label}`}
-                                    className="hover:text-slate-900 rounded-full"
+                                    className="hover:text-slate-900 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/20"
                                 >
                                     <X className="h-3 w-3"/>
                                 </button>
                             </Badge>
                         ))}
-                        <button
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={onResetAll}
-                            className="text-xs font-medium text-slate-500 hover:text-red-600 ml-1 transition-colors"
+                            className="h-7 px-2 text-xs text-slate-500 hover:text-red-600 hover:bg-red-50 ml-1"
                         >
                             Clear all
-                        </button>
+                        </Button>
                     </div>
                 )}
             </div>

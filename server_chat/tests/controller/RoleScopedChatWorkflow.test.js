@@ -478,6 +478,30 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
             .set('Authorization', `Bearer ${customerToken}`)
             .send({ content: 'After close' });
         assert.strictEqual(blockedSend.status, 403);
+
+        // Double close and reassign on closed ticket both return 409
+        const doubleCloseRes = await request(app)
+            .post(`/chats/support/${ticketId}/close`)
+            .set('Authorization', `Bearer ${adminBToken}`);
+        assert.strictEqual(doubleCloseRes.status, 409);
+
+        const reassignClosedRes = await request(app)
+            .post(`/chats/support/${ticketId}/reassign`)
+            .set('Authorization', `Bearer ${adminBToken}`)
+            .send({ assigneeId: adminAId });
+        assert.strictEqual(reassignClosedRes.status, 409);
+
+        // Reopen succeeds; reopening already-open ticket returns 409
+        const reopenRes = await request(app)
+            .post(`/chats/support/${ticketId}/reopen`)
+            .set('Authorization', `Bearer ${adminBToken}`);
+        assert.strictEqual(reopenRes.status, 200);
+        assert.strictEqual(reopenRes.body.data.status, 'open');
+
+        const doubleReopenRes = await request(app)
+            .post(`/chats/support/${ticketId}/reopen`)
+            .set('Authorization', `Bearer ${adminBToken}`);
+        assert.strictEqual(doubleReopenRes.status, 409);
     });
 
     it('syncs Stage 2 Order Delivery Chat, revokes & kicks previous courier on reassignment, and closes on terminal state', async () => {
@@ -608,6 +632,22 @@ describe('Role-Scoped Chat, Support Queue & Order Delivery Sync Workflows', () =
                 .set('Authorization', `Bearer ${customerToken}`)
                 .send({ content: 'Thanks!' });
             assert.strictEqual(customerAfterClose.status, 403);
+
+            // Stale internal delivery sync does not reopen or reassign an already closed delivery chat
+            const staleSyncRes = await request(app)
+                .post('/chats/internal/delivery/sync')
+                .set('X-Internal-Service-Key', internalKey)
+                .send({
+                    orderId,
+                    customerId,
+                    deliveryManId: courier1Id,
+                    status: 'SHIPPED',
+                    closed: false,
+                    actorId: adminAId,
+                });
+            assert.strictEqual(staleSyncRes.status, 200);
+            assert.strictEqual(staleSyncRes.body.data.status, 'closed');
+            assert.strictEqual(staleSyncRes.body.data.assignedTo, courier2Id);
 
             // Delivery chat cannot be deleted even by participant
             const deleteDeliveryRes = await request(app)

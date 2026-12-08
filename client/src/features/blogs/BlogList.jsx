@@ -12,6 +12,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import PaginationButton from '@/components/common/PaginationButton';
+import {EmptyState} from '@/components/common/EmptyState';
 import {formatDate} from '@/utils/DateUtils';
 import {FIRST_PAGE} from '@/utils/PaginationUtils';
 import {Search, SortAsc} from 'lucide-react';
@@ -150,9 +151,11 @@ const BlogList = () => {
                     gridClassName="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10"
                 />
             ) : posts.length == 0 ? (
-                <div className="text-center py-16 bg-white rounded-xl border border-dashed border-slate-300">
-                    <p className="text-sm font-medium text-slate-600">No articles found{search ? ` for "${search}"` : ''}.</p>
-                </div>
+                <EmptyState
+                    icon={Search}
+                    title="No articles found"
+                    description={search ? `No posts matched "${search}".` : "Check back later for new articles."}
+                />
             ) : (
                 <>
                     <div className={cn("grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10 transition-opacity", isPostsFetching && "opacity-60 pointer-events-none")}>

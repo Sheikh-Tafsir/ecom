@@ -2,12 +2,14 @@ package com.example.ecom.user.user.service;
 
 import com.example.ecom.auth.service.AuthTokenService;
 import com.example.ecom.common.dto.CustomUserDetails;
+import com.example.ecom.common.enums.Permission;
 import com.example.ecom.user.user.model.User;
 import com.example.ecom.common.service.fileStorage.FileStorageService;
 import com.example.ecom.user.user.dto.ChangePasswordRequest;
 import com.example.ecom.user.user.dto.ProfileResponse;
 import com.example.ecom.user.user.dto.UpdateProfileRequest;
 import com.example.ecom.user.user.repository.UserRepository;
+import jakarta.validation.ValidationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -51,6 +53,9 @@ public class ProfileService {
     })
     public User update(UpdateProfileRequest updateProfileRequest, CustomUserDetails userDetails) throws IOException {
         User user = userService.findByIdHelper(userDetails.getId());
+        if (user.isNotActive()) {
+            throw new ValidationException("Inactive account cannot be updated");
+        }
         user.setName(updateProfileRequest.name());
 
         if (fileExists(updateProfileRequest.image())) {
@@ -68,6 +73,9 @@ public class ProfileService {
     @Transactional
     public void updatePassword(ChangePasswordRequest changePasswordRequest, CustomUserDetails userDetails) {
         User user = userService.findByIdHelper(userDetails.getId());
+        if (user.isNotActive()) {
+            throw new ValidationException("Inactive account cannot update password");
+        }
         if (!passwordEncoder.matches(changePasswordRequest.currentPassword(), user.getPassword())) {
             throw new BadCredentialsException("Current password is incorrect");
         }
@@ -83,6 +91,10 @@ public class ProfileService {
             @CacheEvict(value = CACHE_USER, key = "#userDetails.id")
     })
     public void delete(CustomUserDetails userDetails) {
-        userService.delete(userService.findByIdHelper(userDetails.getId()), DELETED);
+        User user = userService.findByIdHelper(userDetails.getId());
+        if (user.getPermissionValues().contains(Permission.SUPER_ADMIN_ACCESS.getValue())) {
+            throw new ValidationException("Super Admin accounts cannot self-delete");
+        }
+        userService.delete(user, DELETED);
     }
 }

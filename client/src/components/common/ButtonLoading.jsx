@@ -1,13 +1,25 @@
-import {Loader2} from "lucide-react"
+import {Loader2} from "lucide-react";
 
-import {Button} from "@/components/ui/button"
-import {cn} from "@/lib/utils"
+import {Button} from "@/components/ui/button";
+import {cn} from "@/lib/utils";
 
-export function ButtonLoading({css, className}) {
+export function ButtonLoading({
+    css,
+    className,
+    variant = "default",
+    size = "default",
+    label = "Please wait",
+}) {
     return (
-        <Button disabled className={cn("w-full", css, className)}>
+        <Button
+            type="button"
+            variant={variant}
+            size={size}
+            disabled
+            className={cn("rounded-lg", css, className)}
+        >
             <Loader2 className="animate-spin"/>
-            Please wait
+            {label}
         </Button>
-    )
+    );
 }

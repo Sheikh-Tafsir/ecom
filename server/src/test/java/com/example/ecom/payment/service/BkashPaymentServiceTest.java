@@ -3,6 +3,7 @@ package com.example.ecom.payment.service;
 import com.example.ecom.payment.config.BkashConfigProperties;
 import com.example.ecom.common.dto.CustomUserDetails;
 import com.example.ecom.order.enums.OrderStatus;
+import com.example.ecom.order.enums.PaymentMethod;
 import com.example.ecom.payment.enums.PaymentStatus;
 import com.example.ecom.order.model.Order;
 import com.example.ecom.order.model.OrderItem;
@@ -82,6 +83,7 @@ class BkashPaymentServiceTest {
         testOrder.setUser(orderOwner);
         testOrder.setTotalPrice(new BigDecimal("1500.00"));
         testOrder.setStatus(OrderStatus.PENDING);
+        testOrder.setPaymentMethod(PaymentMethod.BKASH);
         testOrder.setPaid(false);
         testOrder.setItems(new HashSet<>());
     }
@@ -315,5 +317,46 @@ class BkashPaymentServiceTest {
 
         assertThrows(AccessDeniedException.class, () -> bkashPaymentService.findLatestByOrderId(ORDER_ID, otherDetails));
         verify(paymentRepository, never()).findTopByOrderIdOrderByCreatedAtDesc(any());
+    }
+
+    @Test
+    @DisplayName("Should throw ValidationException when creating bKash payment for COD order")
+    void create_codOrder_throwsValidationException() {
+        testOrder.setPaymentMethod(PaymentMethod.CASH_ON_DELIVERY);
+        CreatePaymentRequest request = new CreatePaymentRequest(USER_ID, ORDER_ID, new BigDecimal("1500.00"), "ref");
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+
+        assertThrows(ValidationException.class, () -> bkashPaymentService.create(request, null));
+    }
+
+    @Test
+    @DisplayName("Should not overwrite COMPLETED payment with FAILED")
+    void updatePaymentStatus_alreadyCompleted_doesNotRevertToFailed() {
+        Payment payment = new Payment();
+        payment.setPaymentIntentId("PAY-DONE");
+        payment.setStatus(PaymentStatus.COMPLETED);
+
+        when(paymentRepository.findByPaymentIntentId("PAY-DONE")).thenReturn(Optional.of(payment));
+        when(paymentRepository.save(payment)).thenReturn(payment);
+
+        bkashPaymentService.updatePaymentStatus("PAY-DONE", null, false);
+
+        assertEquals(PaymentStatus.COMPLETED, payment.getStatus());
+    }
+
+    @Test
+    @DisplayName("Should reject refund when payment is not COMPLETED")
+    void refundPayment_notCompleted_throwsValidationException() {
+        Payment payment = new Payment();
+        payment.setOrderId(ORDER_ID);
+        payment.setPaymentIntentId("PAY-PENDING");
+        payment.setTransactionId("TRX-1");
+        payment.setAmount(new BigDecimal("500.00"));
+        payment.setStatus(PaymentStatus.PENDING);
+
+        when(paymentRepository.findByPaymentIntentId("PAY-PENDING")).thenReturn(Optional.of(payment));
+
+        assertThrows(ValidationException.class,
+                () -> bkashPaymentService.refundPayment("PAY-PENDING", "TRX-1", "100.00", "Customer request"));
     }
 }

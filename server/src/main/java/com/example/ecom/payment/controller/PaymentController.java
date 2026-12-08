@@ -133,6 +133,7 @@ public class PaymentController {
     /**
      * Refund endpoint
      */
+    @Idempotent
     @PostMapping("/refund")
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")

@@ -4,7 +4,8 @@ const {logger} = require('../config/logger');
 const {TYPING_EVENT, TYPING_BROADCAST_EVENT} = require('./socketEvents');
 const ChatService = require('../service/ChatService');
 const BlockService = require('../service/BlockService');
-const {CHAT_TYPE} = require('../utils/Enum');
+const {CHAT_TYPE, CHAT_STATUS} = require('../utils/Enum');
+const {isAdminUser} = require('../middleware/AuthorizationMiddleware');
 
 const TYPING_THROTTLE_PREFIX = 'typing:';
 const TYPING_THROTTLE_TTL = 2; // seconds
@@ -29,9 +30,19 @@ const setupTypingHandler = (io, socket) => {
             const set = await CacheService.set(throttleKey, '1', 'EX', TYPING_THROTTLE_TTL, 'NX');
             if (!set) return; // Throttled
 
+            const chatMeta = await ChatService.getChatMetadata(chatId);
+            if (!chatMeta || chatMeta.status === CHAT_STATUS.CLOSED) {
+                return; // Do not broadcast typing in closed or missing chats
+            }
+
+            if (chatMeta.type === CHAT_TYPE.SUPPORT && isAdminUser(user)) {
+                if (!chatMeta.assignedTo || String(chatMeta.assignedTo) !== String(user.id)) {
+                    return; // Admins must claim/be assigned before typing in support tickets
+                }
+            }
+
             // Block check for DMs: don't broadcast typing to a blocked user
-            const chatType = await ChatService.getChatType(chatId);
-            if (chatType === CHAT_TYPE.DIRECT) {
+            if (chatMeta.type === CHAT_TYPE.DIRECT) {
                 const participants = await ChatService.findChatParticipantsByChatId(chatId);
                 const otherUser = participants.find(p => p.userId !== user.id);
                 if (otherUser && await BlockService.isBlocked(user.id, otherUser.userId)) {

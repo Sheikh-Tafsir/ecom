@@ -30,7 +30,10 @@ const StockItemSchema = z.object({
     name: z.string(),
     image: z.string().optional(),
     quantity: z.coerce.number().int().min(1, "Quantity must be at least 1"),
-    purchasePrice: z.coerce.number().min(0, "Purchase price must be positive"),
+    purchasePrice: z.preprocess(
+        (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+        z.coerce.number({error: "Purchase price is required"}).min(0, "Purchase price must be positive")
+    ),
 });
 
 const StockSchema = z.object({
@@ -128,13 +131,13 @@ const StockCreate = () => {
                     <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
                         New Stock Purchase
                     </h1>
-                    <p className="text-slate-500 font-medium mt-1">
+                    <p className="text-sm text-slate-500 mt-1">
                         Record an inventory restock batch and unit purchase costs
                     </p>
                 </div>
 
                 {/* Product Search Card */}
-                <Card className="border-slate-100 border border-slate-200 shadow-sm rounded-xl bg-white bg-white">
+                <Card className="border border-slate-200 shadow-sm rounded-xl bg-white">
                     <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
                         <div className="flex items-center gap-3">
                             <div className="p-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700">
@@ -142,7 +145,7 @@ const StockCreate = () => {
                             </div>
                             <div>
                                 <CardTitle className="text-base font-semibold text-slate-900">Search Products</CardTitle>
-                                <CardDescription className="text-slate-500 font-medium">
+                                <CardDescription className="text-xs text-slate-500 mt-0.5">
                                     Search for catalog items to include in this stock entry
                                 </CardDescription>
                             </div>
@@ -152,7 +155,7 @@ const StockCreate = () => {
                         <div className="relative">
                             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 h-4 w-4"/>
                             <Input
-                                className="h-12 pl-10 pr-10 rounded-xl border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-400"
+                                className="h-10 pl-10 pr-10"
                                 placeholder="Type at least 2 characters to search..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -169,7 +172,7 @@ const StockCreate = () => {
                                         <button
                                             key={product.id}
                                             type="button"
-                                            className="w-full text-left p-3.5 hover:bg-blue-50 cursor-pointer flex justify-between items-center border-b border-slate-50 last:border-b-0 transition-colors"
+                                            className="w-full text-left p-3.5 hover:bg-blue-50 focus-visible:outline-none focus-visible:bg-blue-50 cursor-pointer flex justify-between items-center border-b border-slate-50 last:border-b-0 transition-colors"
                                             onClick={() => addProductToItems(product)}
                                         >
                                             <div className="flex items-center min-w-0 flex-1">
@@ -200,7 +203,7 @@ const StockCreate = () => {
 
                 {/* Selected Items Form */}
                 <form onSubmit={handleSubmit(onSubmit)}>
-                    <Card className="border-slate-100 border border-slate-200 shadow-sm rounded-xl bg-white overflow-hidden bg-white">
+                    <Card className="border border-slate-200 shadow-sm rounded-xl bg-white overflow-hidden">
                         <CardHeader className="bg-slate-50/70 border-b border-slate-100 p-6">
                             <div className="flex items-center gap-3">
                                 <div className="p-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700">
@@ -208,7 +211,7 @@ const StockCreate = () => {
                                 </div>
                                 <div>
                                     <CardTitle className="text-base font-semibold text-slate-900">Selected Items</CardTitle>
-                                    <CardDescription className="text-slate-500 font-medium">
+                                    <CardDescription className="text-xs text-slate-500 mt-0.5">
                                         Set batch quantities and unit purchase prices
                                     </CardDescription>
                                 </div>
@@ -216,8 +219,10 @@ const StockCreate = () => {
                         </CardHeader>
 
                         <CardContent className="p-6 space-y-4">
+                            <InputError errors={errors} field={GLOBAL_ERROR}/>
+
                             {fields.length === 0 ? (
-                                <div className="text-center py-12 text-slate-400 font-semibold text-sm border border-dashed border-slate-300 rounded-xl bg-slate-50">
+                                <div className="text-center py-12 text-slate-500 font-medium text-sm border border-dashed border-slate-300 rounded-xl bg-slate-50">
                                     No items selected yet. Use the product search above to add items.
                                 </div>
                             ) : (
@@ -225,7 +230,7 @@ const StockCreate = () => {
                                     {fields.map((field, index) => (
                                         <div
                                             key={field.id}
-                                            className="flex flex-col md:flex-row md:items-center gap-4 p-4 border border-slate-100 rounded-xl bg-slate-50/70"
+                                            className="flex flex-col md:flex-row md:items-center gap-4 p-4 border border-slate-200 rounded-xl bg-slate-50/70"
                                         >
                                             <div className="w-16 h-16 shrink-0 rounded-lg overflow-hidden bg-white border border-slate-200">
                                                 <img
@@ -244,10 +249,10 @@ const StockCreate = () => {
 
                                             <div className="flex flex-wrap items-end gap-4">
                                                 <div className="space-y-1.5">
-                                                    <Label className="text-xs font-medium text-slate-700 text-slate-400">
+                                                    <Label className="text-xs font-medium text-slate-700">
                                                         Quantity
                                                     </Label>
-                                                    <div className="flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden h-10">
+                                                    <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden h-10">
                                                         <Button
                                                             type="button"
                                                             variant="ghost"
@@ -263,10 +268,10 @@ const StockCreate = () => {
                                                         </Button>
                                                         <Input
                                                             type="number"
+                                                            aria-invalid={Boolean(errors.items?.[index]?.quantity)}
                                                             className="w-14 h-9 text-center font-medium text-sm border-0 focus-visible:ring-0 px-1"
                                                             {...register(`items.${index}.quantity`)}
                                                             min={1}
-                                                            required
                                                         />
                                                         <Button
                                                             type="button"
@@ -286,22 +291,22 @@ const StockCreate = () => {
                                                 </div>
 
                                                 <div className="space-y-1.5">
-                                                    <Label className="text-xs font-medium text-slate-700 text-slate-400">
+                                                    <Label className="text-xs font-medium text-slate-700">
                                                         Unit Price ({CURRENCY_SYMBOL})
                                                     </Label>
                                                     <Input
                                                         type="number"
                                                         step="0.01"
-                                                        className="h-10 w-28 rounded-xl border-slate-200 bg-white font-semibold"
+                                                        aria-invalid={Boolean(errors.items?.[index]?.purchasePrice)}
+                                                        className="h-10 w-28 bg-white font-semibold"
                                                         {...register(`items.${index}.purchasePrice`)}
                                                         min={0}
-                                                        required
                                                     />
                                                     <InputError errors={errors} field={`items.${index}.purchasePrice`}/>
                                                 </div>
 
                                                 <div className="space-y-1.5 text-right min-w-[90px]">
-                                                    <Label className="text-xs font-medium text-slate-700 text-slate-400">
+                                                    <Label className="text-xs font-medium text-slate-700">
                                                         Subtotal
                                                     </Label>
                                                     <p className="h-10 flex items-center justify-end font-semibold text-slate-900">
@@ -314,7 +319,7 @@ const StockCreate = () => {
                                                     variant="outline"
                                                     size="icon"
                                                     aria-label="Remove item"
-                                                    className="h-10 w-10 rounded-xl text-red-500 border-red-100 hover:text-red-700 hover:bg-red-50"
+                                                    className="h-10 w-10 text-red-500 border-red-200 hover:text-red-700 hover:bg-red-50"
                                                     onClick={() => remove(index)}
                                                 >
                                                     <Trash2 className="h-4 w-4"/>
@@ -337,23 +342,23 @@ const StockCreate = () => {
                             <InputError errors={errors} field="items"/>
                         </CardContent>
 
-                        <CardFooter className="bg-slate-50/50 border-t border-slate-100 p-6 flex flex-col gap-4">
-                            <InputError errors={errors} field={GLOBAL_ERROR}/>
+                        <CardFooter className="bg-slate-50 border-t border-slate-200 px-6 py-4 flex flex-col gap-4">
                             <div className="w-full flex gap-3">
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    className="flex-1 h-10 rounded-lg font-medium border-slate-200 text-slate-700 hover:bg-slate-100"
+                                    disabled={stockMutation.isPending}
+                                    className="flex-1 h-10 border-slate-200 text-slate-700 hover:bg-slate-100"
                                     onClick={() => navigate("/stocks")}
                                 >
                                     Cancel
                                 </Button>
                                 {stockMutation.isPending ? (
-                                    <ButtonLoading className="flex-[2] h-12 rounded-xl bg-blue-600"/>
+                                    <ButtonLoading className="flex-[2] h-10"/>
                                 ) : (
                                     <Button
                                         type="submit"
-                                        className="flex-[2] h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                        className="flex-[2] h-10"
                                         disabled={fields.length === 0}
                                     >
                                         Save Stock Purchase

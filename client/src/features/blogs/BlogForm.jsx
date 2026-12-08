@@ -1,9 +1,8 @@
-import {Controller} from "react-hook-form";
+import {Controller, useWatch} from "react-hook-form";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Label} from "@/components/ui/label";
 import {
     Select,
     SelectContent,
@@ -29,23 +28,27 @@ const modules = {
 };
 
 const BlogForm = ({register, control, errors, isPending, editingPost, onSubmit, onCancel}) => {
+    const currentStatus = useWatch({control, name: "status", defaultValue: BLOG_STATUS.DRAFT});
     return (
         <form onSubmit={onSubmit} className="space-y-5 pt-3">
             <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-            <FormField label="Post Title" field="title" errors={errors} required labelClassName="text-xs font-medium text-slate-700">
+            <FormField label="Post Title" field="title" errors={errors} required>
                 <Input
                     id="title"
+                    aria-invalid={Boolean(errors.title)}
                     {...register("title")}
-                    className={cn("h-10 rounded-lg border-slate-200", errors.title && "border-red-500")}
+                    className="h-10"
                 />
             </FormField>
 
-            <div className="space-y-2">
-                <Label className="text-xs font-medium text-slate-700 mb-1.5 block">
-                    Content (Visual Editor) <span className="text-red-600">*</span>
-                </Label>
-                <div className="rounded-lg border border-slate-200 bg-white overflow-hidden [&_.ql-container]:min-h-[280px] [&_.ql-editor]:min-h-[280px]">
+            <FormField label="Content (Visual Editor)" field="content" errors={errors} required>
+                <div
+                    className={cn(
+                        "rounded-lg border border-slate-200 bg-white overflow-hidden [&_.ql-container]:min-h-[280px] [&_.ql-editor]:min-h-[280px]",
+                        errors.content && "border-red-500"
+                    )}
+                >
                     <Controller
                         name="content"
                         control={control}
@@ -61,31 +64,32 @@ const BlogForm = ({register, control, errors, isPending, editingPost, onSubmit, 
                         )}
                     />
                 </div>
-                <InputError errors={errors} field="content"/>
-            </div>
+            </FormField>
 
             <div className="grid md:grid-cols-3 gap-5">
-                <FormField label="Author" field="author" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                <FormField label="Author" field="author" errors={errors}>
                     <Input
                         id="author"
+                        aria-invalid={Boolean(errors.author)}
                         {...register("author")}
-                        className="h-10 rounded-lg border-slate-200"
+                        className="h-10"
                     />
                 </FormField>
-                <FormField label="Image URL" field="imageUrl" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                <FormField label="Image URL" field="imageUrl" errors={errors}>
                     <Input
                         id="imageUrl"
+                        aria-invalid={Boolean(errors.imageUrl)}
                         {...register("imageUrl")}
-                        className={cn("h-10 rounded-lg border-slate-200", errors.imageUrl && "border-red-500")}
+                        className="h-10"
                     />
                 </FormField>
-                <FormField label="Status" field="status" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                <FormField label="Status" field="status" errors={errors}>
                     <Controller
                         name="status"
                         control={control}
                         render={({field}) => (
                             <Select onValueChange={field.onChange} value={field.value}>
-                                <SelectTrigger className="h-10 rounded-lg border-slate-200">
+                                <SelectTrigger aria-invalid={Boolean(errors.status)} className="h-10">
                                     <SelectValue/>
                                 </SelectTrigger>
                                 <SelectContent>
@@ -98,20 +102,26 @@ const BlogForm = ({register, control, errors, isPending, editingPost, onSubmit, 
                 </FormField>
             </div>
 
-            <DialogFooter className="gap-2 pt-2">
+            <DialogFooter className="pt-2">
                 {onCancel && (
-                    <Button type="button" variant="outline" onClick={onCancel} className="rounded-lg font-medium">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isPending}
+                        onClick={onCancel}
+                    >
                         Cancel
                     </Button>
                 )}
                 {isPending ? (
-                    <ButtonLoading className="flex-1 bg-blue-600 rounded-lg"/>
+                    <ButtonLoading className="flex-1"/>
                 ) : (
-                    <Button
-                        type="submit"
-                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg h-10"
-                    >
-                        {editingPost ? "Update Post" : "Publish Post"}
+                    <Button type="submit" className="flex-1">
+                        {editingPost
+                            ? "Update Post"
+                            : currentStatus === BLOG_STATUS.PUBLISHED
+                                ? "Publish Post"
+                                : "Save Draft"}
                     </Button>
                 )}
             </DialogFooter>

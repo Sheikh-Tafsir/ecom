@@ -55,7 +55,7 @@ const ForgetPassword = () => {
                                 <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mb-2">
                                     <KeyRound className="w-5 h-5"/>
                                 </div>
-                                <CardTitle className="text-xl font-semibold text-slate-900">Forgot Password</CardTitle>
+                                <CardTitle className="text-2xl font-semibold text-slate-900">Forgot Password</CardTitle>
                                 <CardDescription className="text-sm text-slate-500">
                                     Enter your registered email and we&apos;ll send you a 6-digit reset code
                                 </CardDescription>
@@ -69,27 +69,23 @@ const ForgetPassword = () => {
                                     field="email"
                                     errors={errors}
                                     required
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <Input
                                         id="email"
                                         type="email"
                                         placeholder="name@example.com"
-                                        className="h-10 rounded-lg border-slate-200 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        aria-invalid={Boolean(errors.email)}
+                                        className="h-10"
                                         {...register("email")}
-                                        required
                                     />
                                 </FormField>
                             </CardContent>
 
                             <CardFooter className="flex flex-col gap-3.5 pt-2">
                                 {forgetPasswordMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-10 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="w-full h-10"/>
                                 ) : (
-                                    <Button
-                                        type="submit"
-                                        className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
-                                    >
+                                    <Button type="submit" className="w-full h-10">
                                         Send Reset Code
                                     </Button>
                                 )}

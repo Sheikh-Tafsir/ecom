@@ -9,12 +9,13 @@ import {z} from "zod";
 import {Button} from "@/components/ui/button.jsx";
 import {Card, CardContent, CardFooter, CardHeader, CardTitle} from "@/components/ui/card.jsx";
 import {Input} from "@/components/ui/input.jsx";
-import {Label} from "@/components/ui/label.jsx";
 
 import {AuthenticatedAxios} from "@/services/http/Axios";
 import {AlertAction} from "@/components/common/AlertAction";
+import {BackButton} from "@/components/common/BackButton";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
 import ImageInput from "@/components/common/ImageInput";
+import InputReadOnly from "@/components/common/InputReadOnly";
 import FormCardSkeleton from "@/components/common/FormCardSkeleton";
 import StatusBadge from "@/components/common/StatusBadge";
 import FormField from "@/components/common/FormField";
@@ -177,8 +178,14 @@ const Profile = () => {
 
     return (
         <div className="bg-slate-50 min-h-screen">
-            <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-                <div className="mb-6">
+            <div className={cn("w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8", isEditable ? "pt-3 pb-8 md:pt-4 md:pb-8 space-y-4" : "py-6 md:py-8 space-y-6")}>
+                {isEditable && (
+                    <div className="flex items-center justify-between gap-4">
+                        <BackButton url="/profile" label="Back to Profile"/>
+                    </div>
+                )}
+
+                <div>
                     <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-1">Account Settings</h1>
                     <p className="text-sm text-slate-500">Manage your personal information and security preferences</p>
                 </div>
@@ -222,23 +229,22 @@ const Profile = () => {
                                     <div className="space-y-4">
                                         <InputError errors={errors} field={GLOBAL_ERROR}/>
 
-                                        <FormField label="Full Name" field="name" errors={errors} labelClassName="text-xs font-medium text-slate-700">
+                                        <FormField label="Full Name" field="name" errors={errors} required>
                                             <Input
+                                                id="name"
+                                                aria-invalid={Boolean(errors.name)}
                                                 {...register("name")}
                                                 placeholder="Md Rafiquddin"
                                                 className={cn(
-                                                    "h-10 rounded-lg",
-                                                    isEditable ? "border-slate-200" : "bg-slate-50 border-slate-200 cursor-not-allowed text-slate-600"
+                                                    "h-10",
+                                                    !isEditable && "bg-slate-50 border-slate-200 cursor-not-allowed text-slate-600"
                                                 )}
                                             />
                                         </FormField>
 
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium text-slate-600">Email Address</Label>
-                                            <div className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3.5 flex items-center text-slate-600 text-sm min-w-0">
-                                                <span className="truncate">{text(watch("email"), "")}</span>
-                                            </div>
-                                        </div>
+                                        <InputReadOnly label="Email Address">
+                                            <span className="truncate">{text(watch("email"), "")}</span>
+                                        </InputReadOnly>
                                     </div>
                                 </div>
 
@@ -248,12 +254,9 @@ const Profile = () => {
                                     </h3>
 
                                     <div className="space-y-4">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs font-medium text-slate-600">Current Role</Label>
-                                            <div className="h-10 rounded-lg bg-slate-50 border border-slate-200 px-3.5 flex items-center text-slate-700 text-sm min-w-0">
-                                                <span className="truncate">{Array.isArray(watch("roles")) ? watch("roles").join(", ") : text(watch("roles"), "Standard User")}</span>
-                                            </div>
-                                        </div>
+                                        <InputReadOnly label="Current Role" className="text-slate-700">
+                                            <span className="truncate">{Array.isArray(watch("roles")) ? watch("roles").join(", ") : text(watch("roles"), "Standard User")}</span>
+                                        </InputReadOnly>
 
                                         <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
                                             <h4 className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
@@ -273,20 +276,22 @@ const Profile = () => {
                             <UploadProgress progress={progress}/>
 
                             <div className="w-full flex flex-col sm:flex-row items-center justify-end gap-3">
-                                {saveProfileMutation.isPending ? (
-                                    <ButtonLoading className="h-10 px-6 rounded-lg bg-blue-600"/>
-                                ) : !isEditable ? (
+                                {!isEditable ? (
                                     <>
                                         <AlertAction
                                             onConfirm={() => deleteProfile.mutate()}
                                             type={ALERT_TYPE.DELETE}
-                                            css="w-full sm:w-auto h-10 px-4 rounded-lg font-medium text-sm"
+                                            title="Delete your account?"
+                                            description="This will permanently deactivate your account and sign you out."
+                                            triggerLabel="Delete Account"
+                                            confirmLabel="Delete Account"
+                                            css="w-full sm:w-auto h-10 px-4 text-sm"
                                         />
 
                                         <Button
                                             asChild
                                             variant="outline"
-                                            className="w-full sm:w-auto h-10 px-4 rounded-lg border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-100"
+                                            className="w-full sm:w-auto h-10 px-4 border-slate-200 text-slate-700 hover:bg-slate-100"
                                         >
                                             <Link to="/profile/change-password">
                                                 <KeyRound className="w-4 h-4 mr-1.5"/>
@@ -296,7 +301,7 @@ const Profile = () => {
 
                                         <Button
                                             type="button"
-                                            className="w-full sm:w-auto h-10 px-5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm"
+                                            className="w-full sm:w-auto h-10 px-5"
                                             onClick={handleNavigateToEdit}
                                         >
                                             <Pencil className="w-4 h-4 mr-1.5"/>
@@ -308,17 +313,19 @@ const Profile = () => {
                                         <Button
                                             type="button"
                                             variant="outline"
-                                            className="h-10 px-5 rounded-lg font-medium text-sm text-slate-700 border-slate-200 hover:bg-slate-100"
+                                            disabled={saveProfileMutation.isPending}
+                                            className="h-10 px-5 border-slate-200 text-slate-700 hover:bg-slate-100"
                                             onClick={() => navigate("/profile")}
                                         >
                                             Cancel
                                         </Button>
-                                        <Button
-                                            type="submit"
-                                            className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm"
-                                        >
-                                            Save Changes
-                                        </Button>
+                                        {saveProfileMutation.isPending ? (
+                                            <ButtonLoading className="h-10 px-6"/>
+                                        ) : (
+                                            <Button type="submit" className="h-10 px-6">
+                                                Save Changes
+                                            </Button>
+                                        )}
                                     </div>
                                 )}
                             </div>

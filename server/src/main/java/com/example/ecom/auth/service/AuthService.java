@@ -105,7 +105,7 @@ public class AuthService {
     @Transactional
     public TokenDto verifySignupOtp(VerifySignupOtpRequest request) {
         User user = findByEmail(request.email());
-        if (isNull(user)) {
+        if (isNull(user) || Boolean.TRUE.equals(user.getDeleted())) {
             throw new BadCredentialsException("User not found");
         }
 
@@ -126,7 +126,7 @@ public class AuthService {
     public void forgetPassword(OtpRequest request) {
         User user = findByEmail(request.email());
 
-        if (isNull(user)) {
+        if (isNull(user) || user.isNotActive()) {
             throw new ValidationException("Email is invalid");
         }
 
@@ -138,7 +138,7 @@ public class AuthService {
     public void verifyForgetPasswordOtp(VerifyForgetPasswordOtpRequest request) {
         User user = findByEmail(request.email());
 
-        if (isNull(user)) {
+        if (isNull(user) || user.isNotActive()) {
             throw new BadCredentialsException("User not found");
         }
 

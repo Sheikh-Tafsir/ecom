@@ -69,13 +69,15 @@ const ReviewSave = () => {
     };
 
     return (
-        <Card className="h-fit">
+        <Card className="h-fit border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
             <form onSubmit={handleSubmit(onSubmit)}>
-                <CardHeader>
-                    <CardTitle>{isEditing ? "Edit Your Review" : "Add Review"}</CardTitle>
+                <CardHeader className="bg-white border-b border-slate-200 px-6 py-4">
+                    <CardTitle className="text-base font-semibold text-slate-900">
+                        {isEditing ? "Edit Your Review" : "Add Review"}
+                    </CardTitle>
                 </CardHeader>
 
-                <CardContent className="space-y-4 px-6">
+                <CardContent className="p-6 space-y-4">
                     <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                     <FormField label="Rating" field="rating" errors={errors} required>
@@ -87,7 +89,7 @@ const ReviewSave = () => {
                                     value={String(field.value)}
                                     onValueChange={(value) => field.onChange(Number(value))}
                                 >
-                                    <SelectTrigger>
+                                    <SelectTrigger id="rating" aria-invalid={Boolean(errors.rating)} className="h-10">
                                         <SelectValue placeholder="Select Rating"/>
                                     </SelectTrigger>
 
@@ -107,17 +109,19 @@ const ReviewSave = () => {
 
                     <FormField label="Review" field="comment" errors={errors}>
                         <Textarea
+                            id="comment"
+                            aria-invalid={Boolean(errors.comment)}
                             {...register("comment")}
                             placeholder="Write your review..."
                         />
                     </FormField>
                 </CardContent>
 
-                <CardFooter className="flex gap-2">
+                <CardFooter className="bg-slate-50 border-t border-slate-200 px-6 py-4 flex items-center gap-2">
                     {saveReviewMutation.isPending ? (
-                        <ButtonLoading/>
+                        <ButtonLoading className="flex-1"/>
                     ) : (
-                        <Button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-700">
+                        <Button type="submit" className="flex-1">
                             {isEditing ? "Update Review" : "Add Review"}
                         </Button>
                     )}
@@ -126,6 +130,8 @@ const ReviewSave = () => {
                         <AlertAction
                             type={ALERT_TYPE.DELETE}
                             icon={true}
+                            title="Delete review?"
+                            confirmLabel="Delete"
                             description="Delete your review for this product?"
                             onConfirm={() => myReview?.id && deleteReviewMutation.mutate(myReview.id)}
                         />

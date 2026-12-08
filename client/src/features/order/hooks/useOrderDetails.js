@@ -50,6 +50,7 @@ export const useOrderDetails = (id) => {
     });
 
     const isOwner = Boolean(user?.id && order?.userId && String(user.id) === String(order.userId));
+    const isAssignedDelivery = Boolean(user?.id && order?.deliveryManId && String(user.id) === String(order.deliveryManId));
     const isBkashOrder = order?.paymentMethod === PAYMENT_METHOD.BKASH;
 
     const {data: paymentSummary} = useQuery({
@@ -135,7 +136,11 @@ export const useOrderDetails = (id) => {
             });
             return response.data?.data ?? response.data;
         },
-        onSuccess: async (_data, reason) => {
+        onSuccess: async (data, reason) => {
+            if (data?.statusCode && data.statusCode !== "0000") {
+                toastify(TOAST_TYPE.ERROR, data.statusMessage || "bKash refund failed");
+                return;
+            }
             toastify(TOAST_TYPE.SUCCESS, "bKash refund submitted");
             if ([ORDER_STATUS.ACCEPTED, ORDER_STATUS.LOST, ORDER_STATUS.RETURNED].includes(order?.status)) {
                 try {
@@ -143,8 +148,11 @@ export const useOrderDetails = (id) => {
                         status: ORDER_STATUS.REFUNDED,
                         comment: `Refunded via bKash: ${reason || "Customer request"}`,
                     });
-                } catch {
-                    // Refund succeeded; admin can still transition manually if disallowed
+                } catch (statusErr) {
+                    toastify(
+                        TOAST_TYPE.WARNING,
+                        extractApiErrorMessage(statusErr, "bKash refunded, but failed to update order status automatically.")
+                    );
                 }
             }
             await refreshOrder();
@@ -239,9 +247,11 @@ export const useOrderDetails = (id) => {
         paymentSummary,
         isInitialLoading,
         isPageFetching,
+        isError,
         userIsAdmin,
         userIsDelivery,
         isOwner,
+        isAssignedDelivery,
         isBkashOrder,
         isPaying,
         isSupportLoading,

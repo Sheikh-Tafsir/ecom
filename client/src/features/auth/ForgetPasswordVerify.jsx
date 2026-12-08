@@ -80,7 +80,7 @@ const ForgetPasswordVerify = () => {
                                 <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mb-2">
                                     <ShieldAlert className="w-5 h-5"/>
                                 </div>
-                                <CardTitle className="text-xl font-semibold text-slate-900">Reset Password</CardTitle>
+                                <CardTitle className="text-2xl font-semibold text-slate-900">Reset Password</CardTitle>
                                 <CardDescription className="text-sm text-slate-500">
                                     {email
                                         ? `Enter the 6-digit reset code sent to ${email}`
@@ -145,9 +145,9 @@ const ForgetPasswordVerify = () => {
                                                     id="password"
                                                     type={showPassword ? "text" : "password"}
                                                     placeholder="••••••••"
-                                                    className="h-10 rounded-lg border-slate-200 pr-10 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                                    aria-invalid={Boolean(errors.password)}
+                                                    className="h-10 pr-10"
                                                     {...register("password")}
-                                                    required
                                                 />
                                                 <Button
                                                     type="button"
@@ -174,9 +174,9 @@ const ForgetPasswordVerify = () => {
                                                     id="confirmPassword"
                                                     type={showConfirmPassword ? "text" : "password"}
                                                     placeholder="••••••••"
-                                                    className="h-10 rounded-lg border-slate-200 pr-10 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                                    aria-invalid={Boolean(errors.confirmPassword)}
+                                                    className="h-10 pr-10"
                                                     {...register("confirmPassword")}
-                                                    required
                                                 />
                                                 <Button
                                                     type="button"
@@ -196,25 +196,25 @@ const ForgetPasswordVerify = () => {
 
                             <CardFooter className="flex flex-col gap-3 pt-2">
                                 {verifyForgetPasswordMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-10 rounded-lg bg-blue-600"/>
+                                    <ButtonLoading className="w-full h-10"/>
                                 ) : (
                                     <Button
                                         type="submit"
                                         disabled={!email || resendForgetOtpMutation.isPending}
-                                        className="w-full h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors"
+                                        className="w-full h-10"
                                     >
                                         Reset Password
                                     </Button>
                                 )}
 
                                 {resendForgetOtpMutation.isPending ? (
-                                    <ButtonLoading className="w-full h-10 rounded-lg"/>
+                                    <ButtonLoading variant="outline" className="w-full h-10"/>
                                 ) : (
                                     <Button
                                         type="button"
                                         variant="outline"
                                         disabled={!email || verifyForgetPasswordMutation.isPending}
-                                        className="w-full h-10 rounded-lg border-slate-200 text-slate-700 font-medium"
+                                        className="w-full h-10 border-slate-200 text-slate-700"
                                         onClick={() => resendForgetOtpMutation.mutate(email)}
                                     >
                                         Resend Reset Code

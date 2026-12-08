@@ -49,10 +49,12 @@ public class SaleService {
     private final ProductRepository productRepository;
 
     @PreAuthorize("hasAuthority(T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
+    @Transactional(readOnly = true)
     public Page<SaleResponse> findAll(LocalDate fromDate, LocalDate toDate, UUID productId, String productName, Pageable pageable) {
         DateRangeDto dateRange = resolveDates(fromDate, toDate);
+        String normalizedProduct = productName != null && !productName.isBlank() ? productName.trim() : null;
 
-        return saleRepository.findAllByMonth(dateRange.fromDate(), dateRange.toDate(), productId, productName, getValidPageable(pageable))
+        return saleRepository.findAllByMonth(dateRange.fromDate(), dateRange.toDate(), productId, normalizedProduct, getValidPageable(pageable))
                 .map(SaleResponse::new);
     }
 

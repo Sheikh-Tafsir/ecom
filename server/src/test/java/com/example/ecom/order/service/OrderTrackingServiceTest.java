@@ -98,6 +98,7 @@ class OrderTrackingServiceTest {
         User courier = new User();
         courier.setId(COURIER_ID);
         courier.setName("David Courier");
+        order.setDeliveryMan(courier);
 
         CustomUserDetails courierDetails = new CustomUserDetails(
                 COURIER_ID,

@@ -15,7 +15,7 @@ public enum OrderStatus {
     REJECTED("Rejected"),
     SHIPPED("Shipped"),     // dispatched
     DELIVERED("Delivered"), // received by customer
-    COMPLETED("Completed"),   // canceled by admin
+    COMPLETED("Completed"),   // final completed order state
     LOST("Lost"), // lost while delivery
     RETURNED("Returned"),
     REFUNDED("Refunded");

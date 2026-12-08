@@ -14,6 +14,7 @@ import {Button} from "@/components/ui/button";
 import {AlertAction} from "@/components/common/AlertAction";
 import TableSkeleton from "@/components/common/TableSkeleton";
 import StatusBadge from "@/components/common/StatusBadge";
+import EmptyState from "@/components/common/EmptyState";
 import {ALERT_TYPE, TOAST_TYPE} from "@/constants/app.constants";
 import {toastify} from "@/common/toastify.js";
 import {SYSTEM_ROLE_NAMES, useRoleMutations, useRolesList} from "./hooks/useRoles";
@@ -98,9 +99,9 @@ const Roles = () => {
                                                     <Button
                                                         type="button"
                                                         variant="outline"
-                                                        size="icon"
+                                                        size="icon-sm"
                                                         aria-label={`Edit ${role.name}`}
-                                                        className="h-8 w-8 text-slate-700 border-slate-200 hover:bg-slate-50"
+                                                        className="text-slate-700 border-slate-200 hover:text-blue-600 hover:bg-blue-50"
                                                         onClick={() => navigate(`/roles/${role.id}/edit`)}
                                                     >
                                                         <Pencil className="w-4 h-4"/>
@@ -109,6 +110,8 @@ const Roles = () => {
                                                         <AlertAction
                                                             onConfirm={() => deleteRole.mutate(role.id)}
                                                             type={ALERT_TYPE.DELETE}
+                                                            title={`Delete "${role.name}" role?`}
+                                                            triggerLabel={`Delete ${role.name}`}
                                                             description={`Delete the "${role.name}" role? Users holding this role will lose its permissions.`}
                                                             icon={true}
                                                         />
@@ -121,13 +124,12 @@ const Roles = () => {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={3} className="py-16 text-center">
-                                        <div className="flex flex-col items-center gap-2">
-                                            <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center mb-1">
-                                                <Shield className="w-5 h-5 text-slate-400"/>
-                                            </div>
-                                            <p className="text-sm font-medium text-slate-700">No roles found</p>
-                                            <p className="text-xs text-slate-500">Create a new role to manage permissions</p>
-                                        </div>
+                                        <EmptyState
+                                            variant="inline"
+                                            icon={Shield}
+                                            title="No roles found"
+                                            description="Create a new role to manage permissions"
+                                        />
                                     </TableCell>
                                 </TableRow>
                             )}

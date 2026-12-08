@@ -12,6 +12,7 @@ import {Button} from "@/components/ui/button";
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
@@ -32,41 +33,41 @@ const BlogTable = ({posts, handleEdit, deleteMutation}) => {
         <>
             <Table>
                 <TableHeader>
-                    <TableRow className="bg-slate-50 border-b border-slate-200">
-                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">Title</TableHead>
-                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">Author</TableHead>
-                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6">Date</TableHead>
-                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-center">Status</TableHead>
-                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-6 text-right">Actions</TableHead>
+                    <TableRow className="bg-slate-50 hover:bg-slate-50 transition-none border-b border-slate-200">
+                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">Title</TableHead>
+                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">Author</TableHead>
+                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5">Date</TableHead>
+                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-center">Status</TableHead>
+                        <TableHead className="font-medium text-slate-600 text-xs py-3.5 px-5 text-right">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {posts?.map((post) => (
                         <TableRow key={post.id} className="hover:bg-slate-50 border-b border-slate-100 transition-colors">
-                            <TableCell className="px-6 py-4">
+                            <TableCell className="px-5 py-3.5">
                                 <span className="font-medium text-slate-900 line-clamp-1">{text(post.title, "Untitled")}</span>
                             </TableCell>
-                            <TableCell className="px-6 py-4">
+                            <TableCell className="px-5 py-3.5">
                                 <span className="text-sm text-slate-600">{text(post.author, "Admin")}</span>
                             </TableCell>
-                            <TableCell className="px-6 py-4">
+                            <TableCell className="px-5 py-3.5">
                                 <span className="text-sm text-slate-500">
                                     {formatDate(post.publishedAt || post.createdAt)}
                                 </span>
                             </TableCell>
-                            <TableCell className="px-6 py-4 text-center">
+                            <TableCell className="px-5 py-3.5 text-center">
                                 <StatusBadge variant={post.status === BLOG_STATUS.PUBLISHED ? "emerald" : "amber"}>
                                     {post.status}
                                 </StatusBadge>
                             </TableCell>
-                            <TableCell className="px-6 py-4 text-right">
+                            <TableCell className="px-5 py-3.5 text-right">
                                 <div className="flex justify-end gap-2">
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        size="icon"
+                                        size="icon-sm"
                                         aria-label={`Preview ${post.title}`}
-                                        className="h-9 w-9 text-slate-600 hover:bg-slate-50"
+                                        className="border-slate-200 text-slate-700 hover:bg-slate-100"
                                         onClick={() => setPreviewPost(post)}
                                     >
                                         <Eye className="w-4 h-4"/>
@@ -74,9 +75,9 @@ const BlogTable = ({posts, handleEdit, deleteMutation}) => {
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        size="icon"
+                                        size="icon-sm"
                                         aria-label={`Edit ${post.title}`}
-                                        className="h-9 w-9 text-blue-600 hover:bg-blue-50"
+                                        className="border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
                                         onClick={() => handleEdit(post)}
                                     >
                                         <Pencil className="w-4 h-4"/>
@@ -95,11 +96,14 @@ const BlogTable = ({posts, handleEdit, deleteMutation}) => {
             </Table>
 
             <Dialog open={!!previewPost} onOpenChange={(open) => { if (!open) setPreviewPost(null); }}>
-                <DialogContent className="sm:max-w-[800px] lg:max-w-[1000px] max-h-[90vh] overflow-y-auto">
+                <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[800px] lg:max-w-[1000px] max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="text-xl font-semibold text-slate-900">
                             {previewPost?.title}
                         </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Preview of the selected blog post
+                        </DialogDescription>
                     </DialogHeader>
                     {previewPost && (
                         <article className="mt-2">
@@ -113,7 +117,7 @@ const BlogTable = ({posts, handleEdit, deleteMutation}) => {
                                         setPreviewPost(null);
                                         navigate(`/blogs/${encodeURIComponent(targetTitle)}`);
                                     }}
-                                    className="font-medium rounded-lg flex items-center gap-2 bg-blue-600 hover:bg-blue-700"
+                                    className="font-medium rounded-lg flex items-center gap-2"
                                 >
                                     Read Full Post
                                     <ExternalLink className="w-4 h-4"/>

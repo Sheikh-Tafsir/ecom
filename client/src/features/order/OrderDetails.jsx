@@ -28,8 +28,14 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {ORDER_STATUS} from "@/constants/order.constants";
+import {
+    getValidAdminOrderTransitions,
+    ORDER_STATUS,
+    ORDER_STATUS_VARIANT,
+} from "@/constants/order.constants";
 import {BackButton} from "@/components/common/BackButton";
+import StatusBadge from "@/components/common/StatusBadge";
+import {UserAvatar} from "@/components/common/UserAvatar";
 import {getTimeAgo} from "@/utils/DateUtils";
 import {cn} from "@/lib/utils";
 import {text, num, price, img, alt, str} from "@/utils/DisplayUtils";
@@ -56,6 +62,31 @@ const EXCEPTION_STATUSES = [
     ORDER_STATUS.REFUNDED,
 ];
 
+const getAdminActionButtonProps = (tone) => {
+    switch (tone) {
+        case "primary":
+            return {
+                variant: "default",
+                className: "h-9 px-3.5 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white",
+            };
+        case "emerald":
+            return {
+                variant: "default",
+                className: "h-9 px-3.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white",
+            };
+        case "danger":
+            return {
+                variant: "outline",
+                className: "h-9 px-3.5 rounded-lg text-xs font-medium border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700",
+            };
+        default:
+            return {
+                variant: "outline",
+                className: "h-9 px-3.5 rounded-lg text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50",
+            };
+    }
+};
+
 export default function OrderDetails() {
     const {id} = useParams();
     const {
@@ -63,9 +94,11 @@ export default function OrderDetails() {
         paymentSummary,
         isInitialLoading,
         isPageFetching,
+        isError,
         userIsAdmin,
         userIsDelivery,
         isOwner,
+        isAssignedDelivery,
         isBkashOrder,
         isPaying,
         isSupportLoading,
@@ -109,6 +142,9 @@ export default function OrderDetails() {
 
     const currentStep = getCurrentStep();
     const isExceptionStatus = EXCEPTION_STATUSES.includes(order?.status);
+    const adminTransitions = userIsAdmin ? getValidAdminOrderTransitions(order) : [];
+    const adminNeedsCourier = userIsAdmin && order?.status === ORDER_STATUS.ACCEPTED && !order?.deliveryManId;
+    const isAdminMutating = statusMutation.isPending || assignDeliveryManMutation.isPending;
     const canCustomerCancel = isOwner && !userIsAdmin && order?.status === ORDER_STATUS.PENDING;
     const canCustomerPay =
         isOwner &&
@@ -119,7 +155,7 @@ export default function OrderDetails() {
     if (isInitialLoading && !order?.id) {
         return (
             <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-8 space-y-6">
-                <BackButton url="/orders"/>
+                <BackButton url="/orders" label="Back to Orders"/>
                 <Card className="border border-slate-200 shadow-sm rounded-xl bg-white p-6 space-y-6">
                     <div className="flex justify-between items-center">
                         <div className="space-y-2">
@@ -149,9 +185,28 @@ export default function OrderDetails() {
         );
     }
 
+    if (!isInitialLoading && (isError || !order?.id)) {
+        return (
+            <div className="bg-slate-50 min-h-screen">
+                <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
+                    <BackButton url="/orders" label="Back to Orders"/>
+                    <Card className="border border-slate-200 shadow-sm rounded-xl bg-white p-8 text-center space-y-3">
+                        <div className="w-12 h-12 mx-auto rounded-lg bg-red-50 text-red-500 flex items-center justify-center">
+                            <AlertCircle className="w-6 h-6"/>
+                        </div>
+                        <h2 className="text-lg font-semibold text-slate-900">Unable to load order</h2>
+                        <p className="text-sm text-slate-500">
+                            The order could not be retrieved or you do not have permission to view it.
+                        </p>
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className={cn("w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 pt-3 pb-8 md:pt-4 md:pb-8 transition-opacity", isPageFetching && !isInitialLoading && "opacity-75")}>
-            <BackButton url="/orders"/>
+            <BackButton url="/orders" label="Back to Orders"/>
 
                 <div className="mt-3 space-y-6">
                     {/* Status Dashboard */}
@@ -166,11 +221,95 @@ export default function OrderDetails() {
                                         Placed {getTimeAgo(order?.createdAt)}
                                     </p>
                                 </div>
-                                <div className="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 w-fit">
-                                    Status: {order?.status}
-                                </div>
+                                <StatusBadge
+                                    variant={ORDER_STATUS_VARIANT[order?.status] || "slate"}
+                                    className="px-3 py-1 text-xs font-semibold w-fit"
+                                >
+                                    {text(order?.status, "Unknown")}
+                                </StatusBadge>
                             </div>
                         </div>
+
+                        {userIsAdmin && (adminTransitions.length > 0 || adminNeedsCourier) && (
+                            <div className="border-b border-slate-200 bg-slate-50/70 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                                <span className="text-xs font-medium text-slate-600">
+                                    Order Management
+                                </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {adminNeedsCourier && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            disabled={isAdminMutating}
+                                            onClick={() => setCourierDialogMode("assign")}
+                                            {...getAdminActionButtonProps("primary")}
+                                        >
+                                            <UserCheck className="h-3.5 w-3.5 mr-1.5"/>
+                                            Assign Courier
+                                        </Button>
+                                    )}
+                                    {adminTransitions.map((action) => {
+                                        const buttonProps = getAdminActionButtonProps(action.tone);
+                                        const label = action.detailLabel || action.label;
+
+                                        if (action.confirmDescription) {
+                                            return (
+                                                <AlertDialog key={action.status}>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            disabled={isAdminMutating}
+                                                            {...buttonProps}
+                                                        >
+                                                            {label}
+                                                        </Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>
+                                                                {action.confirmTitle || `${label}?`}
+                                                            </AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                {action.confirmDescription}
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Keep Order</AlertDialogCancel>
+                                                            <AlertDialogAction
+                                                                className={cn(
+                                                                    action.tone === "danger"
+                                                                        ? "bg-red-600 hover:bg-red-700 text-white"
+                                                                        : "bg-blue-600 hover:bg-blue-700 text-white"
+                                                                )}
+                                                                onClick={() => statusMutation.mutate({status: action.status})}
+                                                            >
+                                                                {label}
+                                                            </AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            );
+                                        }
+
+                                        const ActionIcon = action.status === ORDER_STATUS.SHIPPED ? Truck : CheckCircle2;
+                                        return (
+                                            <Button
+                                                key={action.status}
+                                                type="button"
+                                                size="sm"
+                                                disabled={isAdminMutating}
+                                                onClick={() => statusMutation.mutate({status: action.status})}
+                                                {...buttonProps}
+                                            >
+                                                <ActionIcon className="h-3.5 w-3.5 mr-1.5"/>
+                                                {label}
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
 
                         <CardContent className="p-6 md:p-8">
                             {isExceptionStatus ? (
@@ -291,25 +430,15 @@ export default function OrderDetails() {
                                             </div>
                                         </div>
 
-                                        {userIsAdmin && [ORDER_STATUS.ACCEPTED, ORDER_STATUS.SHIPPED].includes(order?.status) && (
+                                        {userIsAdmin && ((Boolean(order?.deliveryManId) && [ORDER_STATUS.ACCEPTED, ORDER_STATUS.SHIPPED].includes(order?.status)) || order?.status === ORDER_STATUS.SHIPPED) && (
                                             <div className="flex flex-wrap items-center gap-2">
-                                                {order?.status === ORDER_STATUS.ACCEPTED && (
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        onClick={() => setCourierDialogMode("ship")}
-                                                        className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
-                                                    >
-                                                        <Truck className="h-3.5 w-3.5 mr-1.5"/>
-                                                        Dispatch &amp; Ship
-                                                    </Button>
-                                                )}
                                                 <Button
                                                     type="button"
                                                     size="sm"
                                                     variant="outline"
+                                                    disabled={isAdminMutating}
                                                     onClick={() => setCourierDialogMode("assign")}
-                                                    className="h-8 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg"
+                                                    className="h-9 px-3.5 text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg"
                                                 >
                                                     <UserCheck className="h-3.5 w-3.5 mr-1.5"/>
                                                     {order?.deliveryManId ? "Reassign Courier" : "Assign Courier"}
@@ -343,8 +472,23 @@ export default function OrderDetails() {
                                                 Assigned Courier
                                             </Label>
                                             <div className="bg-slate-50 px-3.5 py-2.5 rounded-lg border border-slate-200 text-slate-900 text-sm flex items-center justify-between gap-3">
-                                                <span>{order?.deliveryManName || "Not assigned yet"}</span>
-                                                {order?.deliveryManId && (isOwner || userIsDelivery) && (
+                                                {order?.deliveryManName ? (
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <UserAvatar
+                                                            name={order.deliveryManName}
+                                                            image={order.deliveryManImage}
+                                                            size="sm"
+                                                        />
+                                                        <span className="truncate font-medium text-slate-900">
+                                                            {order.deliveryManName}
+                                                        </span>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-slate-500">Not assigned yet</span>
+                                                )}
+                                                {order?.deliveryManId &&
+                                                    [ORDER_STATUS.ACCEPTED, ORDER_STATUS.SHIPPED].includes(order?.status) &&
+                                                    (isOwner || (userIsDelivery && isAssignedDelivery)) && (
                                                     <Button
                                                         type="button"
                                                         size="sm"
@@ -455,12 +599,9 @@ export default function OrderDetails() {
                                             <p className="text-xs font-medium text-slate-600">
                                                 Payment Status
                                             </p>
-                                            <span className={cn(
-                                                "px-2 py-0.5 rounded text-xs font-medium",
-                                                order?.paid ? "bg-emerald-600 text-white" : "bg-amber-600 text-white"
-                                            )}>
+                                            <StatusBadge variant={order?.paid ? "emeraldDark" : "amber"}>
                                                 {order?.paid ? "Paid" : "Unpaid"}
-                                            </span>
+                                            </StatusBadge>
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <div className={cn(
@@ -526,7 +667,9 @@ export default function OrderDetails() {
                                         </div>
                                     )}
 
-                                    {userIsDelivery && order?.status === ORDER_STATUS.SHIPPED && (
+                                    {userIsDelivery &&
+                                        order?.status === ORDER_STATUS.SHIPPED &&
+                                        isAssignedDelivery && (
                                         <div className="space-y-2.5">
                                             <Button
                                                 type="button"

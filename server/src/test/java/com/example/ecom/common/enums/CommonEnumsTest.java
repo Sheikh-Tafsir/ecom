@@ -257,12 +257,13 @@ class CommonEnumsTest {
     // ===== PaymentStatus =====
 
     @Test
-    @DisplayName("PaymentStatus has PENDING, COMPLETED, FAILED")
+    @DisplayName("PaymentStatus has PENDING, COMPLETED, FAILED, REFUNDED")
     void paymentStatus_allConstants() {
-        assertEquals(3, PaymentStatus.values().length);
+        assertEquals(4, PaymentStatus.values().length);
         assertEquals("Pending", PaymentStatus.PENDING.getValue());
         assertEquals("Completed", PaymentStatus.COMPLETED.getValue());
         assertEquals("Failed", PaymentStatus.FAILED.getValue());
+        assertEquals("Refunded", PaymentStatus.REFUNDED.getValue());
     }
 
     // ===== Permission =====

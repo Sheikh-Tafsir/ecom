@@ -465,6 +465,36 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("update should reject reactivating DELETED or NOT_VERIFIED user")
+    void update_invalidStateTransitions_throwsValidationException() {
+        user.setStatus(UserStatus.DELETED);
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        assertThrows(ValidationException.class,
+                () -> userService.update(userId, new UpdateUserRequest(null, "Active")));
+
+        user.setStatus(UserStatus.NOT_VERIFIED);
+        assertThrows(ValidationException.class,
+                () -> userService.update(userId, new UpdateUserRequest(null, "Active")));
+    }
+
+    @Test
+    @DisplayName("banned should reject Super Admin and already-banned or deleted users")
+    void banned_protectedOrInvalidStates_throwsValidationException() {
+        Role superAdminRole = new Role();
+        superAdminRole.setId(UUID.randomUUID());
+        superAdminRole.setName("Super Admin");
+        superAdminRole.setPermissions(Set.of(Permission.SUPER_ADMIN_ACCESS));
+        user.setRoles(new HashSet<>(Set.of(superAdminRole)));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+
+        assertThrows(ValidationException.class, () -> userService.banned(userId));
+
+        user.setRoles(new HashSet<>(Set.of(adminRole)));
+        user.setStatus(UserStatus.DELETED);
+        assertThrows(ValidationException.class, () -> userService.banned(userId));
+    }
+
+    @Test
     @DisplayName("findActiveAdmins should return active admin user summaries")
     void findActiveAdmins_returnsActiveAdminSummaries() {
         when(userRepository.findActiveUsersWithPermissions(

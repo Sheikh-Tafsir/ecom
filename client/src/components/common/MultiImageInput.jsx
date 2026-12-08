@@ -113,12 +113,16 @@ const MultiImageInput = ({
 
     return (
         <div className="space-y-2">
-            {isRequired ?
-                <StaredLabel label={label}/>
-                : <Label htmlFor="images">{label}</Label>
-            }
+            {isRequired ? (
+                <StaredLabel label={label} field="images"/>
+            ) : (
+                <Label htmlFor="images" className="text-xs font-medium text-slate-700 block">
+                    {label}
+                </Label>
+            )}
 
             <Input
+                id="images"
                 type="file"
                 multiple
                 accept="image/*"
@@ -130,7 +134,7 @@ const MultiImageInput = ({
             <Button
                 type="button"
                 variant="outline"
-                className="w-full"
+                className="w-full h-10 rounded-lg border-slate-200"
                 onClick={() => inputRef.current?.click()}
             >
                 Upload Images

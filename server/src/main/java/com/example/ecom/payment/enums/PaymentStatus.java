@@ -10,7 +10,8 @@ public enum PaymentStatus {
 
     PENDING("Pending"),
     COMPLETED("Completed"),
-    FAILED("Failed");
+    FAILED("Failed"),
+    REFUNDED("Refunded");
 
     @JsonValue
     private final String value;

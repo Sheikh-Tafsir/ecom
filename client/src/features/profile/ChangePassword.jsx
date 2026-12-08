@@ -103,14 +103,14 @@ const ChangePassword = () => {
                                 field="currentPassword"
                                 errors={errors}
                                 required
-                                labelClassName="text-xs font-medium text-slate-700"
                             >
                                 <div className="relative">
                                     <Input
                                         id="currentPassword"
                                         type={showCurrent ? "text" : "password"}
                                         placeholder="Enter current password"
-                                        className="h-10 rounded-lg border-slate-200 pr-10"
+                                        aria-invalid={Boolean(errors.currentPassword)}
+                                        className="h-10 pr-10"
                                         {...register("currentPassword")}
                                     />
                                     <Button
@@ -133,14 +133,14 @@ const ChangePassword = () => {
                                     errors={errors}
                                     required
                                     helperText="Must be between 8 and 15 characters"
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <div className="relative">
                                         <Input
                                             id="newPassword"
                                             type={showNew ? "text" : "password"}
                                             placeholder="8–15 characters"
-                                            className="h-10 rounded-lg border-slate-200 pr-10"
+                                            aria-invalid={Boolean(errors.newPassword)}
+                                            className="h-10 pr-10"
                                             {...register("newPassword")}
                                         />
                                         <Button
@@ -161,14 +161,14 @@ const ChangePassword = () => {
                                     field="confirmNewPassword"
                                     errors={errors}
                                     required
-                                    labelClassName="text-xs font-medium text-slate-700"
                                 >
                                     <div className="relative">
                                         <Input
                                             id="confirmNewPassword"
                                             type={showConfirm ? "text" : "password"}
                                             placeholder="Re-enter new password"
-                                            className="h-10 rounded-lg border-slate-200 pr-10"
+                                            aria-invalid={Boolean(errors.confirmNewPassword)}
+                                            className="h-10 pr-10"
                                             {...register("confirmNewPassword")}
                                         />
                                         <Button
@@ -190,18 +190,16 @@ const ChangePassword = () => {
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="h-10 px-5 rounded-lg font-medium text-sm border-slate-200 text-slate-700 hover:bg-slate-100"
+                                disabled={changePasswordMutation.isPending}
+                                className="h-10 px-5 border-slate-200 text-slate-700 hover:bg-slate-100"
                                 onClick={() => navigate("/profile")}
                             >
                                 Cancel
                             </Button>
                             {changePasswordMutation.isPending ? (
-                                <ButtonLoading className="h-10 px-6 rounded-lg bg-blue-600"/>
+                                <ButtonLoading className="h-10 px-6"/>
                             ) : (
-                                <Button
-                                    type="submit"
-                                    className="h-10 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
-                                >
+                                <Button type="submit" className="h-10 px-6">
                                     Update Password
                                 </Button>
                             )}

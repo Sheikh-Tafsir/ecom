@@ -7,9 +7,10 @@ import {useOrderDetails} from './hooks/useOrderDetails';
 import {queryKeys} from '@/services/reactQuery/queryKeys';
 import {PERMISSION} from '@/constants/auth.constants';
 
-const {mockGet, mockPost, mockStoreState} = vi.hoisted(() => ({
+const {mockGet, mockPost, mockPatch, mockStoreState} = vi.hoisted(() => ({
     mockGet: vi.fn(),
     mockPost: vi.fn(),
+    mockPatch: vi.fn(),
     mockStoreState: {
         user: null,
         socket: null,
@@ -20,7 +21,7 @@ vi.mock('@/services/http/Axios', () => ({
     AuthenticatedAxios: {
         get: mockGet,
         post: mockPost,
-        patch: vi.fn(),
+        patch: mockPatch,
         put: vi.fn(),
     },
 }));
@@ -29,7 +30,7 @@ vi.mock('@/services/http/Axios.js', () => ({
     AuthenticatedAxios: {
         get: mockGet,
         post: mockPost,
-        patch: vi.fn(),
+        patch: mockPatch,
         put: vi.fn(),
     },
 }));
@@ -117,7 +118,9 @@ describe('OrderDetails Customer Support Outreach', () => {
     beforeEach(() => {
         mockGet.mockReset();
         mockPost.mockReset();
+        mockPatch.mockReset();
         mockGet.mockResolvedValue({data: {data: sampleOrder}});
+        mockPatch.mockResolvedValue({data: {data: sampleOrder}});
     });
 
     it('allows Admin to open an order-linked support chat via Contact Customer with { orderId, customerId }', async () => {
@@ -251,5 +254,155 @@ describe('OrderDetails Customer Support Outreach', () => {
         });
 
         expect(invalidateSpy).toHaveBeenCalledWith({queryKey: queryKeys.chats.selected('del-order-99')});
+    });
+
+    it('renders admin management actions by order status and executes status transitions', async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Order Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+        mockGet.mockResolvedValue({
+            data: {
+                data: {
+                    ...sampleOrder,
+                    status: 'Pending',
+                    deliveryManId: null,
+                    deliveryManName: null,
+                },
+            },
+        });
+
+        renderOrderDetails();
+
+        const acceptBtn = await screen.findByRole('button', {name: /accept order/i});
+        expect(screen.getByRole('button', {name: /reject order/i})).toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /cancel order/i})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /dispatch & ship/i})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /mark refunded/i})).not.toBeInTheDocument();
+
+        fireEvent.click(acceptBtn);
+
+        await waitFor(() => {
+            expect(mockPatch).toHaveBeenCalledWith('/orders/order-1/status', {
+                status: 'Accepted',
+                comment: undefined,
+            });
+        });
+
+        fireEvent.click(screen.getByRole('button', {name: /reject order/i}));
+        const dialogTitle = await screen.findByText(/reject this order\?/i);
+        expect(dialogTitle).toBeInTheDocument();
+        const confirmBtns = screen.getAllByRole('button', {name: /reject order/i});
+        fireEvent.click(confirmBtns[confirmBtns.length - 1]);
+
+        await waitFor(() => {
+            expect(mockPatch).toHaveBeenCalledWith('/orders/order-1/status', {
+                status: 'Rejected',
+                comment: undefined,
+            });
+        });
+    });
+
+    it('shows Assign Courier without Mark Shipped until courier is assigned, then shows Mark Shipped', async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Order Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+        mockGet.mockResolvedValue({
+            data: {
+                data: {
+                    ...sampleOrder,
+                    status: 'Accepted',
+                    paid: false,
+                    deliveryManId: null,
+                    deliveryManName: null,
+                },
+            },
+        });
+
+        const firstRender = renderOrderDetails();
+
+        expect(await screen.findByRole('button', {name: /assign courier/i})).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: /reject order/i})).toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /mark shipped/i})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /dispatch & ship/i})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /cancel order/i})).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /mark refunded/i})).not.toBeInTheDocument();
+        firstRender.unmount();
+
+        mockGet.mockResolvedValue({
+            data: {
+                data: {
+                    ...sampleOrder,
+                    status: 'Accepted',
+                    paid: false,
+                    deliveryManId: 'courier-1',
+                    deliveryManName: 'David Courier',
+                },
+            },
+        });
+        const secondRender = renderOrderDetails('order-acc-assigned');
+        expect(await screen.findByRole('button', {name: /mark shipped/i})).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: /reassign courier/i})).toBeInTheDocument();
+        expect(screen.queryByRole('button', {name: /^assign courier$/i})).not.toBeInTheDocument();
+        secondRender.unmount();
+
+        mockGet.mockResolvedValue({
+            data: {
+                data: {
+                    ...sampleOrder,
+                    status: 'Returned',
+                    paid: false,
+                },
+            },
+        });
+        const thirdRender = renderOrderDetails('order-unpaid-ret');
+        await screen.findByText(/Order #order-unpaid-ret/i);
+        expect(screen.queryByRole('button', {name: /mark refunded/i})).not.toBeInTheDocument();
+        thirdRender.unmount();
+
+        mockGet.mockResolvedValue({
+            data: {
+                data: {
+                    ...sampleOrder,
+                    status: 'Returned',
+                    paid: true,
+                },
+            },
+        });
+        renderOrderDetails('order-paid-ret');
+        expect(await screen.findByRole('button', {name: /mark refunded/i})).toBeInTheDocument();
+    });
+
+    it('hides admin management bar for terminal statuses and non-admin customers', async () => {
+        mockStoreState.user = {
+            id: 'admin-1',
+            name: 'Order Admin',
+            permissions: [PERMISSION.ADMIN_ACCESS],
+        };
+        mockGet.mockResolvedValue({
+            data: {data: {...sampleOrder, status: 'Completed'}},
+        });
+
+        renderOrderDetails();
+
+        await screen.findByText(/Order #order-1/i);
+        expect(screen.queryByText(/order management/i)).not.toBeInTheDocument();
+
+        mockStoreState.user = {
+            id: 'cust-1',
+            name: 'Alice Customer',
+            permissions: [],
+        };
+        mockGet.mockResolvedValue({
+            data: {data: {...sampleOrder, status: 'Pending'}},
+        });
+
+        renderOrderDetails();
+        await waitFor(() => {
+            expect(screen.queryByRole('button', {name: /accept order/i})).not.toBeInTheDocument();
+        });
     });
 });

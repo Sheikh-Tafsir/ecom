@@ -346,9 +346,15 @@ class OrderDtoTest {
             product.setName("Monitor");
             product.setPrice(new BigDecimal("500.00"));
 
+            User deliveryMan = new User();
+            deliveryMan.setId(UUID.fromString("01927d6e-999f-74fa-9ad1-859607182930"));
+            deliveryMan.setName("David Courier");
+            deliveryMan.setImage("https://cdn.example.com/david.jpg");
+
             Order order = new Order();
             order.setId(orderId);
             order.setUser(user);
+            order.setDeliveryMan(deliveryMan);
             order.setName("Charlie Buyer");
             order.setPhone("01798765432");
             order.setAddress("456 Oak Ave, Chittagong");
@@ -373,6 +379,9 @@ class OrderDtoTest {
             assertEquals(orderId, response.getId());
             assertEquals(userId, response.getUserId());
             assertEquals("Charlie Buyer", response.getUserName());
+            assertEquals(deliveryMan.getId(), response.getDeliveryManId());
+            assertEquals("David Courier", response.getDeliveryManName());
+            assertEquals("https://cdn.example.com/david.jpg", response.getDeliveryManImage());
             assertEquals(new BigDecimal("500.00"), response.getTotalPrice());
             assertEquals(OrderStatus.DELIVERED, response.getStatus());
             assertEquals("Charlie Buyer", response.getName());

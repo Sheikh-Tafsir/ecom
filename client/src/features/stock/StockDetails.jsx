@@ -24,7 +24,6 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
-import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Separator} from "@/components/ui/separator";
@@ -33,6 +32,7 @@ import TableSkeleton from "@/components/common/TableSkeleton";
 import {AlertAction} from "@/components/common/AlertAction";
 import {BackButton} from "@/components/common/BackButton";
 import {ButtonLoading} from "@/components/common/ButtonLoading";
+import StatusBadge from "@/components/common/StatusBadge";
 import {formatDateAndTime} from "@/utils/DateUtils";
 import {ALERT_TYPE, TOAST_TYPE} from "@/constants/app.constants";
 import {PERMISSION} from "@/constants/auth.constants";
@@ -201,7 +201,7 @@ const StockDetails = () => {
         return (
             <div className="min-h-screen bg-slate-50">
                 <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-8 md:pt-4 md:pb-8 space-y-4">
-                    <BackButton url="/stocks"/>
+                    <BackButton url="/stocks" label="Back to Stock List"/>
                     <Card className="border border-slate-200 shadow-sm rounded-xl bg-white p-8 text-center space-y-3">
                         <div className="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-500 flex items-center justify-center">
                             <AlertCircle className="w-7 h-7"/>
@@ -225,17 +225,16 @@ const StockDetails = () => {
                 {/* Header with Back Button & Actions */}
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
                     <div className="space-y-3">
-                        <BackButton url="/stocks"/>
+                        <BackButton url="/stocks" label="Back to Stock List"/>
 
                         <div>
                             <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight leading-tight flex flex-wrap items-center gap-3">
                                 Stock Receipt
-                                <Badge
-                                    className="bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-md text-xs font-medium">
+                                <StatusBadge variant="blueSoft">
                                     #{id}
-                                </Badge>
+                                </StatusBadge>
                             </h1>
-                            <p className="text-sm text-slate-500 font-medium mt-1">
+                            <p className="text-sm text-slate-500 mt-1">
                                 Detailed breakdown of stock items and costs for this batch
                             </p>
                         </div>
@@ -246,9 +245,10 @@ const StockDetails = () => {
                             <Button
                                 type="button"
                                 variant="outline"
+                                size="sm"
                                 disabled={isBatchEditing}
                                 onClick={() => setIsAddDialogOpen(true)}
-                                className="h-9 px-3.5 rounded-lg border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                className="px-3.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                             >
                                 <Plus className="w-4 h-4 mr-1.5"/>
                                 Add Item
@@ -258,9 +258,10 @@ const StockDetails = () => {
                                 <Button
                                     type="button"
                                     variant="outline"
+                                    size="sm"
                                     disabled={items.length === 0}
                                     onClick={startBatchEdit}
-                                    className="h-9 px-3.5 rounded-lg border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                    className="px-3.5 border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                                 >
                                     <Pencil className="w-4 h-4 mr-1.5"/>
                                     Edit Batch
@@ -270,20 +271,22 @@ const StockDetails = () => {
                                     <Button
                                         type="button"
                                         variant="outline"
+                                        size="sm"
                                         onClick={cancelBatchEdit}
                                         disabled={updateStockMutation.isPending}
-                                        className="h-9 px-3.5 rounded-lg"
+                                        className="px-3.5"
                                     >
                                         <X className="w-4 h-4 mr-1.5"/>
                                         Cancel
                                     </Button>
                                     {updateStockMutation.isPending ? (
-                                        <ButtonLoading/>
+                                        <ButtonLoading size="sm" className="px-4"/>
                                     ) : (
                                         <Button
                                             type="button"
+                                            size="sm"
                                             onClick={handleSaveBatch}
-                                            className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white"
+                                            className="px-4"
                                         >
                                             <Save className="w-4 h-4 mr-1.5"/>
                                             Save Batch
@@ -295,7 +298,10 @@ const StockDetails = () => {
                             <AlertAction
                                 type={ALERT_TYPE.DELETE}
                                 icon={false}
-                                css="h-9 px-4 rounded-lg"
+                                title="Delete stock batch?"
+                                triggerLabel="Delete Batch"
+                                confirmLabel="Delete Batch"
+                                css="h-9 px-3.5"
                                 description="Delete this entire stock batch? Remaining quantities from all items will be subtracted from product inventory."
                                 onConfirm={() => deleteStockMutation.mutate(id)}
                             />
@@ -477,16 +483,9 @@ const StockDetails = () => {
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="px-6 py-4 text-center">
-                                                    <Badge
-                                                        className={cn(
-                                                            "px-2.5 py-1 rounded-md text-xs font-medium",
-                                                            displayRemaining > 0
-                                                                ? "bg-emerald-50 text-emerald-700"
-                                                                : "bg-rose-50 text-rose-700"
-                                                        )}
-                                                    >
+                                                    <StatusBadge variant={displayRemaining > 0 ? "emerald" : "rose"}>
                                                         {num(displayRemaining)} Left
-                                                    </Badge>
+                                                    </StatusBadge>
                                                 </TableCell>
                                                 <TableCell className="px-6 py-4">
                                                     {isBatchEditing && !isRemoved ? (
@@ -542,16 +541,18 @@ const StockDetails = () => {
                                                                 <Button
                                                                     type="button"
                                                                     variant="outline"
-                                                                    size="icon"
+                                                                    size="icon-sm"
                                                                     aria-label={`Edit ${text(item.productName)}`}
                                                                     onClick={() => setEditingItem(item)}
-                                                                    className="h-9 w-9 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
+                                                                    className="border-slate-200 text-slate-700 hover:text-blue-600 hover:bg-blue-50"
                                                                 >
                                                                     <Pencil className="w-4 h-4"/>
                                                                 </Button>
                                                                 <AlertAction
                                                                     type={ALERT_TYPE.DELETE}
                                                                     icon={true}
+                                                                    title="Remove stock item?"
+                                                                    confirmLabel="Remove"
                                                                     description={`Remove "${text(item.productName)}" from this stock batch? Its remaining quantity (${num(item.remaining)}) will be subtracted from product stock.`}
                                                                     onConfirm={() => removeItemMutation.mutate(item.id)}
                                                                 />

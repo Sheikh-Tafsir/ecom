@@ -29,9 +29,10 @@ const addStockItemSchema = z.object({
         .number()
         .int("Quantity must be a whole number")
         .min(1, "Quantity must be at least 1"),
-    purchasePrice: z.coerce
-        .number()
-        .min(0, "Purchase price cannot be negative"),
+    purchasePrice: z.preprocess(
+        (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+        z.coerce.number({error: "Purchase price is required"}).min(0, "Purchase price cannot be negative")
+    ),
 });
 
 /**
@@ -133,7 +134,7 @@ export default function AddStockItemDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[520px]">
+            <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Add Item to Stock Batch</DialogTitle>
                     <DialogDescription>
@@ -145,18 +146,16 @@ export default function AddStockItemDialog({
                     <InputError errors={errors} field={GLOBAL_ERROR}/>
 
                     {!selectedProduct ? (
-                        <div className="space-y-2">
-                            <label htmlFor="add-stock-product-search" className="text-sm font-medium text-slate-700">
-                                Find Product <span className="text-red-500">*</span>
-                            </label>
+                        <FormField label="Find Product" field="productId" errors={errors} required>
                             <div className="relative">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"/>
                                 <Input
                                     id="add-stock-product-search"
+                                    aria-invalid={Boolean(errors.productId)}
                                     placeholder="Type at least 2 characters to search..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="pl-9"
+                                    className="h-10 pl-9"
                                 />
                                 {isSearching && (
                                     <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -175,7 +174,7 @@ export default function AddStockItemDialog({
                                                 type="button"
                                                 disabled={alreadyInBatch}
                                                 onClick={() => handleSelectProduct(product)}
-                                                className="w-full text-left p-2.5 flex items-center justify-between gap-3 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                className="w-full text-left p-2.5 flex items-center justify-between gap-3 hover:bg-blue-50 focus-visible:outline-none focus-visible:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                             >
                                                 <div className="flex items-center gap-3 min-w-0">
                                                     <div className="w-10 h-10 shrink-0 rounded-md overflow-hidden bg-slate-100 border border-slate-200">
@@ -210,8 +209,7 @@ export default function AddStockItemDialog({
                             {searchTerm.trim().length >= 2 && !isSearching && searchResults.length === 0 && (
                                 <p className="text-xs text-slate-500 py-2">No matching products found.</p>
                             )}
-                            <InputError errors={errors} field="productId"/>
-                        </div>
+                        </FormField>
                     ) : (
                         <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50">
                             <div className="flex items-center gap-3 min-w-0">
@@ -248,18 +246,24 @@ export default function AddStockItemDialog({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField label="Initial Quantity" field="quantity" errors={errors} required>
                             <Input
+                                id="quantity"
                                 type="number"
                                 min={1}
                                 step={1}
+                                aria-invalid={Boolean(errors.quantity)}
+                                className="h-10"
                                 {...register("quantity")}
                             />
                         </FormField>
 
                         <FormField label="Unit Purchase Price" field="purchasePrice" errors={errors} required>
                             <Input
+                                id="purchasePrice"
                                 type="number"
                                 min={0}
                                 step="0.01"
+                                aria-invalid={Boolean(errors.purchasePrice)}
+                                className="h-10"
                                 {...register("purchasePrice")}
                             />
                         </FormField>
@@ -270,14 +274,19 @@ export default function AddStockItemDialog({
                         <span className="font-semibold text-slate-900">{price(subtotalPreview)}</span>
                     </div>
 
-                    <DialogFooter className="gap-2 pt-2">
-                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                    <DialogFooter className="pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={addItemMutation.isPending}
+                            onClick={() => onOpenChange(false)}
+                        >
                             Cancel
                         </Button>
                         {addItemMutation.isPending ? (
                             <ButtonLoading/>
                         ) : (
-                            <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white">
+                            <Button type="submit">
                                 Add Item
                             </Button>
                         )}
