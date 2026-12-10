@@ -17,4 +17,6 @@ public class ProductFilterChatResponse {
     private List<String> appliedLabels;
     private long matchingCount;
     private boolean usedAi;
+    @Builder.Default
+    private boolean applyFilters = true;
 }

@@ -18,6 +18,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Locale;
 
 public final class Utils {
 
@@ -131,5 +132,26 @@ public final class Utils {
         String trimmed = environment.trim();
         return PRODUCTION_ENVIRONMENT.equalsIgnoreCase(trimmed)
                 || PRODUCTION_ENVIRONMENT_FULL.equalsIgnoreCase(trimmed);
+    }
+
+    /**
+     * Normalizes common English plural nouns to their singular base form for substring search matching.
+     */
+    public static String singularizeWord(String token) {
+        if (token == null || token.length() <= 3) {
+            return token == null ? "" : token;
+        }
+        String lower = token.toLowerCase(Locale.ROOT);
+        if (lower.endsWith("ies") && token.length() > 4) {
+            return token.substring(0, token.length() - 3) + "y";
+        }
+        if ((lower.endsWith("ches") || lower.endsWith("shes") || lower.endsWith("sses")
+                || lower.endsWith("xes") || lower.endsWith("zes")) && token.length() > 4) {
+            return token.substring(0, token.length() - 2);
+        }
+        if (lower.endsWith("s") && !lower.endsWith("ss") && !lower.endsWith("us") && !lower.endsWith("is")) {
+            return token.substring(0, token.length() - 1);
+        }
+        return token;
     }
 }

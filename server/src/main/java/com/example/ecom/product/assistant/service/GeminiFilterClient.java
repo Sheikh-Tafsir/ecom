@@ -39,6 +39,8 @@ public class GeminiFilterClient {
     Optional<ParsedFilterSuggestion> suggest(
             String userMessage,
             List<String> validCategories,
+            List<String> catalogSummary,
+            List<String> faqSummary,
             ProductFilterOptions currentFilters
     ) {
         String apiKey = resolveSetting(geminiConfig.getApiKey(), "GEMINI_API_KEY", null);
@@ -48,7 +50,8 @@ public class GeminiFilterClient {
 
         try {
             String url = resolveEndpointUrl();
-            Map<String, Object> requestBody = buildRequestBody(userMessage, validCategories, currentFilters);
+            Map<String, Object> requestBody =
+                    buildRequestBody(userMessage, validCategories, catalogSummary, faqSummary, currentFilters);
             long timeoutSeconds = geminiConfig.getTimeoutSeconds() > 0
                     ? geminiConfig.getTimeoutSeconds()
                     : DEFAULT_TIMEOUT_SECONDS;
@@ -89,38 +92,59 @@ public class GeminiFilterClient {
     private Map<String, Object> buildRequestBody(
             String userMessage,
             List<String> validCategories,
+            List<String> catalogSummary,
+            List<String> faqSummary,
             ProductFilterOptions currentFilters
     ) throws JacksonException {
         String categoriesText = validCategories.isEmpty() ? "(none)" : String.join(", ", validCategories);
+        String catalogText = (catalogSummary == null || catalogSummary.isEmpty())
+                ? "(catalog summary unavailable)"
+                : String.join("\n- ", catalogSummary);
+        String faqText = (faqSummary == null || faqSummary.isEmpty())
+                ? "(none recorded)"
+                : String.join("\n- ", faqSummary);
         String currentFiltersJson = currentFilters == null
                 ? "none"
                 : objectMapper.writeValueAsString(currentFilters);
 
         String systemPrompt = """
-                You are a Product Filter Assistant for an e-commerce store whose prices are in BDT (৳).
-                Translate the customer's natural-language request into exact filter parameters for the catalog search API.
+                You are Visored's friendly Shopping Advisor and Catalog Filter Assistant (prices are in BDT ৳).
+                You help shoppers in two ways:
+                (A) Answer basic questions about products, occasions/seasons, availability, pricing, payments/delivery/support, and store FAQs using the verified store knowledge below.
+                (B) Configure accurate catalog filters whenever the user wants to find, browse, filter, sort, or reset products.
+
+                Catalog categories: [%s]
+                Active store catalog (Name [Category, Price, Rating, Stock] - Description):
+                - %s
+                Store capabilities & policies:
+                - Payment methods: Cash on Delivery and bKash are supported at checkout.
+                - Order tracking & routes: Once an order is Shipped, shoppers and couriers see live GPS tracking and best routes by Bus, Cycle, and Walking on the Order Details page.
+                - Customer support & delivery chat: Shoppers can message Aspire Care support or their assigned courier once dispatched.
+                Store FAQs:
+                - %s
+
                 Rules:
-                1. "category" MUST be either null or one exact string from this list: [%s].
-                2. "sort" MUST be either null or one exact value from:
-                   - "createdAt,DESC" (newest arrivals)
-                   - "createdAt,ASC" (oldest first)
-                   - "price,ASC" (cheapest / price low to high)
-                   - "price,DESC" (most expensive / price high to low)
-                   - "rating,DESC" (highest rated / top reviewed)
-                   - "name,ASC" (alphabetical A-Z)
-                3. "search" should be concise product keyword(s) (not filler words or price phrases), or null if browsing by category/filters alone.
-                4. "minPrice" and "maxPrice" are non-negative numbers in BDT (৳), or null.
-                5. "minRating" is between 1.0 and 5.0, or null.
-                6. "inStock" is true only when the user specifically wants available / in-stock items, otherwise null.
-                7. If current filters are provided and the user gives a refinement (e.g., "under 2000", "sort by rating", "only in stock"), keep relevant active filters unless contradicted or replaced.
-                8. If the user asks to reset/clear/show all products, set all filter fields to null.
-                9. Never invent specific product names, brands, or stock counts in "reply". Keep "reply" to 1-2 short, helpful sentences.
-                """.formatted(categoriesText);
+                1. Grounding: Never invent products, prices, discounts, or policies not listed above. Reference real matching product names/prices/stock naturally in "reply" when answering shopping/occasion/availability questions (e.g., for "for a festive season show shirt", mention actual matching shirt products from the catalog and set "search": "Shirt", "applyFilters": true).
+                2. "applyFilters" (BOOLEAN):
+                   - Set true when filtering/searching/sorting products, recommending matching items in stock, OR resetting filters.
+                   - Set false ONLY for pure store policy/FAQ/capability/greeting questions OR when confirming an item type we do NOT sell at all (so we don't wipe the user's current catalog to 0 results unless they asked to filter). When applyFilters is false, keep all filter fields null.
+                3. "category" MUST be either null or one exact string from Catalog categories above.
+                4. "sort" MUST be null or one exact value from: "createdAt,DESC", "createdAt,ASC", "price,ASC", "price,DESC", "rating,DESC", "name,ASC".
+                5. CRITICAL for "search": Catalog "search" only matches substrings present in product name or description!
+                   - Only put a keyword in "search" if that exact root word appears in the matching product name/description in Active store catalog above (e.g., "shirts"/"tees" -> "Shirt", "earbuds" -> "Headphones", "mobile" -> "Smartphone", "winter coat" -> "Jacket").
+                   - If the shopper asks by occasion, activity, goal, or broad intent (e.g., "workout", "fitness", "festive season", "sports gear", "clothing", "gifts") where multiple items belong to a category and the activity word itself isn't in the product names above (for instance "Yoga Mat Premium" & "Running Shoes Ultra" don't contain the word "workout"), set "category" to that category (e.g., "Sports & Outdoors") and keep "search": null so real matching products are returned!
+                   - NEVER put occasion/question words like "festive", "season", "workout", "gift", "eid", "puja", "suitable", "available" inside "search" unless that word literally appears in the product's name/description above.
+                6. If browsing a broad category ("clothing under 1500", "electronics"), set "category" and keep "search": null.
+                7. "minPrice" / "maxPrice" are non-negative numbers in BDT (৳), or null. "minRating" is 1.0..5.0, or null. "inStock" is true only if explicitly requested, else null.
+                8. Keep relevant current filters on refinements ("under 2000", "sort by rating"), and set all filter fields null with "applyFilters": true on reset requests ("reset", "show all").
+                9. Keep "reply" concise (1-3 clear, helpful sentences).
+                """.formatted(categoriesText, catalogText, faqText);
 
         String userPrompt = "Current filters: " + currentFiltersJson + "\nCustomer request: " + userMessage;
 
         Map<String, Object> schemaProperties = new LinkedHashMap<>();
         schemaProperties.put("reply", Map.of("type", "STRING"));
+        schemaProperties.put("applyFilters", Map.of("type", "BOOLEAN"));
         schemaProperties.put("search", Map.of("type", "STRING", "nullable", true));
         schemaProperties.put("category", Map.of("type", "STRING", "nullable", true));
         schemaProperties.put("sort", Map.of("type", "STRING", "nullable", true));
@@ -132,11 +156,11 @@ public class GeminiFilterClient {
         Map<String, Object> responseSchema = Map.of(
                 "type", "OBJECT",
                 "properties", schemaProperties,
-                "required", List.of("reply", "search", "category", "sort", "minPrice", "maxPrice", "minRating", "inStock")
+                "required", List.of("reply", "applyFilters", "search", "category", "sort", "minPrice", "maxPrice", "minRating", "inStock")
         );
 
         Map<String, Object> generationConfig = new LinkedHashMap<>();
-        generationConfig.put("temperature", 0.1);
+        generationConfig.put("temperature", 0.15);
         generationConfig.put("responseMimeType", "application/json");
         generationConfig.put("responseSchema", responseSchema);
 
@@ -179,7 +203,10 @@ public class GeminiFilterClient {
                         ? Boolean.TRUE : null)
                 .build();
 
-        return Optional.of(new ParsedFilterSuggestion(options, readNullableText(payload, "reply")));
+        JsonNode applyNode = payload.path("applyFilters");
+        boolean applyFilters = !applyNode.isBoolean() || applyNode.asBoolean();
+
+        return Optional.of(new ParsedFilterSuggestion(options, readNullableText(payload, "reply"), applyFilters));
     }
 
     private static String readNullableText(JsonNode node, String field) {

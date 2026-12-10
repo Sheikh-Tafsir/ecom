@@ -9,7 +9,7 @@ const WELCOME_MESSAGE = {
     id: "welcome",
     role: "assistant",
     content:
-        "Tell me what you're looking for in plain English (e.g., \"wireless headphones under ৳3000 with 4+ stars in stock\") and I'll configure your catalog filters.",
+        "Ask me about products, occasions (e.g., \"for a festive season show shirt\"), store FAQs, or describe filters like \"wireless headphones under ৳3000 with 4+ stars\".",
     appliedLabels: [],
 };
 
@@ -57,18 +57,19 @@ export const useProductFilterChat = ({currentFilters, onApplyFilters}) => {
             return response.data?.data;
         },
         onSuccess: (data) => {
+            const shouldApply = data?.applyFilters !== false && Boolean(data?.filters);
             const assistantMsg = {
                 id: `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 role: "assistant",
                 content: data?.reply || "Updated catalog filter suggestions.",
-                filters: data?.filters || null,
+                filters: shouldApply ? data.filters : null,
                 appliedLabels: Array.isArray(data?.appliedLabels) ? data.appliedLabels : [],
                 matchingCount: data?.matchingCount ?? 0,
                 usedAi: Boolean(data?.usedAi),
             };
             setMessages((prev) => [...prev, assistantMsg]);
 
-            if (autoApplyRef.current && data?.filters) {
+            if (autoApplyRef.current && shouldApply) {
                 latestApplyRef.current?.(data.filters);
             }
         },

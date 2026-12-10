@@ -25,6 +25,7 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
+import static com.example.ecom.common.utils.CacheConstants.CACHE_ASSISTANT_CATALOG;
 import static com.example.ecom.common.utils.CacheConstants.CACHE_PRODUCTS;
 import static com.example.ecom.common.utils.CacheConstants.CACHE_PRODUCTS_EDIT;
 import static com.example.ecom.common.enums.Permission.ADMIN_ACCESS;
@@ -164,6 +165,10 @@ public class ReviewService {
         Cache productEditCache = cacheManager.getCache(CACHE_PRODUCTS_EDIT);
         if (productEditCache != null) {
             productEditCache.evict(productId);
+        }
+        Cache assistantCatalogCache = cacheManager.getCache(CACHE_ASSISTANT_CATALOG);
+        if (assistantCatalogCache != null) {
+            assistantCatalogCache.clear();
         }
     }
 

@@ -102,4 +102,40 @@ describe("ProductFilterChatbot", () => {
         await user.click(screen.getByRole("button", {name: /apply filters/i}));
         expect(onApplyFilters).toHaveBeenCalledTimes(2);
     });
+
+    it("renders Q&A replies without triggering onApplyFilters or showing empty Apply Filters bar when applyFilters is false", async () => {
+        const user = userEvent.setup();
+        const onApplyFilters = vi.fn();
+
+        PublicAxios.post.mockResolvedValueOnce({
+            data: {
+                data: {
+                    reply: "We support Cash on Delivery and bKash payments during checkout.",
+                    filters: null,
+                    appliedLabels: [],
+                    matchingCount: 0,
+                    usedAi: true,
+                    applyFilters: false,
+                },
+            },
+        });
+
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <ProductFilterChatbot
+                    isOpen={true}
+                    onOpenChange={vi.fn()}
+                    currentFilters={{search: "shirt", category: ""}}
+                    onApplyFilters={onApplyFilters}
+                />
+            </QueryClientProvider>
+        );
+
+        await user.type(screen.getByLabelText("Filter prompt"), "what payment methods do you accept?");
+        await user.click(screen.getByRole("button", {name: /send filter prompt/i}));
+
+        expect(await screen.findByText(/Cash on Delivery and bKash/i)).toBeInTheDocument();
+        expect(onApplyFilters).not.toHaveBeenCalled();
+        expect(screen.queryByRole("button", {name: /apply filters/i})).not.toBeInTheDocument();
+    });
 });

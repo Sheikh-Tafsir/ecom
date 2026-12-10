@@ -32,7 +32,14 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("""
                 SELECT DISTINCT p FROM Product p
                 LEFT JOIN p.categories c
-                WHERE (:name IS NULL OR p.name ILIKE CONCAT('%', CAST(:name AS string), '%'))
+                WHERE p.deleted = false
+                AND (:name IS NULL
+                    OR p.name ILIKE CONCAT('%', CAST(:name AS string), '%')
+                    OR p.description ILIKE CONCAT('%', CAST(:name AS string), '%')
+                    OR (:altName IS NOT NULL AND (
+                        p.name ILIKE CONCAT('%', CAST(:altName AS string), '%')
+                        OR p.description ILIKE CONCAT('%', CAST(:altName AS string), '%')
+                    )))
                 AND (:category IS NULL OR c.name = :category)
                 AND (:status IS NULL OR p.status <> :status)
                 AND (:minPrice IS NULL OR p.price >= :minPrice)
@@ -42,6 +49,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                 AND p.createdAt BETWEEN :fromDate AND :toDate
             """)
     Page<Product> findAll(@Param("name") String name,
+                          @Param("altName") String altName,
                           @Param("category") String category,
                           @Param("status") ProductStatus status,
                           @Param("minPrice") BigDecimal minPrice,
@@ -56,10 +64,18 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @EntityGraph(attributePaths = {"categories"})
     @Query("""
                 SELECT p FROM Product p
-                WHERE (:name IS NULL OR p.name ILIKE CONCAT('%', CAST(:name AS string), '%'))
+                WHERE p.deleted = false
+                AND (:name IS NULL
+                    OR p.name ILIKE CONCAT('%', CAST(:name AS string), '%')
+                    OR p.description ILIKE CONCAT('%', CAST(:name AS string), '%')
+                    OR (:altName IS NOT NULL AND (
+                        p.name ILIKE CONCAT('%', CAST(:altName AS string), '%')
+                        OR p.description ILIKE CONCAT('%', CAST(:altName AS string), '%')
+                    )))
                 AND (:status IS NULL OR p.status <> :status)
             """)
     List<Product> searchByName(@Param("name") String name,
+                               @Param("altName") String altName,
                                @Param("status") ProductStatus status,
                                Pageable pageable
     );

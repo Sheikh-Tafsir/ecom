@@ -14,6 +14,7 @@ public final class CacheConstants {
     public static final String CACHE_ROLES = "roles";
     public static final String CACHE_PRODUCTS = "product";
     public static final String CACHE_PRODUCTS_EDIT = "productEdit";
+    public static final String CACHE_ASSISTANT_CATALOG = "assistantCatalog";
     public static final String CACHE_CATEGORIES = "categories";
     public static final String CACHE_BANNERS = "banners";
     public static final String CACHE_FAQS = "faqs";

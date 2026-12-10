@@ -415,26 +415,26 @@ class ProductServiceTest {
     @Test
     @DisplayName("search should return mapped product list responses")
     void search_withName_returnsMappedResults() {
-        when(productRepository.searchByName(eq("%Head%"), eq(ProductStatus.DISCONTINUED), any()))
+        when(productRepository.searchByName(eq("%Head%"), isNull(), eq(ProductStatus.DISCONTINUED), any()))
                 .thenReturn(List.of(product));
 
         List<ProductListResponse> result = productService.search("Head");
 
         assertEquals(1, result.size());
         assertEquals("Premium Wireless Headphones", result.get(0).getName());
-        verify(productRepository).searchByName(eq("%Head%"), eq(ProductStatus.DISCONTINUED), any());
+        verify(productRepository).searchByName(eq("%Head%"), isNull(), eq(ProductStatus.DISCONTINUED), any());
     }
 
     @Test
     @DisplayName("search with null name should pass null filter to repository")
     void search_withNullName_passesNullFilter() {
-        when(productRepository.searchByName(isNull(), eq(ProductStatus.DISCONTINUED), any()))
+        when(productRepository.searchByName(isNull(), isNull(), eq(ProductStatus.DISCONTINUED), any()))
                 .thenReturn(List.of());
 
         List<ProductListResponse> result = productService.search(null);
 
         assertTrue(result.isEmpty());
-        verify(productRepository).searchByName(isNull(), eq(ProductStatus.DISCONTINUED), any());
+        verify(productRepository).searchByName(isNull(), isNull(), eq(ProductStatus.DISCONTINUED), any());
     }
 
     @Test
@@ -443,6 +443,7 @@ class ProductServiceTest {
         PageRequest pageable = PageRequest.of(0, 12);
         when(productRepository.findAll(
                 eq("%Headphones%"),
+                eq("%Headphone%"),
                 eq("Electronics"),
                 eq(ProductStatus.DISCONTINUED),
                 eq(new BigDecimal("50")),
@@ -478,6 +479,7 @@ class ProductServiceTest {
         when(productRepository.findAll(
                 isNull(),
                 isNull(),
+                isNull(),
                 eq(ProductStatus.DISCONTINUED),
                 isNull(),
                 isNull(),
@@ -496,6 +498,7 @@ class ProductServiceTest {
         verify(productRepository).findAll(
                 isNull(),
                 isNull(),
+                isNull(),
                 eq(ProductStatus.DISCONTINUED),
                 isNull(),
                 isNull(),
@@ -512,6 +515,7 @@ class ProductServiceTest {
     void countMatchingProducts_validOptions_returnsTotalElements() {
         when(productRepository.findAll(
                 eq("%phone%"),
+                isNull(),
                 eq("Electronics"),
                 eq(ProductStatus.DISCONTINUED),
                 eq(new BigDecimal("100")),
@@ -542,6 +546,7 @@ class ProductServiceTest {
     void findAll_multiWordSearch_convertsSpacesToWildcards() {
         when(productRepository.findAll(
                 eq("%wireless%headphones%"),
+                eq("%wireless%headphone%"),
                 isNull(),
                 eq(ProductStatus.DISCONTINUED),
                 isNull(),
@@ -555,6 +560,31 @@ class ProductServiceTest {
 
         Page<ProductListResponse> result = productService.findAll(
                 PageRequest.of(0, 12), "  wireless   headphones ", null, null, null,
+                null, null, null, null, null
+        );
+
+        assertEquals(1, result.getTotalElements());
+    }
+
+    @Test
+    @DisplayName("findAll should pass singular alternate pattern when searching plural nouns like shirts")
+    void findAll_pluralShirtsSearch_passesSingularAltFilter() {
+        when(productRepository.findAll(
+                eq("%shirts%"),
+                eq("%shirt%"),
+                isNull(),
+                eq(ProductStatus.DISCONTINUED),
+                isNull(),
+                isNull(),
+                isNull(),
+                isNull(),
+                eq(Instant.EPOCH),
+                any(Instant.class),
+                any()
+        )).thenReturn(new PageImpl<>(List.of(product)));
+
+        Page<ProductListResponse> result = productService.findAll(
+                PageRequest.of(0, 12), "shirts", null, null, null,
                 null, null, null, null, null
         );
 

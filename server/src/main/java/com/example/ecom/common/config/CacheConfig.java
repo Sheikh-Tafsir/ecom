@@ -67,6 +67,7 @@ public class CacheConfig implements CachingConfigurer {
         map.put(CACHE_PROFILE, Duration.ofMinutes(10));
         map.put(CACHE_PRODUCTS, Duration.ofMinutes(15));
         map.put(CACHE_PRODUCTS_EDIT, Duration.ofMinutes(15));
+        map.put(CACHE_ASSISTANT_CATALOG, Duration.ofMinutes(5));
         map.put(CACHE_ROLES, Duration.ofMinutes(30));
         map.put(CACHE_ROLE, Duration.ofMinutes(30));
 

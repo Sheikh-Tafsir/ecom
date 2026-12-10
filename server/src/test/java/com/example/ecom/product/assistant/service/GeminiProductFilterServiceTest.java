@@ -282,4 +282,61 @@ class GeminiProductFilterServiceTest {
             System.clearProperty("GEMINI_API_KEY");
         }
     }
+
+    @Test
+    @DisplayName("fallback parser should singularize plural item words like shirts under 1500")
+    void suggestFilters_pluralShirtsInFallback_normalizesToSingular() {
+        geminiConfig.setApiKey(null);
+        GeminiProductFilterService service = createService(WebClient.builder().build());
+
+        ProductFilterChatResponse response = service.suggestFilters(
+                new ProductFilterChatRequest("show shirts under 1500", null)
+        );
+
+        assertFalse(response.isUsedAi());
+        assertEquals("shirt", response.getFilters().getSearch());
+        assertEquals(new BigDecimal("1500"), response.getFilters().getMaxPrice());
+    }
+
+    @Test
+    @DisplayName("fallback parser strips occasion noise for festive shirts and answers policy/availability Q&A without wiping filters")
+    void suggestFilters_occasionAndQuestions_behaveIntuitively() {
+        geminiConfig.setApiKey(null);
+        when(productService.getCatalogSummaryForAssistant()).thenReturn(List.of(
+                "Festive Cotton Shirt [Footwear, ৳1250, In stock (8)] - Breathable cotton shirt"
+        ));
+        GeminiProductFilterService service = createService(WebClient.builder().build());
+
+        ProductFilterChatResponse festiveShirt = service.suggestFilters(
+                new ProductFilterChatRequest("for a festive season show shirt", null)
+        );
+        assertTrue(festiveShirt.isApplyFilters());
+        assertEquals("shirt", festiveShirt.getFilters().getSearch());
+
+        ProductFilterChatResponse policyAnswer = service.suggestFilters(
+                new ProductFilterChatRequest("what payment methods do you accept?", null)
+        );
+        assertFalse(policyAnswer.isApplyFilters());
+        assertNull(policyAnswer.getFilters());
+        assertTrue(policyAnswer.getReply().toLowerCase().contains("bkash"));
+
+        ProductFilterChatResponse missingProductAnswer = service.suggestFilters(
+                new ProductFilterChatRequest("is there such a product for tractor?", null)
+        );
+        assertFalse(missingProductAnswer.isApplyFilters());
+        assertNull(missingProductAnswer.getFilters());
+
+        ProductFilterChatResponse trackingAnswer = service.suggestFilters(
+                new ProductFilterChatRequest("how can I track my order?", null)
+        );
+        assertFalse(trackingAnswer.isApplyFilters());
+        assertNull(trackingAnswer.getFilters());
+        assertTrue(trackingAnswer.getReply().toLowerCase().contains("order details"));
+
+        ProductFilterChatResponse suitSearch = service.suggestFilters(
+                new ProductFilterChatRequest("show suit", null)
+        );
+        assertTrue(suitSearch.isApplyFilters());
+        assertEquals("suit", suitSearch.getFilters().getSearch());
+    }
 }

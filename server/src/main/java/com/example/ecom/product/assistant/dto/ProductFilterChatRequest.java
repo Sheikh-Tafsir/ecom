@@ -1,5 +1,6 @@
 package com.example.ecom.product.assistant.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -15,5 +16,6 @@ public class ProductFilterChatRequest {
     @Size(max = 500, message = "Message must be at most 500 characters")
     private String message;
 
+    @Valid
     private ProductFilterOptions currentFilters;
 }

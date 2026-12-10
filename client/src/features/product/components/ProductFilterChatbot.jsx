@@ -9,9 +9,9 @@ import {CURRENCY_SYMBOL} from "@/utils/DisplayUtils";
 import {useProductFilterChat} from "../hooks/useProductFilterChat";
 
 const QUICK_PROMPTS = [
+    "For a festive season show shirt",
     "Top rated products in stock",
     `Under ${CURRENCY_SYMBOL}2000 cheapest first`,
-    "Newest arrivals 4+ stars",
     "Reset all filters",
 ];
 
@@ -71,7 +71,7 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                     </div>
                     <div className="min-w-0">
                         <h2 className="text-sm font-semibold leading-tight truncate">AI Chatbot</h2>
-                        <p className="text-[11px] text-slate-300 truncate">Natural language product filters</p>
+                        <p className="text-[11px] text-slate-300 truncate">Shopping Q&amp;A &amp; smart filters</p>
                     </div>
                 </div>
 
@@ -175,7 +175,7 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                     <div className="flex items-start">
                         <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-xs text-slate-500 flex items-center gap-2 shadow-sm">
                             <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600"/>
-                            <span>Finding best catalog filters...</span>
+                            <span>Thinking...</span>
                         </div>
                     </div>
                 )}
@@ -202,7 +202,7 @@ const ProductFilterChatbot = ({isOpen, onOpenChange, currentFilters, onApplyFilt
                 <Input
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
-                    placeholder="Ask for products, budget, rating..."
+                    placeholder="Ask a question, occasion, or product filter..."
                     aria-label="Filter prompt"
                     disabled={isPending}
                     className="h-10 text-sm border-slate-200 focus:border-blue-400"

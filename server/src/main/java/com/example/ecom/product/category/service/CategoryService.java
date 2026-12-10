@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
+import static com.example.ecom.common.utils.CacheConstants.CACHE_ASSISTANT_CATALOG;
 import static com.example.ecom.common.utils.CacheConstants.CACHE_CATEGORIES;
 import static com.example.ecom.common.utils.CacheConstants.CACHE_PRODUCTS;
 import static com.example.ecom.common.utils.CacheConstants.CACHE_PRODUCTS_EDIT;
@@ -52,7 +53,8 @@ public class CategoryService {
     @Caching(evict = {
             @CacheEvict(value = CACHE_CATEGORIES, allEntries = true),
             @CacheEvict(value = CACHE_PRODUCTS, allEntries = true),
-            @CacheEvict(value = CACHE_PRODUCTS_EDIT, allEntries = true)
+            @CacheEvict(value = CACHE_PRODUCTS_EDIT, allEntries = true),
+            @CacheEvict(value = CACHE_ASSISTANT_CATALOG, allEntries = true)
     })
     @Transactional
     public void update(UUID id, CategorySaveRequest request) {
@@ -69,7 +71,8 @@ public class CategoryService {
     @Caching(evict = {
             @CacheEvict(value = CACHE_CATEGORIES, allEntries = true),
             @CacheEvict(value = CACHE_PRODUCTS, allEntries = true),
-            @CacheEvict(value = CACHE_PRODUCTS_EDIT, allEntries = true)
+            @CacheEvict(value = CACHE_PRODUCTS_EDIT, allEntries = true),
+            @CacheEvict(value = CACHE_ASSISTANT_CATALOG, allEntries = true)
     })
     @Transactional
     public void delete(UUID id) {
