@@ -35,8 +35,8 @@ cd server_chat && npm test
 # Client unit/component tests & lint
 cd client && npm test && npm run lint
 
-# Full-stack Playwright E2E tests (against running Compose stack; default https://localhost:8443)
-cd tests/e2e && npm run test:e2e
+# E2E + cross-service API security specs (against running Compose stack; default https://localhost:8443)
+cd tests/e2e && npm run test:api && npm run test:e2e
 ```
 
 | Layer        | Tooling                     | Convention                              |
@@ -94,13 +94,27 @@ cd tests/e2e && npm run test:e2e
 
 - **Branches:** `main`/`master` = production; `develop` = integration.
 - CI runs on push to `main`, `master`, `develop` and on PRs to `main`/`master`.
-- **CI jobs (GitHub Actions):**
-  1. `server-build` — Gradle build + test for `server` and `gateway` (JDK 21).
-  2. `client-build` — `npm ci && npm run build` for client (Node 22).
-  3. `chat-server-build` — `npm ci` for chat server (Node 22).
-  4. `docker-build` — `docker compose build` (runs after all 3 above pass).
-  5. `deploy` — triggers deployment pipeline (runs only on `main`/`master`).
-- All CI jobs must pass before merging to `main`.
+- **CI/CD workflows (GitHub Actions):**
+  1. **`.github/workflows/ci.yml`** (every push/PR):
+     - `server-build` — `./gradlew build` for `server` (JDK 21 Temurin).
+     - `gateway-build` — `./gradlew build` for `gateway` (JDK 21 Temurin).
+     - `client-build` — `npm ci --legacy-peer-deps && npm run lint && npm test && npm run build` for `client` (Node 22).
+     - `chat-server-build` — `npm ci && npm run lint:security && npm test` for `server_chat` (Node 22).
+     - `sast-java` — `./gradlew spotbugsMain` on `server` and `gateway`.
+     - `sca-npm` — `npm audit --audit-level=high` on `server_chat` and `client`.
+     - `secret-scan` — Gitleaks full-history secret check (`fetch-depth: 0`).
+     - `trivy-scan` — Trivy filesystem `vuln,secret,misconfig` scan (`CRITICAL`, including `tests/e2e/package-lock.json` and Dockerfiles).
+     - `docker-build` — creates stub `.env`, runs `docker compose build`, and scans the 4 built app images (`ecom-server`, `ecom-gateway`, `ecom-chat-server`, `ecom-client`) with Trivy (`CRITICAL`).
+     - `e2e-smoke` (`workflow_dispatch` only) — boots the 9 core Compose services with `dev` `.env` + self-signed TLS certs and runs `tests/e2e` (`npm run test:e2e`) against `https://localhost`.
+     - `ci-passed` — fails if any critical CI job above fails.
+  2. **`.github/workflows/sca-java.yml`** (weekly Mon 06:00 UTC + manual) — OWASP Dependency-Check (`failBuildOnCVSS = 9`).
+  3. **`.github/workflows/dast-zap.yml`** (weekly Mon 03:00 UTC + manual) — boots Compose stack in `dev`, runs OWASP ZAP `zap-baseline.py` + `zap-api-scan.py` (plus optional credentialed scan), enforces High-risk gate, and uploads reports.
+- **Pre-push CI/CD checklist (required before committing or pushing):**
+  - Mirror every new `${VAR}` (including Spring `application*.yml`) or `VITE_*` build arg (`client/Dockerfile` `ARG`/`ENV`) in `docker-compose.yml`, `.github/workflows/ci.yml` (`docker-build` & `e2e-smoke`, keeping boot secret stubs `>= 32` chars), `.github/workflows/dast-zap.yml`, and [deployment.md](./deployment.md).
+  - Sync lockfiles (`package-lock.json` via `npm install --legacy-peer-deps` in `client/`, `npm install` in `server_chat/` and `tests/e2e/`) whenever dependencies change so `npm ci` passes; keep `server/gradlew` and `gateway/gradlew` executable (`+x`) with LF endings.
+  - Never commit test tokens/secrets even temporarily in an un-squashed commit (Gitleaks scans `fetch-depth: 0` history).
+  - Run `./gradlew build spotbugsMain` (`server` & `gateway`), `npm run lint:security && npm test && npm audit --audit-level=high` (`server_chat`), `npm run lint && npm test && npm run build && npm audit --audit-level=high` (`client`), `sh -n scripts/smoke-test.sh scripts/health-check.sh && bash -n scripts/backup-db.sh`, and the YAML/Compose/Dockerfile parity check in [verify SKILL](../.agents/skills/verify/SKILL.md).
+  - Confirm changes to `/actuator/*`, OpenAPI/Swagger routes, Gateway port `8080`, `config/*.properties`, `REVOKED_TOKENS_PREFIX`, core Compose services (`e2e-smoke` 9-service list), or `nginx-proxy.conf` still match `scripts/smoke-test.sh`, `tests/e2e/specs/api/api-security.spec.js`, and `dast-zap.yml`.
 
 ## Database Migrations (Main Server)
 

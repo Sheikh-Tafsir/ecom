@@ -426,23 +426,18 @@ xdg-open zap-reports/baseline.html
 
 ## CI Integration
 
-To run security checks in GitHub Actions, add to the existing CI workflow:
+All security checks run automatically across three GitHub Actions workflows:
 
-```yaml
-  security-scan:
-    runs-on: ubuntu-latest
-    needs: [server-build]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { java-version: '21', distribution: 'temurin' }
-      - run: cd server && ./gradlew spotbugsMain dependencyCheckAnalyze
-      - run: cd gateway && ./gradlew spotbugsMain dependencyCheckAnalyze
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - run: cd server_chat && npm ci && npm run lint:security
-      - run: cd server_chat && npm audit --audit-level=high
-      - run: cd client && npm ci && npm audit --audit-level=high
-```
+- **Push & PR CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)):**
+  - `sast-java`: Runs `./gradlew spotbugsMain` (`SpotBugs` + `FindSecBugs`, failing on `HIGH` bugs) on both `server` and `gateway` with Java 21 (Temurin).
+  - `sast-node`: Runs `npm ci` + `npm run lint:security` (ESLint security plugin) in `server_chat`.
+  - `sca-npm`: Runs `npm ci` + `npm audit --audit-level=high` in `server_chat`, and `npm ci --legacy-peer-deps` + `npm audit --audit-level=high` in `client`.
+  - `trivy-scan`: Scans the repository filesystem (`CRITICAL`) and built Docker images (`gateway`, `server`, `chat-server`, `client`, `nginx-proxy` via `docker-build`).
+  - `secret-scan`: Runs Gitleaks across git history (`fetch-depth: 0`).
+  - `e2e-smoke`: Starts the full Docker Compose stack with self-signed TLS certs, runs `scripts/smoke-test.sh`, and executes Playwright API contract, abuse/security, and browser specs against `https://localhost:8443`.
+- **Weekly / Manual Java SCA ([`.github/workflows/sca-java.yml`](../.github/workflows/sca-java.yml)):**
+  - Runs OWASP `dependencyCheckAnalyze` (`--no-daemon`) in `server` and `gateway` (requires NVD API key or cached database).
+- **Scheduled / Manual DAST ([`.github/workflows/dast-zap.yml`](../.github/workflows/dast-zap.yml)):**
+  - Boots the production Compose stack, exports live OpenAPI specs for `server` and `server_chat` (stripping destructive admin endpoints before authenticated scanning), runs unauthenticated + authenticated OWASP ZAP baselines (`-l HIGH` fail threshold), redacts bearer tokens from artifacts atomically, and checks `scan-failures.log`.
 
-Add DAST (ZAP) as a separate scheduled workflow rather than on every push — it takes several minutes and needs a running app.
+Keep these workflows synchronized whenever adding dependencies, Gradle/npm scripts, Actuator/Swagger/OpenAPI routes, or `${VAR}` placeholders in Compose/application configs (see [`.agents/skills/verify/SKILL.md`](../.agents/skills/verify/SKILL.md) Section 5).

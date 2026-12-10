@@ -74,3 +74,9 @@ Spring Boot 3.5 — core e-commerce business logic. Owns products, orders, stock
 | `MAIL_SMTP_*`          | Email delivery                                                    |
 | `BKASH_*`              | Payment gateway                                                   |
 | `APP_CACHE_STRATEGY`   | `redis` or `NONE`                                                 |
+| `IMAGE_STORAGE_PROVIDER` | `cloudinary` or `supabase`                                      |
+| `INTERNAL_SERVICE_KEY` | Machine-to-machine auth (`X-Internal-Service-Key`)                |
+
+## CI/CD Sync Rule
+
+Whenever you add a `${VAR}` property, dependency, Flyway migration, endpoint, `config/server-overrides.properties` key, or `/actuator`/`swagger` route rule in `server/`, update `docker-compose.yml`, `.github/workflows/ci.yml` (`docker-build` and `e2e-smoke`, with `>= 32`-char secret stubs), `.github/workflows/dast-zap.yml`, `scripts/smoke-test.sh`, and `docs/deployment.md`, and run `./gradlew build spotbugsMain` cleanly before committing/pushing.

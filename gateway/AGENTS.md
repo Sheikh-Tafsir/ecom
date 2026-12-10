@@ -48,3 +48,10 @@ Route order matters — `chat-service-ws` and `chat-service` are matched before 
 | `CHAT_SERVICE_URL`     | `http://chat-server:<port>`        |
 | `CHAT_SERVICE_WS_URL`  | `ws://chat-server:<port>`          |
 | `REDIS_HOST/PORT/PASSWORD` | Rate limiting + token revocation |
+| `REVOKED_TOKENS_PREFIX`| `v1:revokedAccessTokens::`         |
+| `TRUSTED_PROXY_IPS`    | Trusted proxy IPs / CIDRs          |
+| `INTERNAL_SERVICE_KEY` | M2M secret for `/actuator/refresh` |
+
+## CI/CD Sync Rule
+
+Keep `SecurityConfig` route order (`PUBLIC_URLS` like `/actuator/health` & `/actuator/prometheus` above `/actuator/**` `.denyAll()`), host port `8080` (`dast-zap.yml` `dev` OpenAPI export), `config/gateway-overrides.properties` keys, and any new `${VAR}` properties synchronized with `docker-compose.yml`, `.github/workflows/ci.yml` (`>= 32`-char secret stubs in `e2e-smoke`), `.github/workflows/dast-zap.yml`, and `scripts/smoke-test.sh`, and verify `./gradlew build spotbugsMain` passes before committing/pushing.

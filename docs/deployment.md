@@ -43,7 +43,7 @@ Containers on the same Docker network reach each other by **service name** — D
 
 | Service | Exposure | Binding |
 |---|---|---|
-| nginx-proxy | `ports: "0.0.0.0:${APP_PORT:-80}:80"` | Public — sole entry point |
+| nginx-proxy | `ports: "0.0.0.0:${APP_PORT:-80}:80"`, `"0.0.0.0:${APP_SSL_PORT:-443}:443"` | Public — sole entry point (HTTP -> HTTPS redirect) |
 | gateway | `ports: "127.0.0.1:${GATEWAY_PORT:-8080}:8080"` | Localhost only — dev/debug |
 | server | `expose: "8081"` | Internal only |
 | chat-server | `expose: "${CHAT_SERVER_PORT}"` | Internal only |
@@ -64,13 +64,21 @@ All env vars are in the root `.env` file and injected by Docker Compose. **No de
 |--------------------------|-------------------------------------------|
 | `DEPLOYMENT_ENVIRONMENT` | `prod` or `dev`                           |
 | `APP_CACHE_STRATEGY`     | `redis` (prod) or `NONE` (CI/dev)         |
-| `APP_PORT`               | `80` (default)                            |
+| `APP_PORT`               | `80` (default HTTP port)                  |
+| `APP_SSL_PORT`           | `443` (default HTTPS port; `8443` local dev) |
 | `GATEWAY_PORT`           | `8080`                                    |
 | `MAIN_SERVER_PORT`       | `8081`                                    |
 | `CHAT_SERVER_PORT`       | `3001`                                    |
 | `CLIENT_PORT`            | `80` (prod), `5173` (dev)                 |
-| `SERVER_URL`             | `http://localhost:8080`                   |
-| `CLIENT_URL`             | `http://localhost`                        |
+| `SERVER_URL`             | `https://localhost`                       |
+| `CLIENT_URL`             | `https://localhost`                       |
+| `IMAGE_STORAGE_PROVIDER` | `cloudinary` (default) or `supabase`      |
+| `INTERNAL_SERVICE_KEY`   | Shared M2M secret (`X-Internal-Service-Key`) |
+| `REVOKED_TOKENS_PREFIX`  | `v1:revokedAccessTokens::` (must match `CacheConfig`) |
+| `TRUSTED_PROXY_IPS`      | Comma-separated trusted proxy IPs or CIDRs |
+| `WEB_SOCKET_ON`          | `true` / `false`                          |
+| `HEALTH_CHECK_INTERVAL`  | Interval in seconds for `health-monitor`  |
+| `ALERT_WEBHOOK_URL`      | Optional webhook URL for `health-monitor` alerts |
 
 ### Database (PostgreSQL)
 | Variable          | Notes                                |
@@ -241,18 +249,26 @@ docker compose exec redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli'
 
 ## CI/CD Pipeline (GitHub Actions)
 
-Defined in `.github/workflows/ci.yml`.
+Defined in `.github/workflows/ci.yml`, `.github/workflows/sca-java.yml`, and `.github/workflows/dast-zap.yml`.
 
-| Job               | Trigger                   | Action                                      |
-|-------------------|---------------------------|---------------------------------------------|
-| `server-build`    | push/PR                   | `./gradlew build` for `server` + `gateway`  |
-| `client-build`    | push/PR                   | `npm ci && npm run build` for `client`       |
-| `chat-server-build`| push/PR                  | `npm ci` for `server_chat`                  |
-| `docker-build`    | after all 3 above pass    | `docker compose build` with minimal `.env`  |
-| `deploy`          | `main`/`master` push only | Deployment trigger (customize per infra)    |
+| Workflow / Job        | Trigger                   | Action                                      |
+|-----------------------|---------------------------|---------------------------------------------|
+| `ci.yml` / `server-build` | Push / PR             | `./gradlew build` for `server` (JDK 21)     |
+| `ci.yml` / `gateway-build`| Push / PR             | `./gradlew build` for `gateway` (JDK 21)    |
+| `ci.yml` / `client-build` | Push / PR             | `npm ci --legacy-peer-deps`, `lint`, `test`, `build` (Node 22) |
+| `ci.yml` / `chat-server-build` | Push / PR        | `npm ci`, `lint:security`, `test` (Node 22) |
+| `ci.yml` / `sast-java`    | Push / PR             | `./gradlew spotbugsMain` on `server` + `gateway` |
+| `ci.yml` / `sca-npm`      | Push / PR             | `npm audit --audit-level=high` on `server_chat` + `client` |
+| `ci.yml` / `secret-scan`  | Push / PR             | Gitleaks secret scan across full Git history |
+| `ci.yml` / `trivy-scan`   | Push / PR             | Trivy filesystem scan (`vuln,secret,misconfig`, `CRITICAL`) |
+| `ci.yml` / `docker-build` | After 4 service builds| Writes stub `.env`, runs `docker compose build`, scans `ecom-server`, `ecom-gateway`, `ecom-chat-server`, and `ecom-client` images with Trivy (`CRITICAL`) |
+| `ci.yml` / `e2e-smoke`    | Manual `workflow_dispatch` | Boots 9 core Compose services (`DEPLOYMENT_ENVIRONMENT=dev`, self-signed TLS) + runs Playwright `tests/e2e` against `https://localhost` |
+| `ci.yml` / `ci-passed`    | After required CI jobs| Gate job failing CI if any required job fails |
+| `sca-java.yml`            | Weekly Mon 06:00 UTC + manual | OWASP Dependency-Check on `server` + `gateway` |
+| `dast-zap.yml`            | Weekly Mon 03:00 UTC + manual | Boots Compose stack (`dev`) + runs OWASP ZAP baseline & OpenAPI scans |
 
-- CI uses a **minimal stub `.env`** with dummy secrets — enough for image builds only.
-- JDK 21 (Temurin) for Spring services; Node 22 for JS services.
+- **Critical rule for CI parity:** `docker-build`, `e2e-smoke`, and `dast-zap.yml` generate stub `.env` files during CI. Whenever a new `${VAR}` (Compose or Spring YAML) or `VITE_*` argument (`client/Dockerfile` `ARG`/`ENV` + `docker-compose.yml`) is added, update all `.env` stub blocks in `ci.yml` and `dast-zap.yml` (keeping `e2e-smoke` and `dast-zap.yml` secret stubs `>= 32` chars) and update this table before pushing. Also update `package-lock.json` on JS dependency edits (`npm ci` in CI).
+- JDK 21 (Temurin) for Spring services (`./gradlew` executable); Node 22 for JS services (`client` installs via `npm ci --legacy-peer-deps`).
 
 ---
 

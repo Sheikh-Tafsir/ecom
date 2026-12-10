@@ -72,3 +72,7 @@ src/
 | `VITE_SESSION_HINT_KEY`        | Session storage key           |
 | `VITE_LOCAL_STORAGE_CART_KEY`  | Cart persistence key          |
 | `VITE_WEB_SOCKET_ON`           | Enable/disable Socket.IO      |
+
+## CI/CD Sync Rule
+
+CI (`client-build`, `sca-npm`) installs dependencies with `npm ci --legacy-peer-deps` and enforces `npm run lint` (`--report-unused-disable-directives --max-warnings 0`), `npm test`, `npm run build`, and `npm audit --audit-level=high`. Whenever you add a `VITE_*` build arg or dependency, update `package-lock.json` (`npm install --legacy-peer-deps`), add `ARG`/`ENV` in `client/Dockerfile`, mirror it in `docker-compose.yml` (`client.build.args`), `.github/workflows/ci.yml`, `.github/workflows/dast-zap.yml`, and `docs/deployment.md`, and run all four checks cleanly before pushing.

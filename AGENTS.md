@@ -41,10 +41,18 @@ A microservices-based e-commerce platform. Monorepo with four services behind an
 | Service       | Language / Framework    | Port | Directory    |
 |---------------|-------------------------|------|--------------|
 | Gateway       | Java / Spring Cloud     | 8080 | `gateway/`   |
-| Main Server   | Java / Spring Boot 3.5  | 8081 | `server/`    |
+| Main Server   | Java / Spring Boot 4.1.3| 8081 | `server/`    |
 | Chat Server   | Node.js / Socket.IO     | 3001 | `server_chat/`|
 | Client        | React 18 / Vite / Nginx | 80   | `client/`    |
 | Nginx Proxy   | Nginx Alpine            | 80 (APP_PORT) | root (`nginx-proxy.conf`) |
+
+## CI/CD Workflows & Pre-Push Parity
+
+| Workflow | Trigger | What It Checks |
+|---|---|---|
+| `.github/workflows/ci.yml` | Push to `main`, `master`, `develop`; PR to `main`, `master` (+ `workflow_dispatch` `e2e-smoke`) | `server-build` / `gateway-build` (`./gradlew build`), `client-build` (`npm ci --legacy-peer-deps`, `lint`, `test`, `build`), `chat-server-build` (`lint:security`, `test`), `sast-java` (`spotbugsMain`), `sca-npm` (`npm audit --audit-level=high`), `secret-scan` (Gitleaks full history), `trivy-scan` (FS + `tests/e2e`), `docker-build` (`docker compose build` + container Trivy on 4 app images), `ci-passed` |
+| `.github/workflows/sca-java.yml` | Weekly Mon 06:00 UTC + manual | OWASP Dependency-Check for `server` and `gateway` |
+| `.github/workflows/dast-zap.yml` | Weekly Mon 03:00 UTC + manual | Compose boot (`dev` mode) + OWASP ZAP baseline and OpenAPI scans against `https://localhost` |
 
 ## Non-Negotiable Rules (Quick Reference)
 
@@ -58,3 +66,4 @@ A microservices-based e-commerce platform. Monorepo with four services behind an
 8. **Migrations via Flyway (server) / Sequelize CLI (chat-server)** — never modify model files without a migration.
 9. **`@Transactional` on every state-changing service method** (Spring).
 10. **WebSocket auth** — every socket connection must pass through `socketAuthMiddleware` before joining any room.
+11. **Keep CI/CD in sync with code changes.** Before finishing or proposing commits/pushes, follow [the `verify` skill](./.agents/skills/verify/SKILL.md) and [the `review` skill](./.agents/skills/review/SKILL.md): mirror every new `${VAR}` (including Spring YAML & `config/*.properties` keys), `VITE_*` build arg (`client/Dockerfile` + `docker-compose.yml`), dependency & lockfile update (`package-lock.json` for `npm ci`), port, route, or healthcheck/edge change in `docker-compose.yml`, `.github/workflows/ci.yml` (`docker-build` and `e2e-smoke`, with `>= 32`-char secret stubs for service boot), `.github/workflows/dast-zap.yml`, `scripts/smoke-test.sh`, and `docs/deployment.md`; never commit temporary secrets/tokens in un-squashed commits (Gitleaks runs with `fetch-depth: 0`); and verify local CI-equivalent checks (SpotBugs `HIGH`, ESLint `--max-warnings 0` / `--report-unused-disable-directives`, `npm audit --audit-level=high`, Trivy/workflow YAML syntax, and Section 5 parity checks) pass.

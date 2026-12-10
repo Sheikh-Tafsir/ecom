@@ -83,3 +83,10 @@ HTTP       = initial load + reconnect recovery
 | `REDIS_HOST/PORT/PASSWORD` | Socket.IO Redis adapter (pub/sub)|
 | `ACCESS_TOKEN_SECRET`  | WebSocket JWT validation             |
 | `CORS_ALLOWED_ORIGINS` | Client origin (set by Gateway)       |
+| `DEPLOYMENT_ENVIRONMENT` | `prod` / `dev` (disables `/chats/v3/api-docs` & `/api-docs` in prod) |
+| `REVOKED_TOKENS_PREFIX`| `v1:revokedAccessTokens::`           |
+| `INTERNAL_SERVICE_KEY` | M2M internal sync verification       |
+
+## CI/CD Sync Rule
+
+CI (`chat-server-build`, `sca-npm`) runs `npm ci`, `npm run lint:security`, `npm test`, and `npm audit --audit-level=high`. Whenever you add dependencies, env vars, or route/docs changes here, update `package-lock.json` (`npm install`), mirror new env vars in `docker-compose.yml`, `.github/workflows/ci.yml` (`docker-build` and `e2e-smoke`), and `.github/workflows/dast-zap.yml`, and keep `/chats/v3/api-docs` / `/api/chats` behavior aligned with `scripts/smoke-test.sh`.
