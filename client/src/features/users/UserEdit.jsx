@@ -174,7 +174,7 @@ const UserEdit = () => {
                                         <StatusBadge variant={STATUS_BADGE_VARIANT[user?.status] || "slate"}>
                                             {text(user?.status, "Unknown")}
                                         </StatusBadge>
-                                        {user?.roles?.map((role) => (
+                                        {(Array.isArray(user?.roles) ? user.roles : []).map((role) => (
                                             <StatusBadge key={role} variant="blueSoft">
                                                 {role}
                                             </StatusBadge>

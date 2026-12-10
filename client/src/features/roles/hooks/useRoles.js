@@ -11,12 +11,12 @@ export const SYSTEM_ROLE_NAMES = new Set(["Super Admin", "Admin", "Delivery Man"
 
 const fetchRoles = async () => {
     const response = await AuthenticatedAxios.get("/roles");
-    return response.data.data;
+    return Array.isArray(response.data?.data) ? response.data.data : [];
 };
 
 const fetchPermissions = async () => {
     const response = await AuthenticatedAxios.get("/roles/permissions");
-    return response.data.data;
+    return Array.isArray(response.data?.data) ? response.data.data : [];
 };
 
 const fetchRole = async (id) => {

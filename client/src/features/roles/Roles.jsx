@@ -24,6 +24,7 @@ const Roles = () => {
 
     const {data: roles = [], isPending: isPageLoading, isError} = useRolesList();
     const {deleteRole} = useRoleMutations();
+    const roleList = Array.isArray(roles) ? roles : [];
 
     useEffect(() => {
         if (isError) {
@@ -62,9 +63,10 @@ const Roles = () => {
                         <TableBody>
                             {isPageLoading ? (
                                 <TableSkeleton columns={3} rows={4} cellClassName="px-5 py-3.5"/>
-                            ) : roles.length > 0 ? (
-                                roles.map((role) => {
-                                    const isSystemRole = SYSTEM_ROLE_NAMES.has(role.name);
+                            ) : roleList.length > 0 ? (
+                                roleList.map((role) => {
+                                    const isSystemRole = SYSTEM_ROLE_NAMES.has(role?.name);
+                                    const rolePermissions = Array.isArray(role?.permissions) ? role.permissions : [];
                                     return (
                                         <TableRow
                                             key={role.id}
@@ -83,8 +85,8 @@ const Roles = () => {
                                             </TableCell>
                                             <TableCell className="px-5 py-3.5">
                                                 <div className="flex flex-wrap gap-1.5">
-                                                    {role.permissions?.length > 0 ? (
-                                                        role.permissions.map((p, idx) => (
+                                                    {rolePermissions.length > 0 ? (
+                                                        rolePermissions.map((p, idx) => (
                                                             <StatusBadge key={idx} variant="blueSoft">
                                                                 {p}
                                                             </StatusBadge>

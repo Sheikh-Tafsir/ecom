@@ -68,7 +68,7 @@ const RoleSave = () => {
         if (!role) return;
         reset({
             name: role.name || "",
-            permissions: role.permissions || [],
+            permissions: Array.isArray(role.permissions) ? role.permissions : [],
         });
     }, [role, reset]);
 
@@ -85,12 +85,13 @@ const RoleSave = () => {
         });
     };
 
-    const permissionOptions = availablePermissions.map((permission) => ({
+    const permissionList = Array.isArray(availablePermissions) ? availablePermissions : [];
+    const permissionOptions = permissionList.map((permission) => ({
         label: permission,
         value: permission,
     }));
 
-    const isLoading = (isEditMode && isRoleLoading && !role) || (isPermissionsLoading && availablePermissions.length === 0);
+    const isLoading = (isEditMode && isRoleLoading && !role) || (isPermissionsLoading && permissionList.length === 0);
 
     if (isLoading) {
         return (

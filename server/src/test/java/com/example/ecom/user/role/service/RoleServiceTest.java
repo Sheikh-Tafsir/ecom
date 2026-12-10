@@ -83,7 +83,7 @@ class RoleServiceTest {
     @Test
     @DisplayName("findById should return role response when role exists")
     void findById_existingRole_returnsRoleResponse() {
-        when(roleRepository.findById(roleId)).thenReturn(Optional.of(role));
+        when(roleRepository.findDetailsById(roleId)).thenReturn(Optional.of(role));
 
         RoleResponse result = roleService.findById(roleId);
 
@@ -91,18 +91,18 @@ class RoleServiceTest {
         assertEquals(roleId, result.getId());
         assertEquals("Admin", result.getName());
         assertTrue(result.getPermissions().contains(Permission.ADMIN_ACCESS));
-        verify(roleRepository).findById(roleId);
+        verify(roleRepository).findDetailsById(roleId);
     }
 
     @Test
     @DisplayName("findById should throw EntityNotFoundException when role not found")
     void findById_nonExistentRole_throwsEntityNotFoundException() {
         UUID nonExistentId = UUID.fromString("00000000-0000-0000-0000-000000000010");
-        when(roleRepository.findById(nonExistentId)).thenReturn(Optional.empty());
+        when(roleRepository.findDetailsById(nonExistentId)).thenReturn(Optional.empty());
 
         assertThrows(EntityNotFoundException.class, () -> roleService.findById(nonExistentId));
 
-        verify(roleRepository).findById(nonExistentId);
+        verify(roleRepository).findDetailsById(nonExistentId);
     }
 
     // ── create ──────────────────────────────────────────────────

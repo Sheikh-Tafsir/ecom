@@ -24,7 +24,8 @@ const fetchUser = async (id) => {
 
 const fetchRoles = async () => {
     const response = await AuthenticatedAxios.get("/roles");
-    return response.data.data;
+    const rows = response.data?.data;
+    return Array.isArray(rows) ? rows : [];
 };
 
 /**

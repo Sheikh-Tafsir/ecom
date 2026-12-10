@@ -19,9 +19,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.example.ecom.common.utils.CacheConstants.CACHE_ROLE;
 import static com.example.ecom.common.utils.CacheConstants.CACHE_ROLES;
@@ -70,18 +72,22 @@ public class RoleService {
 
     @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
             "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
+    @Transactional(readOnly = true)
     @Cacheable(value = CACHE_ROLES, sync = true)
     public List<RoleResponse> findAll() {
         return roleRepository.findAll()
                 .stream()
                 .map(RoleResponse::new)
-                .toList();
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     @PreAuthorize("hasAuthority(T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
+    @Transactional(readOnly = true)
     @Cacheable(value = CACHE_ROLE, key = "#id", sync = true)
     public RoleResponse findById(UUID id) {
-        return new RoleResponse(findByIdHelper(id));
+        Role role = roleRepository.findDetailsById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Role not found with id: " + id));
+        return new RoleResponse(role);
     }
 
     @PreAuthorize("hasAuthority(T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")

@@ -24,7 +24,7 @@ public class RoleResponse {
     public RoleResponse(Role role) {
         id = role.getId();
         name = role.getName();
-        permissions = role.getPermissions();
+        permissions = role.getPermissions() != null ? new HashSet<>(role.getPermissions()) : new HashSet<>();
     }
 
     public UUID getId() { return id; }
