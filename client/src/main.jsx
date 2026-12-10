@@ -10,8 +10,13 @@ import {
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { queryClient } from '@/services/reactQuery/queryClient.js';
 import ErrorBoundary from './common/ErrorBoundary.jsx';
+import { tryTriggerChunkReload } from '@/utils/chunkRetry';
 
 const GOOGLE_LOGIN_CLIENT_ID = import.meta.env.VITE_GOOGLE_LOGIN_CLIENT_ID;
+
+window.addEventListener("vite:preloadError", (event) => {
+    tryTriggerChunkReload(event);
+});
 
 ReactDOM.createRoot(document.getElementById('root')).render(
     <GoogleOAuthProvider clientId={GOOGLE_LOGIN_CLIENT_ID}>

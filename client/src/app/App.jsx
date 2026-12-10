@@ -14,51 +14,70 @@ import {registerNotificationListeners} from '@/services/realtime/notificationSoc
 import {PERMISSION} from "@/constants/auth.constants";
 import NotificationWrapper from "@/services/realtime/NotificationWrapper.jsx";
 import ErrorBoundary from "@/common/ErrorBoundary";
+import {tryTriggerChunkReload, waitMs} from "@/utils/chunkRetry";
 
-const Homepage = lazy(() => import('@/features/homepage/Homepage'));
-const NotFound = lazy(() => import('@/features/NotFound'));
+const lazyWithRetry = (importer) =>
+    lazy(async () => {
+        try {
+            return await importer();
+        } catch {
+            // Retry once in-memory to absorb transient Vite cold dep optimization or flaky network fetches
+            await waitMs(250);
+            try {
+                return await importer();
+            } catch (error) {
+                if (tryTriggerChunkReload()) {
+                    return new Promise(() => {});
+                }
+                throw error;
+            }
+        }
+    });
 
-const Login = lazy(() => import("@/features/auth/Login.jsx"));
-const Signup = lazy(() => import("@/features/auth/Signup.jsx"));
-const ForgetPassword = lazy(() => import("@/features/auth/ForgetPassword"));
-const ForgetPasswordVerify = lazy(() => import("@/features/auth/ForgetPasswordVerify"));
-const SignupVerify = lazy(() => import("@/features/auth/SignupVerify"));
+const Homepage = lazyWithRetry(() => import('@/features/homepage/Homepage'));
+const NotFound = lazyWithRetry(() => import('@/features/NotFound'));
 
-const Profile = lazy(() => import('@/features/profile/Profile.jsx'));
-const ChangePassword = lazy(() => import("@/features/profile/ChangePassword"));
+const Login = lazyWithRetry(() => import("@/features/auth/Login.jsx"));
+const Signup = lazyWithRetry(() => import("@/features/auth/Signup.jsx"));
+const ForgetPassword = lazyWithRetry(() => import("@/features/auth/ForgetPassword"));
+const ForgetPasswordVerify = lazyWithRetry(() => import("@/features/auth/ForgetPasswordVerify"));
+const SignupVerify = lazyWithRetry(() => import("@/features/auth/SignupVerify"));
 
-const Users = lazy(() => import("@/features/users/Users.jsx"));
-const UserEdit = lazy(() => import("@/features/users/UserEdit.jsx"));
-const Roles = lazy(() => import("@/features/roles/Roles.jsx"));
-const RoleSave = lazy(() => import("@/features/roles/RoleSave.jsx"));
+const Profile = lazyWithRetry(() => import('@/features/profile/Profile.jsx'));
+const ChangePassword = lazyWithRetry(() => import("@/features/profile/ChangePassword"));
 
-const Products = lazy(() => import("@/features/product/Products.jsx"));
-const ProductDetails = lazy(() => import("@/features/product/ProductDetails.jsx"));
-const ProductSave = lazy(() => import("@/features/product/ProductSave"));
-const Stocks = lazy(() => import("@/features/stock/Stocks.jsx"));
-const StockCreate = lazy(() => import("@/features/stock/StockCreate.jsx"));
-const StockItems = lazy(() => import("@/features/stock/StockItems.jsx"));
-const StockDetails = lazy(() => import("@/features/stock/StockDetails.jsx"));
-const Sales = lazy(() => import("@/features/sale/Sales"));
+const Users = lazyWithRetry(() => import("@/features/users/Users.jsx"));
+const UserEdit = lazyWithRetry(() => import("@/features/users/UserEdit.jsx"));
+const Roles = lazyWithRetry(() => import("@/features/roles/Roles.jsx"));
+const RoleSave = lazyWithRetry(() => import("@/features/roles/RoleSave.jsx"));
 
-const Cart = lazy(() => import("@/features/order/Cart"));
-const Orders = lazy(() => import("@/features/order/Orders"));
-const OrderDetails = lazy(() => import("@/features/order/OrderDetails"));
-const OrderCreate = lazy(() => import("@/features/order/OrderCreate"));
+const Products = lazyWithRetry(() => import("@/features/product/Products.jsx"));
+const ProductDetails = lazyWithRetry(() => import("@/features/product/ProductDetails.jsx"));
+const ProductSave = lazyWithRetry(() => import("@/features/product/ProductSave"));
+const Stocks = lazyWithRetry(() => import("@/features/stock/Stocks.jsx"));
+const StockCreate = lazyWithRetry(() => import("@/features/stock/StockCreate.jsx"));
+const StockItems = lazyWithRetry(() => import("@/features/stock/StockItems.jsx"));
+const StockDetails = lazyWithRetry(() => import("@/features/stock/StockDetails.jsx"));
+const Sales = lazyWithRetry(() => import("@/features/sale/Sales"));
 
-const Chat = lazy(() => import("@/features/chats/Chats.jsx"));
-const PaymentSuccess = lazy(() => import("@/features/payment/PaymentSuccess"));
-const PaymentFail = lazy(() => import("@/features/payment/PaymentFail"));
+const Cart = lazyWithRetry(() => import("@/features/order/Cart"));
+const Orders = lazyWithRetry(() => import("@/features/order/Orders"));
+const OrderDetails = lazyWithRetry(() => import("@/features/order/OrderDetails"));
+const OrderCreate = lazyWithRetry(() => import("@/features/order/OrderCreate"));
 
-const Blogs = lazy(() => import("@/features/blogs/Blogs"));
-const BlogDetails = lazy(() => import("@/features/blogs/BlogDetails"));
-const AboutUs = lazy(() => import("@/features/staticPages/AboutUs"));
-const PrivacyPolicy = lazy(() => import("@/features/staticPages/PrivacyPolicy"));
-const TermsOfService = lazy(() => import("@/features/staticPages/TermsOfService"));
-const BannerManager = lazy(() => import("@/features/banner/BannerManager"));
-const FaqManager = lazy(() => import("@/features/faq/FaqManager"));
-const Wishlist = lazy(() => import("@/features/wishlist/Wishlist"));
-const CategoryManager = lazy(() => import("@/features/category/CategoryManager"));
+const Chat = lazyWithRetry(() => import("@/features/chats/Chats.jsx"));
+const PaymentSuccess = lazyWithRetry(() => import("@/features/payment/PaymentSuccess"));
+const PaymentFail = lazyWithRetry(() => import("@/features/payment/PaymentFail"));
+
+const Blogs = lazyWithRetry(() => import("@/features/blogs/Blogs"));
+const BlogDetails = lazyWithRetry(() => import("@/features/blogs/BlogDetails"));
+const AboutUs = lazyWithRetry(() => import("@/features/staticPages/AboutUs"));
+const PrivacyPolicy = lazyWithRetry(() => import("@/features/staticPages/PrivacyPolicy"));
+const TermsOfService = lazyWithRetry(() => import("@/features/staticPages/TermsOfService"));
+const BannerManager = lazyWithRetry(() => import("@/features/banner/BannerManager"));
+const FaqManager = lazyWithRetry(() => import("@/features/faq/FaqManager"));
+const Wishlist = lazyWithRetry(() => import("@/features/wishlist/Wishlist"));
+const CategoryManager = lazyWithRetry(() => import("@/features/category/CategoryManager"));
 
 import {useUserStore} from "@/store/useUserStore";
 import {queryKeys} from "@/services/reactQuery/queryKeys";
