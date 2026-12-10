@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useRef, useState} from "react";
 import {Link} from "react-router-dom";
 import {Package, ChevronRight, ShieldCheck, Clock, ShoppingBag} from "lucide-react";
 import {useForm, Controller} from "react-hook-form";
@@ -46,6 +46,7 @@ export default function OrderCreate() {
         setError,
         setValue,
         getValues,
+        watch,
         control,
         reset,
         formState: {errors},
@@ -59,11 +60,16 @@ export default function OrderCreate() {
     });
 
     const [deliveryCoords, setDeliveryCoords] = useState(null);
+    const [suggestedAddress, setSuggestedAddress] = useState("");
+    const lastAutoFilledAddressRef = useRef("");
+    const watchedAddress = watch("address");
 
     const cleanupAfterOrder = (preservePaymentKey = false) => {
         clearCart();
         reset();
         setDeliveryCoords(null);
+        setSuggestedAddress("");
+        lastAutoFilledAddressRef.current = "";
         if (preservePaymentKey) {
             removeOrderIdempotencyKey();
         } else {
@@ -182,13 +188,42 @@ export default function OrderCreate() {
                                     >
                                         <LocationPickerMap
                                             value={deliveryCoords}
-                                            onChange={setDeliveryCoords}
+                                            onChange={(coords) => {
+                                                setDeliveryCoords(coords);
+                                                if (!coords) {
+                                                    setSuggestedAddress("");
+                                                }
+                                            }}
                                             onAddressSuggested={(suggested) => {
-                                                if (!getValues("address")?.trim() && suggested) {
-                                                    setValue("address", suggested.slice(0, 500), {shouldValidate: true});
+                                                const normalized = suggested ? suggested.slice(0, 500).trim() : "";
+                                                if (!normalized) return;
+                                                setSuggestedAddress(normalized);
+                                                const currentAddress = (getValues("address") || "").trim();
+                                                if (!currentAddress || currentAddress === lastAutoFilledAddressRef.current) {
+                                                    setValue("address", normalized, {shouldValidate: true, shouldDirty: true});
+                                                    lastAutoFilledAddressRef.current = normalized;
                                                 }
                                             }}
                                         />
+                                        {deliveryCoords && suggestedAddress && (watchedAddress || "").trim() !== suggestedAddress && (
+                                            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs text-slate-700">
+                                                <span className="truncate">
+                                                    Pin address: <span className="font-medium text-slate-900">{suggestedAddress}</span>
+                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="h-7 shrink-0 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 hover:text-blue-800"
+                                                    onClick={() => {
+                                                        setValue("address", suggestedAddress, {shouldValidate: true, shouldDirty: true});
+                                                        lastAutoFilledAddressRef.current = suggestedAddress;
+                                                    }}
+                                                >
+                                                    Use This Address
+                                                </Button>
+                                            </div>
+                                        )}
                                     </FormField>
 
                                     <FormField

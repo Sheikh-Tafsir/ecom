@@ -28,6 +28,8 @@ export default function LocationPickerMap({
     const mapRef = useRef(null);
     const markerRef = useRef(null);
     const myPosMarkerRef = useRef(null);
+    const geocodeSeqRef = useRef(0);
+    const geocodeAbortRef = useRef(null);
     const onChangeRef = useRef(onChange);
     const onAddressSuggestedRef = useRef(onAddressSuggested);
 
@@ -45,10 +47,14 @@ export default function LocationPickerMap({
             lat: Number(lat.toFixed(6)),
             lng: Number(lng.toFixed(6)),
         };
+        const requestSeq = ++geocodeSeqRef.current;
+        geocodeAbortRef.current?.abort();
         onChangeRef.current?.(rounded);
         if (fetchAddress && onAddressSuggestedRef.current) {
-            const addr = await reverseGeocode(rounded.lat, rounded.lng);
-            if (addr) {
+            const controller = new AbortController();
+            geocodeAbortRef.current = controller;
+            const addr = await reverseGeocode(rounded.lat, rounded.lng, {signal: controller.signal});
+            if (!controller.signal.aborted && addr && requestSeq === geocodeSeqRef.current) {
                 onAddressSuggestedRef.current(addr);
             }
         }
@@ -94,6 +100,8 @@ export default function LocationPickerMap({
         }
 
         return () => {
+            geocodeSeqRef.current += 1;
+            geocodeAbortRef.current?.abort();
             map.remove();
             mapRef.current = null;
             markerRef.current = null;
@@ -110,6 +118,7 @@ export default function LocationPickerMap({
             const pos = [myPosition.lat, myPosition.lng];
             if (!myPosMarkerRef.current) {
                 myPosMarkerRef.current = L.marker(pos, {
+                    interactive: false,
                     icon: createPinIcon({label: "My Position", color: "#0284c7"}),
                 }).addTo(map);
             } else {
@@ -199,7 +208,10 @@ export default function LocationPickerMap({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => onChange?.(null)}
+                            onClick={() => {
+                                geocodeSeqRef.current += 1;
+                                onChange?.(null);
+                            }}
                             className="h-8 px-2.5 text-xs font-medium text-slate-500 hover:text-red-600 rounded-lg"
                         >
                             <Trash2 className="h-3.5 w-3.5 mr-1"/>

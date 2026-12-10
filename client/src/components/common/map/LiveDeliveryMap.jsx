@@ -2,8 +2,11 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
+    Bike,
+    Bus,
     Crosshair,
     ExternalLink,
+    Footprints,
     Loader2,
     MapPin,
     Navigation,
@@ -28,9 +31,17 @@ import {
     getGoogleMapsDirectionsUrl,
     OSM_ATTRIBUTION,
     OSM_TILE_URL,
+    ROUTE_TRAVEL_MODES,
+    TRAVEL_MODE_CONFIG,
 } from "./mapUtils";
 
 const ROUTE_REFETCH_THRESHOLD_KM = 0.08;
+
+const TRAVEL_MODE_BUTTONS = [
+    {id: ROUTE_TRAVEL_MODES.BUS, label: "Bus", Icon: Bus},
+    {id: ROUTE_TRAVEL_MODES.CYCLE, label: "Cycle", Icon: Bike},
+    {id: ROUTE_TRAVEL_MODES.WALKING, label: "Walking", Icon: Footprints},
+];
 
 /**
  * Real-time customer <-> delivery man tracking map card for OrderDetails.
@@ -62,7 +73,9 @@ export default function LiveDeliveryMap({
     const lastBoundsSignatureRef = useRef("");
     const lastRoutedOriginRef = useRef(null);
     const lastRoutedDestRef = useRef(null);
+    const lastRoutedModeRef = useRef(null);
 
+    const [travelMode, setTravelMode] = useState(ROUTE_TRAVEL_MODES.BUS);
     const [routeResult, setRouteResult] = useState(null);
     const [isRouting, setIsRouting] = useState(false);
     const [routeRefreshNonce, setRouteRefreshNonce] = useState(0);
@@ -86,16 +99,31 @@ export default function LiveDeliveryMap({
     );
 
     const routeOrigin = activeCourier || (userIsDelivery ? myPosition : null);
-    const directDistanceKm = calculateDistanceKm(routeOrigin, destination);
+    const routeDestination = destination || (!userIsDelivery && activeCourier ? myPosition : null);
+    const origin = routeOrigin;
+    const activeRouteResult = routeResult?.mode === travelMode ? routeResult : null;
+    const activeModeConfig = TRAVEL_MODE_CONFIG[travelMode];
+    const directDistanceKm = calculateDistanceKm(origin, routeDestination);
     const displayDistanceSummary =
-        routeResult?.distanceKm != null
-            ? formatRouteSummary(routeResult.distanceKm, routeResult.durationMinutes)
-            : formatDistanceAndEta(directDistanceKm);
+        activeRouteResult?.distanceKm != null
+            ? formatRouteSummary(activeRouteResult.distanceKm, activeRouteResult.durationMinutes, travelMode)
+            : formatDistanceAndEta(directDistanceKm, null, travelMode);
 
     const googleMapsUrl = useMemo(
-        () => getGoogleMapsDirectionsUrl(routeOrigin || myPosition, destination),
-        [routeOrigin, myPosition, destination]
+        () => getGoogleMapsDirectionsUrl(routeOrigin || myPosition, routeDestination, travelMode),
+        [routeOrigin, myPosition, routeDestination, travelMode]
     );
+
+    // Reset mode & cached route state when switching to another order
+    useEffect(() => {
+        setTravelMode(ROUTE_TRAVEL_MODES.BUS);
+        setRouteResult(null);
+        setRouteRefreshNonce(0);
+        lastRefreshNonceRef.current = 0;
+        lastRoutedOriginRef.current = null;
+        lastRoutedDestRef.current = null;
+        lastRoutedModeRef.current = null;
+    }, [order?.id]);
 
     // Initialize Leaflet map once per order
     useEffect(() => {
@@ -131,15 +159,15 @@ export default function LiveDeliveryMap({
 
     const originLat = routeOrigin?.lat ?? null;
     const originLng = routeOrigin?.lng ?? null;
-    const destLat = destination?.lat ?? null;
-    const destLng = destination?.lng ?? null;
+    const destLat = routeDestination?.lat ?? null;
+    const destLng = routeDestination?.lng ?? null;
 
     // Abort any pending route fetch on unmount
     useEffect(() => () => {
         routeFetchControllerRef.current?.abort();
     }, []);
 
-    // Fetch suggested driving road route when origin moves >= 80m, destination changes, or manually refreshed
+    // Fetch best route for the selected travel mode whenever origin, destination, or mode changes
     useEffect(() => {
         if (originLat == null || originLng == null || destLat == null || destLng == null || isDelivered) {
             routeFetchControllerRef.current?.abort();
@@ -148,6 +176,7 @@ export default function LiveDeliveryMap({
             setIsRouting(false);
             lastRoutedOriginRef.current = null;
             lastRoutedDestRef.current = null;
+            lastRoutedModeRef.current = null;
             return;
         }
 
@@ -158,25 +187,27 @@ export default function LiveDeliveryMap({
             !lastRoutedDestRef.current ||
             lastRoutedDestRef.current.lat !== destLat ||
             lastRoutedDestRef.current.lng !== destLng;
+        const modeChanged = lastRoutedModeRef.current !== travelMode;
         const movedKm = lastRoutedOriginRef.current
             ? calculateDistanceKm(lastRoutedOriginRef.current, currentOrigin)
             : Infinity;
         const manualRefresh = routeRefreshNonce !== lastRefreshNonceRef.current;
 
-        if (!destChanged && !manualRefresh && movedKm < ROUTE_REFETCH_THRESHOLD_KM) {
+        if (!destChanged && !modeChanged && !manualRefresh && movedKm < ROUTE_REFETCH_THRESHOLD_KM) {
             return;
         }
 
         lastRefreshNonceRef.current = routeRefreshNonce;
         lastRoutedOriginRef.current = currentOrigin;
         lastRoutedDestRef.current = currentDest;
+        lastRoutedModeRef.current = travelMode;
 
         routeFetchControllerRef.current?.abort();
         const controller = new AbortController();
         routeFetchControllerRef.current = controller;
         setIsRouting(true);
 
-        fetchSuggestedRoute(currentOrigin, currentDest, {signal: controller.signal})
+        fetchSuggestedRoute(currentOrigin, currentDest, {signal: controller.signal, mode: travelMode})
             .then((result) => {
                 if (!controller.signal.aborted && result) {
                     setRouteResult(result);
@@ -187,7 +218,7 @@ export default function LiveDeliveryMap({
                     setIsRouting(false);
                 }
             });
-    }, [originLat, originLng, destLat, destLng, isDelivered, routeRefreshNonce]);
+    }, [originLat, originLng, destLat, destLng, isDelivered, travelMode, routeRefreshNonce]);
 
     // Sync markers and suggested route polyline onto Leaflet map
     useEffect(() => {
@@ -246,25 +277,26 @@ export default function LiveDeliveryMap({
             myMarkerRef.current = null;
         }
 
-        // 4. Suggested road route polyline (with dashed direct fallback when OSRM is unavailable)
-        const hasRoute = Boolean(destination && routeOrigin);
+        // 4. Suggested best route polyline (with dashed direct fallback when routing service is unavailable)
+        const hasRoute = Boolean(routeDestination && routeOrigin);
         if (hasRoute) {
-            const isRoadRoute = routeResult?.source === "osrm" && routeResult.coordinates?.length > 1;
+            const isRoadRoute = activeRouteResult?.source === "osrm" && activeRouteResult.coordinates?.length > 1;
             const polylinePoints = isRoadRoute
-                ? [[routeOrigin.lat, routeOrigin.lng], ...routeResult.coordinates]
+                ? [[routeOrigin.lat, routeOrigin.lng], ...activeRouteResult.coordinates]
                 : [
                     [routeOrigin.lat, routeOrigin.lng],
-                    [destination.lat, destination.lng],
+                    [routeDestination.lat, routeDestination.lng],
                 ];
 
             if (isRoadRoute) {
                 if (!routeCasingRef.current) {
                     routeCasingRef.current = L.polyline(polylinePoints, {
-                        color: "#1e40af",
+                        color: activeModeConfig.casingColor,
                         weight: 7,
                         opacity: 0.22,
                     }).addTo(map);
                 } else {
+                    routeCasingRef.current.setStyle({color: activeModeConfig.casingColor});
                     routeCasingRef.current.setLatLngs(polylinePoints);
                 }
             } else if (routeCasingRef.current) {
@@ -276,7 +308,7 @@ export default function LiveDeliveryMap({
                 routeLineRef.current.remove();
             }
             routeLineRef.current = L.polyline(polylinePoints, {
-                color: "#2563eb",
+                color: activeModeConfig.strokeColor,
                 weight: isRoadRoute ? 4 : 3,
                 dashArray: isRoadRoute ? null : "6 8",
                 opacity: isRoadRoute ? 0.9 : 0.75,
@@ -294,14 +326,14 @@ export default function LiveDeliveryMap({
 
         // Fit map cleanly whenever marker/route presence changes
         const routeFitPoints =
-            routeResult?.source === "osrm" && routeResult.coordinates?.length > 1
-                ? routeResult.coordinates
+            activeRouteResult?.source === "osrm" && activeRouteResult.coordinates?.length > 1
+                ? activeRouteResult.coordinates
                 : [];
         const markerPoints = [destination, activeCourier, showSeparateMyMarker ? myPosition : null]
             .filter(Boolean)
             .map((p) => [p.lat, p.lng]);
         const fitPoints = [...markerPoints, ...routeFitPoints];
-        const signature = `${Boolean(destination)}:${Boolean(activeCourier)}:${showSeparateMyMarker}:${routeResult?.source || "none"}:${routeResult?.coordinates?.length || 0}`;
+        const signature = `${order?.id || ""}:${Boolean(destination)}:${Boolean(routeDestination)}:${Boolean(activeCourier)}:${showSeparateMyMarker}:${travelMode}:${activeRouteResult?.source || "none"}:${activeRouteResult?.coordinates?.length || 0}`;
 
         if (fitPoints.length > 1 && lastBoundsSignatureRef.current !== signature) {
             map.fitBounds(fitPoints, {padding: [48, 48], maxZoom: 15});
@@ -310,7 +342,19 @@ export default function LiveDeliveryMap({
             map.setView(markerPoints[0], 14);
             lastBoundsSignatureRef.current = signature;
         }
-    }, [destination, activeCourier, myPosition, userIsDelivery, courierLocation?.deliveryManName, routeOrigin, routeResult]);
+    }, [
+        order?.id,
+        destination,
+        routeDestination,
+        activeCourier,
+        myPosition,
+        userIsDelivery,
+        courierLocation?.deliveryManName,
+        routeOrigin,
+        activeRouteResult,
+        travelMode,
+        activeModeConfig,
+    ]);
 
     const getStatusBanner = () => {
         if (isDelivered) {
@@ -342,7 +386,8 @@ export default function LiveDeliveryMap({
     };
 
     const banner = getStatusBanner();
-    const showRouteBar = hasDestination && !isDelivered && (userIsDelivery || Boolean(routeOrigin));
+    const hasRouteBetweenParties = Boolean(routeOrigin && routeDestination);
+    const showRouteBar = Boolean(!isDelivered && (hasRouteBetweenParties || (hasDestination && (userIsDelivery || isShipped))));
 
     return (
         <Card className="border border-slate-200 shadow-sm rounded-xl overflow-hidden bg-white">
@@ -405,69 +450,103 @@ export default function LiveDeliveryMap({
                 </div>
 
                 {showRouteBar && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-blue-200 bg-blue-50/70">
-                        <div className="flex items-start gap-2.5 min-w-0">
-                            <Route className="h-4 w-4 text-blue-600 shrink-0 mt-0.5"/>
-                            <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
-                                    <span>
-                                        {!routeOrigin
-                                            ? "Suggested Route Pending Location"
-                                            : isRouting && !routeResult
-                                                ? "Calculating Road Route..."
-                                                : routeResult?.source === "osrm"
-                                                    ? "Suggested Road Route"
-                                                    : "Direct Route Fallback"}
-                                    </span>
-                                    {routeOrigin && displayDistanceSummary && (
-                                        <span className="text-blue-700 font-medium">
-                                            · {displayDistanceSummary}
+                    <div className="space-y-3 px-4 py-3 rounded-lg border border-blue-200 bg-blue-50/70">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                                <Route className="h-4 w-4 text-blue-600 shrink-0 mt-0.5"/>
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
+                                        <span>
+                                            {!hasRouteBetweenParties
+                                                ? "Best Route Pending Location"
+                                                : isRouting && !activeRouteResult
+                                                    ? `Finding ${activeModeConfig.routeLabel}...`
+                                                    : activeRouteResult?.source === "osrm"
+                                                        ? activeModeConfig.routeLabel
+                                                        : `${activeModeConfig.label} Direct Estimate`}
                                         </span>
-                                    )}
-                                    {isRouting && (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600"/>
-                                    )}
+                                        {hasRouteBetweenParties && displayDistanceSummary && (
+                                            <span className="text-blue-700 font-medium">
+                                                · {displayDistanceSummary}
+                                            </span>
+                                        )}
+                                        {isRouting && (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600"/>
+                                        )}
+                                    </div>
+                                    <p className="text-xs text-slate-600 mt-0.5 truncate">
+                                        {!hasRouteBetweenParties
+                                            ? "Enable location sharing or wait for the active rider pin to plot the best route."
+                                            : activeRouteResult?.nextStep
+                                                ? `Next: ${activeRouteResult.nextStep}`
+                                                : activeRouteResult?.source === "direct"
+                                                    ? `Road routing unavailable; showing estimated ${activeModeConfig.label.toLowerCase()} path.`
+                                                    : isRouting && !activeRouteResult
+                                                        ? `Calculating ${activeModeConfig.label.toLowerCase()} path between active locations...`
+                                                        : `Following shortest ${activeModeConfig.label.toLowerCase()} route between active locations.`}
+                                    </p>
                                 </div>
-                                <p className="text-xs text-slate-600 mt-0.5 truncate">
-                                    {!routeOrigin
-                                        ? "Click Locate Me (or allow browser GPS) to plot the road route to destination."
-                                        : routeResult?.nextStep
-                                            ? `Next: ${routeResult.nextStep}`
-                                            : routeResult?.source === "direct"
-                                                ? "Road routing service unavailable; showing direct line & estimated ETA."
-                                                : "Following live road path to customer destination."}
-                                </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                                {hasRouteBetweenParties && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={isRouting}
+                                        onClick={() => setRouteRefreshNonce((n) => n + 1)}
+                                        className="h-8 px-2.5 text-xs bg-white border-blue-200 text-slate-700 hover:bg-blue-50"
+                                    >
+                                        <RefreshCw className={cn("h-3.5 w-3.5 mr-1", isRouting && "animate-spin")}/>
+                                        Refresh Route
+                                    </Button>
+                                )}
+                                {googleMapsUrl && (
+                                    <Button
+                                        asChild
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 px-2.5 text-xs bg-white border-blue-200 text-blue-700 hover:bg-blue-50"
+                                    >
+                                        <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer">
+                                            Open Directions
+                                            <ExternalLink className="h-3.5 w-3.5 ml-1"/>
+                                        </a>
+                                    </Button>
+                                )}
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                            {routeOrigin && (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={isRouting}
-                                    onClick={() => setRouteRefreshNonce((n) => n + 1)}
-                                    className="h-8 px-2.5 text-xs bg-white border-blue-200 text-slate-700 hover:bg-blue-50"
-                                >
-                                    <RefreshCw className={cn("h-3.5 w-3.5 mr-1", isRouting && "animate-spin")}/>
-                                    Refresh Route
-                                </Button>
-                            )}
-                            {googleMapsUrl && (
-                                <Button
-                                    asChild
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 px-2.5 text-xs bg-white border-blue-200 text-blue-700 hover:bg-blue-50"
-                                >
-                                    <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer">
-                                        Open Directions
-                                        <ExternalLink className="h-3.5 w-3.5 ml-1"/>
-                                    </a>
-                                </Button>
-                            )}
+                        <div
+                            role="group"
+                            aria-label="Route travel mode"
+                            className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-blue-200/70"
+                        >
+                            <span className="text-[11px] font-medium text-slate-600 mr-1">Best route by:</span>
+                            {TRAVEL_MODE_BUTTONS.map(({id, label, Icon}) => {
+                                const isActive = travelMode === id;
+                                return (
+                                    <Button
+                                        key={id}
+                                        type="button"
+                                        size="sm"
+                                        variant={isActive ? "default" : "outline"}
+                                        aria-pressed={isActive}
+                                        onClick={() => setTravelMode(id)}
+                                        className={cn(
+                                            "h-7 px-2.5 text-xs font-medium rounded-md",
+                                            isActive
+                                                ? "bg-slate-900 hover:bg-slate-800 text-white border-slate-900"
+                                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                                        )}
+                                    >
+                                        <Icon className="h-3.5 w-3.5 mr-1.5"/>
+                                        {label}
+                                    </Button>
+                                );
+                            })}
                         </div>
                     </div>
                 )}
@@ -556,17 +635,20 @@ export default function LiveDeliveryMap({
                                 Delivery Man {activeCourier ? "(Live)" : "(Waiting)"}
                             </span>
                         )}
-                        {hasDestination && routeOrigin && (
+                        {hasRouteBetweenParties && (
                             <span className="flex items-center gap-1.5">
                                 <span
                                     className={cn(
                                         "w-4 inline-block",
-                                        routeResult?.source === "osrm"
-                                            ? "h-1 bg-blue-600 rounded-full"
-                                            : "h-0 border-t-2 border-dashed border-blue-600"
+                                        activeRouteResult?.source === "osrm" ? "h-1 rounded-full" : "h-0 border-t-2 border-dashed"
                                     )}
+                                    style={
+                                        activeRouteResult?.source === "osrm"
+                                            ? {backgroundColor: activeModeConfig.strokeColor}
+                                            : {borderColor: activeModeConfig.strokeColor}
+                                    }
                                 />
-                                Suggested Route
+                                {activeModeConfig.label} Route
                             </span>
                         )}
                     </div>
