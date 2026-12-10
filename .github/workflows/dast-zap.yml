@@ -1,0 +1,284 @@
+name: OWASP ZAP DAST
+
+on:
+  schedule:
+    - cron: '0 3 * * 1' # Weekly Mondays at 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      scan_mode:
+        description: 'Scan mode (baseline, api, full)'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - baseline
+          - api
+          - full
+
+permissions:
+  contents: read
+
+jobs:
+  zap-scan:
+    name: OWASP ZAP Dynamic Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate self-signed TLS certs and CI .env
+        run: |
+          mkdir -p certs zap-reports
+          chmod 777 zap-reports
+          openssl req -x509 -nodes -days 30 -newkey rsa:2048 \
+            -keyout certs/key.pem -out certs/cert.pem \
+            -subj "/C=US/ST=CI/L=CI/O=EcomDAST/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,DNS:nginx-proxy,IP:127.0.0.1"
+
+          cat <<'EOF' > .env
+          DEPLOYMENT_ENVIRONMENT=dev
+          APP_PORT=80
+          APP_SSL_PORT=443
+          GATEWAY_PORT=8080
+          MAIN_SERVER_PORT=8081
+          CHAT_SERVER_PORT=3001
+          CLIENT_URL=https://localhost
+          SERVER_URL=https://localhost
+          TRUSTED_PROXY_IPS=127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
+          APP_CACHE_STRATEGY=redis
+          REVOKED_TOKENS_PREFIX=revoked_tokens:
+          DB_DRIVER_CLASS=org.postgresql.Driver
+          DB_URL=jdbc:postgresql://postgres:5432/ecom
+          DB_NAME=ecom
+          DB_USERNAME=ecom
+          DB_PASSWORD=ci-dast-postgres-password
+          BACKUP_DB_HOST=postgres
+          BACKUP_DB_NAME=ecom
+          GDRIVE_SYNC_ENABLED=false
+          BACKUP_ENCRYPTION_KEY=ci-dast-backup-key
+          CHAT_DB_NAME=ecom_chat
+          CHAT_DB_USERNAME=ecom_chat
+          CHAT_DB_PASSWORD=ci-dast-chat-password
+          REDIS_HOST=redis
+          REDIS_PORT=6379
+          REDIS_PASSWORD=ci-dast-redis-password
+          MQ_HOST=rabbitmq
+          MQ_PORT=5672
+          MQ_USERNAME=ecom
+          MQ_PASSWORD=ci-dast-mq-password
+          ACCESS_TOKEN_SECRET=ci-dast-access-token-secret-key-must-exceed-64-characters-1234567890
+          REFRESH_TOKEN_SECRET=ci-dast-refresh-token-secret-key-must-exceed-64-characters-1234567890
+          REFRESH_TOKEN_NAME=refreshToken
+          INTERNAL_SERVICE_KEY=ci-dast-internal-service-key-32-chars-minimum
+          MAIL_SMTP_HOST=localhost
+          MAIL_SMTP_PORT=1025
+          MAIL_SMTP_USERNAME=ci-mail-user
+          MAIL_SMTP_PASSWORD=ci-mail-pass
+          CLOUDINARY_CLOUD_NAME=ci-dummy
+          CLOUDINARY_API_KEY=123456
+          CLOUDINARY_API_SECRET=ci-dummy-secret
+          CLOUDINARY_FOLDER=ecom-ci
+          SUPABASE_URL=https://ci.invalid
+          SUPABASE_API_KEY=ci-dummy-key
+          SUPABASE_BUCKET=ci-bucket
+          GOOGLE_LOGIN_CLIENT_ID=ci-dummy-google-client-id
+          BKASH_BASE_URL=https://tokenized.sandbox.bka.sh/v1.2.0-beta
+          BKASH_APP_KEY=ci-dummy
+          BKASH_APP_SECRET=ci-dummy
+          BKASH_USERNAME=ci-dummy
+          BKASH_PASSWORD=ci-dummy
+          SESSION_HINT_KEY=ecom_session_hint
+          LOCAL_STORAGE_CART_KEY=ecom_cart
+          WEB_SOCKET_ON=true
+          TRACING_SAMPLING_PROBABILITY=0.0
+          PROMETHEUS_PORT=9090
+          GRAFANA_PORT=3000
+          GRAFANA_ADMIN_USER=admin
+          GRAFANA_ADMIN_PASSWORD=ci-dast-grafana-password
+          HEALTH_CHECK_INTERVAL=30
+          ALERT_WEBHOOK_URL=
+          EOF
+
+      - name: Start full stack behind Nginx + Gateway
+        run: |
+          docker compose up -d --build nginx-proxy
+
+      - name: Wait for application endpoints through Nginx + Gateway
+        run: |
+          echo "Waiting for /api/categories and SPA root to return 200..."
+          for i in $(seq 1 90); do
+            CAT_CODE=$(curl -sk -o /dev/null -w "%{http_code}" https://localhost/api/categories || echo "000")
+            SPA_CODE=$(curl -sk -o /dev/null -w "%{http_code}" https://localhost/ || echo "000")
+            if [ "$CAT_CODE" = "200" ] && [ "$SPA_CODE" = "200" ]; then
+              echo "Stack ready after $i attempts."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs --tail 60 server gateway chat-server
+          exit 1
+
+      - name: Pull OWASP ZAP stable image
+        run: docker pull ghcr.io/zaproxy/zaproxy:stable
+
+      - name: Run ZAP Baseline Scan (Nginx + SPA + public discovery)
+        run: |
+          cp .zap/rules.tsv zap-reports/rules.tsv
+          docker run --rm \
+            --network host \
+            -v "$PWD/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+              -t https://localhost/ \
+              -c rules.tsv \
+              -r baseline-report.html \
+              -w baseline-report.md \
+              -J baseline-report.json \
+              -I
+
+      - name: Export and normalize OpenAPI specs through Nginx + Gateway
+        if: ${{ github.event_name == 'schedule' || inputs.scan_mode != 'baseline' }}
+        run: |
+          curl -sfk https://localhost/api/v3/api-docs -o zap-reports/openapi-server.raw.json
+          curl -sfk https://localhost/api/chats/v3/api-docs -o zap-reports/openapi-chat.raw.json
+          python3 - <<'PY'
+          import json
+          for src, dst in [
+              ("zap-reports/openapi-server.raw.json", "zap-reports/openapi-server.json"),
+              ("zap-reports/openapi-chat.raw.json", "zap-reports/openapi-chat.json"),
+          ]:
+              with open(src, "r", encoding="utf-8") as f:
+                  spec = json.load(f)
+              spec["servers"] = [{"url": "https://localhost/api", "description": "Nginx + Gateway"}]
+              with open(dst, "w", encoding="utf-8") as f:
+                  json.dump(spec, f)
+          PY
+
+      - name: Run ZAP OpenAPI Scans (Main Server & Chat Server via Gateway)
+        if: ${{ github.event_name == 'schedule' || inputs.scan_mode != 'baseline' }}
+        run: |
+          docker run --rm \
+            --network host \
+            -v "$PWD/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py \
+              -t /zap/wrk/openapi-server.json \
+              -f openapi \
+              -c rules.tsv \
+              -r api-server-report.html \
+              -w api-server-report.md \
+              -J api-server-report.json \
+              -I
+
+          docker run --rm \
+            --network host \
+            -v "$PWD/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py \
+              -t /zap/wrk/openapi-chat.json \
+              -f openapi \
+              -c rules.tsv \
+              -r api-chat-report.html \
+              -w api-chat-report.md \
+              -J api-chat-report.json \
+              -I
+
+      - name: Run Authenticated ZAP OpenAPI Scans (when test credentials configured)
+        if: ${{ github.event_name == 'schedule' || inputs.scan_mode == 'full' }}
+        env:
+          ZAP_TEST_USER: ${{ secrets.ZAP_TEST_USER }}
+          ZAP_TEST_PASS: ${{ secrets.ZAP_TEST_PASS }}
+        run: |
+          if [ -z "$ZAP_TEST_USER" ] || [ -z "$ZAP_TEST_PASS" ]; then
+            echo "ZAP_TEST_USER / ZAP_TEST_PASS secrets not set; skipping authenticated active scan."
+            exit 0
+          fi
+          TOKEN=$(python3 - <<'PY'
+          import json, os, ssl, urllib.request
+          ctx = ssl._create_unverified_context()
+          payload = json.dumps({
+              "email": os.environ["ZAP_TEST_USER"],
+              "password": os.environ["ZAP_TEST_PASS"],
+          }).encode("utf-8")
+          req = urllib.request.Request(
+              "https://localhost/api/auth/login",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, context=ctx, timeout=15) as resp:
+              body = json.loads(resp.read().decode("utf-8"))
+          print(body["data"])
+          PY
+          )
+          echo "::add-mask::$TOKEN"
+          for target in openapi-server openapi-chat; do
+            docker run --rm \
+              --network host \
+              -v "$PWD/zap-reports:/zap/wrk:rw" \
+              ghcr.io/zaproxy/zaproxy:stable \
+              zap-api-scan.py \
+                -t "/zap/wrk/${target}.json" \
+                -f openapi \
+                -c rules.tsv \
+                -z "-config replacer.full_list(0).description=jwt-auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=\"Bearer ${TOKEN}\"" \
+                -r "auth-${target}-report.html" \
+                -w "auth-${target}-report.md" \
+                -J "auth-${target}-report.json" \
+                -I
+          done
+
+      - name: Summarize ZAP findings and enforce High-risk gate
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys
+
+          high_alerts = []
+          summary_lines = ["## OWASP ZAP DAST Summary\n"]
+          for path in sorted(glob.glob("zap-reports/*-report.json")):
+              with open(path, "r", encoding="utf-8") as f:
+                  data = json.load(f)
+              alerts = []
+              for site in data.get("site", []):
+                  alerts.extend(site.get("alerts", []))
+              counts = {"3": 0, "2": 0, "1": 0, "0": 0}
+              for a in alerts:
+                  rc = str(a.get("riskcode", "0"))
+                  counts[rc] = counts.get(rc, 0) + 1
+                  if rc == "3":
+                      high_alerts.append((os.path.basename(path), a.get("alert"), a.get("pluginid")))
+              summary_lines.append(
+                  f"- **{os.path.basename(path)}**: High={counts['3']}, Medium={counts['2']}, Low={counts['1']}, Info={counts['0']}"
+              )
+
+          summary_text = "\n".join(summary_lines) + "\n"
+          print(summary_text)
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as out:
+                  out.write(summary_text)
+
+          if high_alerts:
+              print("High-risk ZAP alerts detected:", high_alerts, file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Upload OWASP ZAP reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-zap-reports
+          path: |
+            zap-reports/*.html
+            zap-reports/*.md
+            zap-reports/*.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose down -v --remove-orphans

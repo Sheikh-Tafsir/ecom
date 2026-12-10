@@ -1,0 +1,24 @@
+# OWASP ZAP baseline & API scan rule policy for the e-commerce platform.
+# Format: <rule_id>	<IGNORE|INFO|WARN|FAIL>	[<optional comment>]
+# Unknown rules default to WARN (failing rules can still trigger FAIL via script checks on HIGH risk).
+
+# Vite / React SPA bundle literals often trigger false-positive Unix timestamp warnings
+10096	INFO	Vite bundle identifiers trigger Unix timestamp heuristic
+
+# Static immutable SPA assets (/assets/*) intentionally allow browser caching
+10049	INFO	Static Vite asset caching is intentional
+
+# COEP/COOP headers omitted intentionally to allow third-party Google OAuth popup flow
+90004	WARN	Cross-Origin-Opener-Policy kept relaxed for OAuth sign-in compatibility
+
+# Ensure critical injection and XSS rules always fail the scan if detected
+40012	FAIL	Reflected Cross-Site Scripting
+40014	FAIL	Persistent Cross-Site Scripting
+40018	FAIL	SQL Injection
+40019	FAIL	SQL Injection - MySQL
+40020	FAIL	SQL Injection - Hypersonic SQL
+40021	FAIL	SQL Injection - Oracle
+40022	FAIL	SQL Injection - PostgreSQL
+40024	FAIL	SQL Injection - SQLite
+90019	FAIL	Server-Side Code Injection
+90020	FAIL	Remote OS Command Injection
