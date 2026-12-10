@@ -58,7 +58,7 @@ export const useOrderListMutations = () => {
                 queryClient.invalidateQueries({queryKey: queryKeys.orders.detail(id)}),
                 queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
             ]);
-            toastify(TOAST_TYPE.SUCCESS, `Order #${id} status changed to ${status}`);
+            toastify(TOAST_TYPE.SUCCESS, `Order status updated to ${status}`);
         },
         onError: (error) => {
             toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to update order"));
@@ -86,9 +86,10 @@ export const useOrderListMutations = () => {
         onSuccess: async (_res, id) => {
             await Promise.all([
                 queryClient.invalidateQueries({queryKey: queryKeys.orders.all}),
+                queryClient.invalidateQueries({queryKey: queryKeys.orders.detail(id)}),
                 queryClient.invalidateQueries({queryKey: queryKeys.chats.all}),
             ]);
-            toastify(TOAST_TYPE.SUCCESS, `Cancelled order #${id}`);
+            toastify(TOAST_TYPE.SUCCESS, "Order cancelled");
         },
         onError: (error) => {
             toastify(TOAST_TYPE.ERROR, extractApiErrorMessage(error, "Failed to cancel order"));

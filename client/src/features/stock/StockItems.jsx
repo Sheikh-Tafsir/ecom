@@ -217,14 +217,14 @@ const StockItems = () => {
                                     {showItemsSkeleton ? (
                                         <TableSkeleton columns={4} rows={6} cellClassName="px-5 py-3.5"/>
                                     ) : stockItems.length > 0 ?
-                                        stockItems.map((stockItem) => (
+                                        stockItems.map((stockItem, index) => (
                                             <TableRow key={stockItem.id}
                                                       className="group hover:bg-slate-50 border-b border-slate-100 transition-colors">
                                                 <TableCell className="px-5 py-3.5">
                                                     <div className="flex items-center gap-3">
                                                         <div
-                                                            className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-600">
-                                                            #{stockItem.id}
+                                                            className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-medium text-slate-600 shrink-0">
+                                                            #{index + 1}
                                                         </div>
                                                         <div className="flex flex-col">
                                                             <span

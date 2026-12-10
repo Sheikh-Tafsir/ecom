@@ -113,7 +113,7 @@ const SupportInboxList = ({
                                                 {chat.orderId && (
                                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 border-slate-200 text-slate-600">
                                                         <Package className="w-2.5 h-2.5 mr-1"/>
-                                                        #{String(chat.orderId).slice(0, 8)}
+                                                        Order Linked
                                                     </Badge>
                                                 )}
                                                 {chat.status === 'closed' ? (

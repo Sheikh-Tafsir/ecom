@@ -327,7 +327,7 @@ const resolveConversationDisplay = (c, participants, userId, usersMap) => {
     } else if (c.type === CHAT_TYPE.SUPPORT) {
         const viewerIsRequester = c.createdBy && String(c.createdBy) === String(userId);
         if (viewerIsRequester) {
-            name = c.orderId ? `Aspire Care · Order #${String(c.orderId).slice(0, 8)}` : "Aspire Care";
+            name = c.orderId ? "Aspire Care · Order Support" : "Aspire Care";
             image = assignedToUser?.image || null;
             otherUserId = assignedToUser?.id || null;
             shortName = assignedToUser?.name ? assignedToUser.name.split(" ")[0] : "Aspire Care";
@@ -1898,7 +1898,7 @@ const syncDeliveryChat = async ({
                         orderId,
                         createdBy: customerId,
                         assignedTo: deliveryManId,
-                        name: `Order #${String(orderId).slice(0, 8)} Delivery`,
+                        name: "Order Delivery",
                     },
                     { transaction: t }
                 );

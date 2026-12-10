@@ -93,7 +93,7 @@ const ChatInfo = ({
                                 <Package className="w-4 h-4 text-blue-600 shrink-0"/>
                                 <div className="min-w-0">
                                     <p className="text-xs font-semibold text-blue-900">Linked Order</p>
-                                    <p className="text-[11px] text-blue-700 truncate">#{String(orderId).slice(0, 12)}</p>
+                                    <p className="text-[11px] text-blue-700 truncate">Open details &amp; tracking</p>
                                 </div>
                             </div>
                             <span className="text-xs font-medium text-blue-700">View →</span>

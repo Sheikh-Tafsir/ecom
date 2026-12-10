@@ -214,8 +214,8 @@ export default function OrderDetails() {
                         <div className="border-b border-slate-200 bg-white px-6 py-5">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                                 <div>
-                                    <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight break-all">
-                                        Order #{id}
+                                    <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
+                                        Order Details
                                     </h1>
                                     <p className="text-xs text-slate-500 mt-1">
                                         Placed {getTimeAgo(order?.createdAt)}

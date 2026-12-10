@@ -180,7 +180,7 @@ describe('OrderDetails Customer Support Outreach', () => {
 
         renderOrderDetails();
 
-        await screen.findByText(/Order #order-1/i);
+        await screen.findByRole('heading', {name: /order details/i});
         expect(screen.queryByRole('button', {name: /contact customer/i})).not.toBeInTheDocument();
         expect(screen.queryByRole('button', {name: /message aspire care/i})).not.toBeInTheDocument();
     });
@@ -359,7 +359,7 @@ describe('OrderDetails Customer Support Outreach', () => {
             },
         });
         const thirdRender = renderOrderDetails('order-unpaid-ret');
-        await screen.findByText(/Order #order-unpaid-ret/i);
+        await screen.findByRole('heading', {name: /order details/i});
         expect(screen.queryByRole('button', {name: /mark refunded/i})).not.toBeInTheDocument();
         thirdRender.unmount();
 
@@ -388,7 +388,7 @@ describe('OrderDetails Customer Support Outreach', () => {
 
         renderOrderDetails();
 
-        await screen.findByText(/Order #order-1/i);
+        await screen.findByRole('heading', {name: /order details/i});
         expect(screen.queryByText(/order management/i)).not.toBeInTheDocument();
 
         mockStoreState.user = {

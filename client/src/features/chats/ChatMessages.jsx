@@ -37,9 +37,10 @@ const renderSystemMessageContent = (content) => {
                 <Link
                     key={`${part}-${index}`}
                     to={part}
+                    aria-label={part}
                     className="text-blue-600 hover:underline font-medium"
                 >
-                    {part}
+                    View Order
                 </Link>
             );
         }
@@ -352,7 +353,7 @@ const ChatMessages = ({
                                                 className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors"
                                             >
                                                 <Package className="w-3 h-3"/>
-                                                Order #{String(chat.orderId).slice(0, 8)}
+                                                View Order
                                             </Link>
                                         )}
                                     </div>

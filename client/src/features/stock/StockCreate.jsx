@@ -242,9 +242,6 @@ const StockCreate = () => {
 
                                             <div className="flex-1 min-w-0">
                                                 <p className="font-medium text-slate-900 break-words">{items[index]?.name}</p>
-                                                <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
-                                                    {items[index]?.productId}
-                                                </p>
                                             </div>
 
                                             <div className="flex flex-wrap items-end gap-4">

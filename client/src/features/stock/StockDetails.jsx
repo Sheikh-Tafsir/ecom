@@ -230,9 +230,11 @@ const StockDetails = () => {
                         <div>
                             <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight leading-tight flex flex-wrap items-center gap-3">
                                 Stock Receipt
-                                <StatusBadge variant="blueSoft">
-                                    #{id}
-                                </StatusBadge>
+                                {stock?.createdAt && (
+                                    <StatusBadge variant="blueSoft">
+                                        {formatDateAndTime(stock.createdAt)}
+                                    </StatusBadge>
+                                )}
                             </h1>
                             <p className="text-sm text-slate-500 mt-1">
                                 Detailed breakdown of stock items and costs for this batch
@@ -390,7 +392,7 @@ const StockDetails = () => {
                                 <TableRow className="bg-slate-50 border-b border-slate-200 hover:bg-slate-50 transition-none">
                                     <TableHead className="text-xs font-medium text-slate-600 px-6 py-3.5">
                                         <div className="flex items-center gap-1.5">
-                                            <Hash className="w-3 h-3"/> Item ID
+                                            <Hash className="w-3 h-3"/> Item
                                         </div>
                                     </TableHead>
                                     <TableHead className="text-xs font-medium text-slate-600 px-6 py-3.5">
@@ -419,7 +421,7 @@ const StockDetails = () => {
                                 {isPending ? (
                                     <TableSkeleton columns={tableColumnCount} rows={5} cellClassName="px-6 py-4"/>
                                 ) : items.length > 0 ? (
-                                    items.map((item) => {
+                                    items.map((item, idx) => {
                                         const draft = batchDrafts[item.id];
                                         const isRemoved = Boolean(isBatchEditing && draft?.removed);
                                         const consumed = getBatchRowConsumed(item);
@@ -446,8 +448,8 @@ const StockDetails = () => {
                                                 )}
                                             >
                                                 <TableCell className="px-6 py-4">
-                                                    <span className="text-xs font-mono text-slate-500">
-                                                        #{item.id}
+                                                    <span className="text-xs font-medium text-slate-600">
+                                                        #{idx + 1}
                                                     </span>
                                                 </TableCell>
                                                 <TableCell className="px-6 py-4">

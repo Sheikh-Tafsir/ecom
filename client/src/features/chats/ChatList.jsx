@@ -173,7 +173,7 @@ const ChatList = ({chats, handleUserSelectorDialogOpen, isOnline, userIsAdmin = 
                                                 {chat.orderId && (
                                                     <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-slate-200 text-slate-600">
                                                         <Package className="w-2.5 h-2.5 mr-0.5"/>
-                                                        #{String(chat.orderId).slice(0, 6)}
+                                                        Order Linked
                                                     </Badge>
                                                 )}
                                                 {chat.status === CHAT_STATUS.CLOSED && (
