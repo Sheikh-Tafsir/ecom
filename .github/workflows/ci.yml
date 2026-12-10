@@ -300,6 +300,7 @@ jobs:
           LOCAL_STORAGE_CART_KEY=cart
           WEB_SOCKET_ON=true
           REVOKED_TOKENS_PREFIX=v1:revokedAccessTokens::
+          IMAGE_STORAGE_PROVIDER=cloudinary
           TRUSTED_PROXY_IPS=
           GOOGLE_LOGIN_CLIENT_ID=dummy
           APP_CACHE_STRATEGY=NONE
@@ -437,6 +438,7 @@ jobs:
           LOCAL_STORAGE_CART_KEY=cart
           WEB_SOCKET_ON=true
           REVOKED_TOKENS_PREFIX=v1:revokedAccessTokens::
+          IMAGE_STORAGE_PROVIDER=cloudinary
           TRUSTED_PROXY_IPS=
           GOOGLE_LOGIN_CLIENT_ID=dummy
           APP_CACHE_STRATEGY=redis

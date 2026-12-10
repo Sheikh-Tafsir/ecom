@@ -5,6 +5,7 @@ import com.example.ecom.common.filter.UserTrafficControlFilter;
 import com.example.ecom.common.service.JwtService;
 import com.example.ecom.common.service.RateLimiterService;
 import com.example.ecom.common.utils.InternalServiceKeyUtil;
+import com.example.ecom.common.utils.ResponseUtils;
 import lombok.RequiredArgsConstructor;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -86,6 +88,15 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .authenticationEntryPoint((request, response, authException) ->
+                                ResponseUtils.error(response, HttpStatus.UNAUTHORIZED,
+                                        "Full authentication is required to access this resource")
+                        )
+                        .accessDeniedHandler((request, response, accessDeniedException) ->
+                                ResponseUtils.error(response, HttpStatus.FORBIDDEN, "Permission Denied")
+                        )
+                )
                 .authenticationProvider(authenticationProvider())
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()

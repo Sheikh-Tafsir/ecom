@@ -83,6 +83,10 @@ public class AuthenticationFilter implements WebFilter {
         try {
             Claims claims = jwtService.parseAccessTokenClaims(token);
             String jti = claims.getId();
+            boolean logoutRequest = isLogoutPath(exchange.getRequest().getURI().getPath());
+            if (logoutRequest) {
+                blacklistStatusCache.invalidate(jti);
+            }
 
             // 1. Check local cache first for individual JTI revocation
             Boolean cachedStatus = blacklistStatusCache.getIfPresent(jti);
@@ -91,9 +95,9 @@ public class AuthenticationFilter implements WebFilter {
                 return passOrReject(exchange, chain, HttpStatus.UNAUTHORIZED, "Access token has been revoked");
             }
 
-            Mono<Boolean> jtiCheck = cachedStatus != null
+            Mono<Boolean> jtiCheck = (!logoutRequest && cachedStatus != null)
                     ? Mono.just(false)
-                    : checkJtiBlacklisted(jti);
+                    : checkJtiBlacklisted(jti, !logoutRequest);
 
             return jtiCheck
                     .flatMap(isBlacklisted -> {
@@ -110,6 +114,11 @@ public class AuthenticationFilter implements WebFilter {
                                     return proceedWithAuthentication(exchange, chain, claims);
                                 });
                     })
+                    .doFinally(signal -> {
+                        if (logoutRequest) {
+                            blacklistStatusCache.invalidate(jti);
+                        }
+                    })
                     .onErrorResume(RedisUnavailableException.class, e ->
                             ResponseUtils.error(exchange, HttpStatus.SERVICE_UNAVAILABLE,
                                     "Service temporarily unavailable — unable to verify token status")
@@ -120,10 +129,14 @@ public class AuthenticationFilter implements WebFilter {
         }
     }
 
-    private Mono<Boolean> checkJtiBlacklisted(String jti) {
+    private Mono<Boolean> checkJtiBlacklisted(String jti, boolean cacheNegativeResult) {
         String cacheKey = revokedTokensPrefix + jti;
         return reactiveStringRedisTemplate.hasKey(cacheKey)
-                .doOnNext(isBlacklisted -> blacklistStatusCache.put(jti, isBlacklisted))
+                .doOnNext(isBlacklisted -> {
+                    if (Boolean.TRUE.equals(isBlacklisted) || cacheNegativeResult) {
+                        blacklistStatusCache.put(jti, isBlacklisted);
+                    }
+                })
                 .onErrorMap(e -> {
                     log.error("Redis error checking revoked tokens blacklist for JTI {}: {}", jti, e.getMessage());
                     return new RedisUnavailableException(e);
@@ -163,10 +176,14 @@ public class AuthenticationFilter implements WebFilter {
 
     private Mono<Void> passOrReject(ServerWebExchange exchange, WebFilterChain chain, HttpStatus status, String message) {
         String path = exchange.getRequest().getURI().getPath();
-        if (path != null && (path.endsWith("/logout") || path.contains("/auth/logout"))) {
+        if (isLogoutPath(path)) {
             return chain.filter(exchange);
         }
         return ResponseUtils.error(exchange, status, message);
+    }
+
+    private static boolean isLogoutPath(String path) {
+        return "/auth/logout".equals(path) || "/api/auth/logout".equals(path);
     }
 
     private static final class RedisUnavailableException extends RuntimeException {

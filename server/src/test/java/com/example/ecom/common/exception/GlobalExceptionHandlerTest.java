@@ -230,4 +230,30 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatusCode.valueOf(500), response.getStatusCode());
         assertNotNull(response.getBody());
     }
+
+    @Test
+    @DisplayName("Standard Spring MVC 4xx exceptions map to clean 4xx responses instead of 500")
+    void handleSpringMvcClientExceptions_returnsExpected4xxStatuses() throws Exception {
+        assertEquals(HttpStatusCode.valueOf(400),
+                handler.handleMissingRequestParameterException(
+                        new org.springframework.web.bind.MissingServletRequestParameterException("q", "String"))
+                        .getStatusCode());
+        assertEquals(HttpStatusCode.valueOf(404),
+                handler.handleResourceNotFound(
+                        new org.springframework.web.servlet.resource.NoResourceFoundException(
+                                org.springframework.http.HttpMethod.GET, "/missing", "missing"))
+                        .getStatusCode());
+        assertEquals(HttpStatusCode.valueOf(405),
+                handler.handleMethodNotSupported(
+                        new org.springframework.web.HttpRequestMethodNotSupportedException("DELETE"))
+                        .getStatusCode());
+        assertEquals(HttpStatusCode.valueOf(413),
+                handler.handleMaxUploadSizeExceeded(
+                        new org.springframework.web.multipart.MaxUploadSizeExceededException(1024L))
+                        .getStatusCode());
+        assertEquals(HttpStatusCode.valueOf(415),
+                handler.handleMediaTypeNotSupported(
+                        new org.springframework.web.HttpMediaTypeNotSupportedException("text/plain"))
+                        .getStatusCode());
+    }
 }

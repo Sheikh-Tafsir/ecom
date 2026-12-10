@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
@@ -84,6 +85,9 @@ public class OrderController {
         return ResponseUtils.ok(order, messageService.get("successfully.updated", "Order"));
     }
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue())")
     @PatchMapping("/{id}/status")
     public ResponseEntity<ApiResponse<OrderResponse>> updateStatus(@PathVariable UUID id,
                                                                    @Valid @RequestBody UpdateOrderStatusRequest request,
@@ -93,6 +97,8 @@ public class OrderController {
         return ResponseUtils.ok(order, messageService.get("successfully.updated", "Order"));
     }
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     @PutMapping("/{id}/delivery-man")
     public ResponseEntity<ApiResponse<OrderResponse>> assignDeliveryMan(@PathVariable UUID id,
                                                                         @Valid @RequestBody AssignDeliveryManRequest request,
@@ -111,6 +117,9 @@ public class OrderController {
         return ResponseUtils.ok(location, messageService.get("successfully.found", "Order location"));
     }
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     @PutMapping("/{id}/location")
     public ResponseEntity<ApiResponse<OrderLocationResponse>> updateLocation(
             @PathVariable UUID id,

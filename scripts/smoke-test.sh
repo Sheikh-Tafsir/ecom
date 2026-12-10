@@ -78,15 +78,29 @@ fi
 # ------------------------------------------------------------------------------
 # Test 2: Gateway -> Chat Server Reverse Proxy
 # ------------------------------------------------------------------------------
-printf "${BOLD}[2/8] Gateway -> Chat Server: Reverse Proxy Routing (/api/chats/v3/api-docs)${NC}\n"
-RESPONSE=$(curl -s -w "\n%{http_code}" --max-time 5 "$GATEWAY_URL/api/chats/v3/api-docs" 2>/dev/null || printf "\n000")
-HTTP_CODE=$(printf "%s" "$RESPONSE" | tail -n1)
-BODY=$(printf "%s" "$RESPONSE" | sed '$d')
+DEPLOY_ENV_LC=$(printf "%s" "${DEPLOYMENT_ENVIRONMENT:-}" | tr '[:upper:]' '[:lower:]')
+if [ "$DEPLOY_ENV_LC" = "prod" ] || [ "$DEPLOY_ENV_LC" = "production" ]; then
+    printf "${BOLD}[2/8] Gateway -> Chat Server: Reverse Proxy & Docs Lockdown (/api/chats)${NC}\n"
+    RESPONSE=$(curl -s -w "\n%{http_code}" --max-time 5 "$GATEWAY_URL/api/chats" 2>/dev/null || printf "\n000")
+    HTTP_CODE=$(printf "%s" "$RESPONSE" | tail -n1)
+    BODY=$(printf "%s" "$RESPONSE" | sed '$d')
 
-if [ "$HTTP_CODE" -eq 200 ]; then
-    pass "GET /api/chats/v3/api-docs returned 200 OK (Chat Server reachable via Gateway)"
+    if [ "$HTTP_CODE" -eq 401 ]; then
+        pass "GET /api/chats returned 401 Unauthorized (Gateway Chat routing & auth active in prod)"
+    else
+        fail "GET /api/chats returned HTTP $HTTP_CODE (expected 401)" "Response: $BODY"
+    fi
 else
-    fail "GET /api/chats/v3/api-docs returned HTTP $HTTP_CODE" "Response: $BODY"
+    printf "${BOLD}[2/8] Gateway -> Chat Server: Reverse Proxy Routing (/api/chats/v3/api-docs)${NC}\n"
+    RESPONSE=$(curl -s -w "\n%{http_code}" --max-time 5 "$GATEWAY_URL/api/chats/v3/api-docs" 2>/dev/null || printf "\n000")
+    HTTP_CODE=$(printf "%s" "$RESPONSE" | tail -n1)
+    BODY=$(printf "%s" "$RESPONSE" | sed '$d')
+
+    if [ "$HTTP_CODE" -eq 200 ]; then
+        pass "GET /api/chats/v3/api-docs returned 200 OK (Chat Server reachable via Gateway)"
+    else
+        fail "GET /api/chats/v3/api-docs returned HTTP $HTTP_CODE" "Response: $BODY"
+    fi
 fi
 
 # ------------------------------------------------------------------------------

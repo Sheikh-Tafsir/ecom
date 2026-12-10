@@ -28,7 +28,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Generate self-signed TLS certs and CI .env
+      - name: Generate self-signed TLS certs, CI .env, and DAST rate-limit headroom
         run: |
           mkdir -p certs zap-reports
           chmod 777 zap-reports
@@ -48,7 +48,8 @@ jobs:
           SERVER_URL=https://localhost
           TRUSTED_PROXY_IPS=127.0.0.1,::1,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
           APP_CACHE_STRATEGY=redis
-          REVOKED_TOKENS_PREFIX=revoked_tokens:
+          REVOKED_TOKENS_PREFIX=v1:revokedAccessTokens::
+          IMAGE_STORAGE_PROVIDER=cloudinary
           DB_DRIVER_CLASS=org.postgresql.Driver
           DB_URL=jdbc:postgresql://postgres:5432/ecom
           DB_NAME=ecom
@@ -101,6 +102,19 @@ jobs:
           ALERT_WEBHOOK_URL=
           EOF
 
+          # Give the ephemeral DAST runner headroom so fuzzing reaches controllers instead of stalling on 429
+          cat <<'EOF' > config/gateway-overrides.properties
+          rate-limit.global.rate=10000
+          rate-limit.global.concurrency=200
+          rate-limit.ip.rate=5000
+          rate-limit.ip.concurrency=100
+          rate-limit.auth-ip.rate=500
+          rate-limit.auth-ip.concurrency=50
+          rate-limit.user.rate=5000
+          rate-limit.user.concurrency=100
+          rate-limit.window-seconds=60
+          EOF
+
       - name: Start full stack behind Nginx + Gateway
         run: |
           docker compose up -d --build nginx-proxy
@@ -118,7 +132,7 @@ jobs:
             sleep 2
           done
           docker compose ps
-          docker compose logs --tail 60 server gateway chat-server
+          docker compose logs --tail 60 nginx-proxy server gateway chat-server
           exit 1
 
       - name: Pull OWASP ZAP stable image
@@ -127,6 +141,7 @@ jobs:
       - name: Run ZAP Baseline Scan (Nginx + SPA + public discovery)
         run: |
           cp .zap/rules.tsv zap-reports/rules.tsv
+          set +e
           docker run --rm \
             --network host \
             -v "$PWD/zap-reports:/zap/wrk:rw" \
@@ -138,14 +153,20 @@ jobs:
               -w baseline-report.md \
               -J baseline-report.json \
               -I
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "baseline:$rc" >> zap-reports/scan-failures.log
+          fi
 
-      - name: Export and normalize OpenAPI specs through Nginx + Gateway
+      - name: Export and normalize OpenAPI specs from internal Gateway (dev mode)
         if: ${{ github.event_name == 'schedule' || inputs.scan_mode != 'baseline' }}
         run: |
-          curl -sfk https://localhost/api/v3/api-docs -o zap-reports/openapi-server.raw.json
-          curl -sfk https://localhost/api/chats/v3/api-docs -o zap-reports/openapi-chat.raw.json
+          curl -sf http://127.0.0.1:8080/api/v3/api-docs -o zap-reports/openapi-server.raw.json
+          curl -sf http://127.0.0.1:8080/api/chats/v3/api-docs -o zap-reports/openapi-chat.raw.json
           python3 - <<'PY'
-          import json
+          import copy, json
+
           for src, dst in [
               ("zap-reports/openapi-server.raw.json", "zap-reports/openapi-server.json"),
               ("zap-reports/openapi-chat.raw.json", "zap-reports/openapi-chat.json"),
@@ -155,36 +176,47 @@ jobs:
               spec["servers"] = [{"url": "https://localhost/api", "description": "Nginx + Gateway"}]
               with open(dst, "w", encoding="utf-8") as f:
                   json.dump(spec, f)
+
+          # Exclude session-destroying operations during authenticated active scans
+          with open("zap-reports/openapi-server.json", "r", encoding="utf-8") as f:
+              auth_spec = copy.deepcopy(json.load(f))
+          excluded_ops = {
+              ("/auth/logout", "post"),
+              ("/profile", "delete"),
+              ("/profile/password", "put"),
+          }
+          for path, ops in list(auth_spec.get("paths", {}).items()):
+              for method in [m for m in list(ops.keys()) if (path, m.lower()) in excluded_ops]:
+                  del ops[method]
+              if not ops:
+                  del auth_spec["paths"][path]
+          with open("zap-reports/openapi-server-auth.json", "w", encoding="utf-8") as f:
+              json.dump(auth_spec, f)
           PY
 
       - name: Run ZAP OpenAPI Scans (Main Server & Chat Server via Gateway)
         if: ${{ github.event_name == 'schedule' || inputs.scan_mode != 'baseline' }}
         run: |
-          docker run --rm \
-            --network host \
-            -v "$PWD/zap-reports:/zap/wrk:rw" \
-            ghcr.io/zaproxy/zaproxy:stable \
-            zap-api-scan.py \
-              -t /zap/wrk/openapi-server.json \
-              -f openapi \
-              -c rules.tsv \
-              -r api-server-report.html \
-              -w api-server-report.md \
-              -J api-server-report.json \
-              -I
-
-          docker run --rm \
-            --network host \
-            -v "$PWD/zap-reports:/zap/wrk:rw" \
-            ghcr.io/zaproxy/zaproxy:stable \
-            zap-api-scan.py \
-              -t /zap/wrk/openapi-chat.json \
-              -f openapi \
-              -c rules.tsv \
-              -r api-chat-report.html \
-              -w api-chat-report.md \
-              -J api-chat-report.json \
-              -I
+          for target in openapi-server openapi-chat; do
+            set +e
+            docker run --rm \
+              --network host \
+              -v "$PWD/zap-reports:/zap/wrk:rw" \
+              ghcr.io/zaproxy/zaproxy:stable \
+              zap-api-scan.py \
+                -t "/zap/wrk/${target}.json" \
+                -f openapi \
+                -c rules.tsv \
+                -r "api-${target#openapi-}-report.html" \
+                -w "api-${target#openapi-}-report.md" \
+                -J "api-${target#openapi-}-report.json" \
+                -I
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              echo "api-${target#openapi-}:$rc" >> zap-reports/scan-failures.log
+            fi
+          done
 
       - name: Run Authenticated ZAP OpenAPI Scans (when test credentials configured)
         if: ${{ github.event_name == 'schedule' || inputs.scan_mode == 'full' }}
@@ -196,8 +228,38 @@ jobs:
             echo "ZAP_TEST_USER / ZAP_TEST_PASS secrets not set; skipping authenticated active scan."
             exit 0
           fi
-          TOKEN=$(python3 - <<'PY'
-          import json, os, ssl, urllib.request
+
+          redact_reports() {
+            python3 - <<'PY'
+          import glob, os, re
+          tokens = []
+          if os.path.exists("zap-reports/issued-tokens.tmp"):
+              with open("zap-reports/issued-tokens.tmp", "r", encoding="utf-8") as f:
+                  tokens = [line.strip() for line in f if line.strip()]
+          pattern = re.compile(r'(?i)(Bearer(?:\s|&#32;|&nbsp;|%20)+)[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+')
+          for path in glob.glob("zap-reports/auth-*-report.*"):
+              with open(path, "r", encoding="utf-8", errors="replace") as f:
+                  content = f.read()
+              redacted = pattern.sub(r"\1[REDACTED]", content)
+              for tok in tokens:
+                  redacted = redacted.replace(tok, "[REDACTED]")
+              tmp_path = f"{path}.redacted.tmp"
+              with open(tmp_path, "w", encoding="utf-8") as f:
+                  f.write(redacted)
+              os.replace(tmp_path, path)
+          PY
+          }
+
+          cleanup() {
+            redact_reports || true
+            rm -f zap-reports/auth.prop zap-reports/issued-tokens.tmp
+          }
+          trap cleanup EXIT
+          : > zap-reports/issued-tokens.tmp
+
+          for target in openapi-server-auth openapi-chat; do
+            ZAP_SCAN_TOKEN=$(python3 - <<'PY'
+          import json, os, ssl, sys, urllib.request
           ctx = ssl._create_unverified_context()
           payload = json.dumps({
               "email": os.environ["ZAP_TEST_USER"],
@@ -211,11 +273,30 @@ jobs:
           )
           with urllib.request.urlopen(req, context=ctx, timeout=15) as resp:
               body = json.loads(resp.read().decode("utf-8"))
-          print(body["data"])
+          token = body.get("data")
+          if not isinstance(token, str) or token.count(".") != 2:
+              print("Failed to acquire valid JWT access token for ZAP", file=sys.stderr)
+              sys.exit(1)
+          print(token)
           PY
-          )
-          echo "::add-mask::$TOKEN"
-          for target in openapi-server openapi-chat; do
+            )
+            echo "::add-mask::$ZAP_SCAN_TOKEN"
+            printf '%s\n' "$ZAP_SCAN_TOKEN" >> zap-reports/issued-tokens.tmp
+
+            ZAP_SCAN_TOKEN="$ZAP_SCAN_TOKEN" python3 - <<'PY'
+          import os
+          token = os.environ["ZAP_SCAN_TOKEN"]
+          with open("zap-reports/auth.prop", "w", encoding="utf-8") as f:
+              f.write("replacer.full_list(0).description=jwt-auth\n")
+              f.write("replacer.full_list(0).enabled=true\n")
+              f.write("replacer.full_list(0).matchtype=REQ_HEADER\n")
+              f.write("replacer.full_list(0).matchstr=Authorization\n")
+              f.write("replacer.full_list(0).regex=false\n")
+              f.write(f"replacer.full_list(0).replacement=Bearer {token}\n")
+          PY
+            chmod 644 zap-reports/auth.prop
+
+            set +e
             docker run --rm \
               --network host \
               -v "$PWD/zap-reports:/zap/wrk:rw" \
@@ -224,14 +305,26 @@ jobs:
                 -t "/zap/wrk/${target}.json" \
                 -f openapi \
                 -c rules.tsv \
-                -z "-config replacer.full_list(0).description=jwt-auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Authorization -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=\"Bearer ${TOKEN}\"" \
+                -z "-configfile /zap/wrk/auth.prop" \
                 -r "auth-${target}-report.html" \
                 -w "auth-${target}-report.md" \
                 -J "auth-${target}-report.json" \
                 -I
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              echo "auth-${target}:$rc" >> zap-reports/scan-failures.log
+            fi
+
+            printf 'header = "Authorization: Bearer %s"\n' "$ZAP_SCAN_TOKEN" | \
+              curl -sk -X POST -K - https://localhost/api/auth/logout >/dev/null || true
           done
 
-      - name: Summarize ZAP findings and enforce High-risk gate
+          rm -f zap-reports/auth.prop
+          redact_reports
+          rm -f zap-reports/issued-tokens.tmp
+
+      - name: Summarize ZAP findings and enforce failure gate
         if: always()
         run: |
           python3 - <<'PY'
@@ -239,7 +332,12 @@ jobs:
 
           high_alerts = []
           summary_lines = ["## OWASP ZAP DAST Summary\n"]
-          for path in sorted(glob.glob("zap-reports/*-report.json")):
+          reports = sorted(glob.glob("zap-reports/*-report.json"))
+          if not reports:
+              print("No ZAP JSON reports were generated.", file=sys.stderr)
+              sys.exit(1)
+
+          for path in reports:
               with open(path, "r", encoding="utf-8") as f:
                   data = json.load(f)
               alerts = []
@@ -255,6 +353,12 @@ jobs:
                   f"- **{os.path.basename(path)}**: High={counts['3']}, Medium={counts['2']}, Low={counts['1']}, Info={counts['0']}"
               )
 
+          scan_failures = []
+          if os.path.exists("zap-reports/scan-failures.log"):
+              with open("zap-reports/scan-failures.log", "r", encoding="utf-8") as f:
+                  scan_failures = [line.strip() for line in f if line.strip()]
+              summary_lines.append(f"\n**ZAP FAIL rule exits:** {', '.join(scan_failures)}")
+
           summary_text = "\n".join(summary_lines) + "\n"
           print(summary_text)
           step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -264,6 +368,9 @@ jobs:
 
           if high_alerts:
               print("High-risk ZAP alerts detected:", high_alerts, file=sys.stderr)
+              sys.exit(1)
+          if scan_failures:
+              print("ZAP scans reported FAIL rules:", scan_failures, file=sys.stderr)
               sys.exit(1)
           PY
 

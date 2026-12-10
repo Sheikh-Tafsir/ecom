@@ -272,4 +272,35 @@ class IpRateLimiterFilterTest {
 
         assertEquals("127.0.0.1", ip);
     }
+
+    @Test
+    @DisplayName("extractIp supports CIDR range trusted proxies and rejects unknown remoteAddress")
+    void extractIp_cidrTrustedProxy_matchesRangeAndFailsClosedOnNullRemote() {
+        IpRateLimiterFilter cidrFilter = new IpRateLimiterFilter(rateLimiterService, "172.16.0.0/12, 10.0.0.0/8");
+
+        MockServerHttpRequest trustedReq = MockServerHttpRequest.get("/api/products")
+                .remoteAddress(new InetSocketAddress("172.18.0.5", 443))
+                .header("X-Forwarded-For", "198.51.100.24")
+                .build();
+        assertEquals("198.51.100.24", cidrFilter.extractIp(trustedReq));
+
+        MockServerHttpRequest outsideRangeReq = MockServerHttpRequest.get("/api/products")
+                .remoteAddress(new InetSocketAddress("172.32.0.5", 443))
+                .header("X-Forwarded-For", "198.51.100.24")
+                .build();
+        assertEquals("172.32.0.5", cidrFilter.extractIp(outsideRangeReq));
+
+        MockServerHttpRequest missingRemoteReq = MockServerHttpRequest.get("/api/products")
+                .header("X-Forwarded-For", "198.51.100.24")
+                .build();
+        assertNull(cidrFilter.extractIp(missingRemoteReq));
+
+        // Blank host before CIDR slash ("/0") must fail closed and NOT match loopback/wildcard
+        IpRateLimiterFilter malformedCidrFilter = new IpRateLimiterFilter(rateLimiterService, "/0");
+        MockServerHttpRequest peerReq = MockServerHttpRequest.get("/api/products")
+                .remoteAddress(new InetSocketAddress("198.51.100.99", 443))
+                .header("X-Forwarded-For", "10.0.0.5")
+                .build();
+        assertEquals("198.51.100.99", malformedCidrFilter.extractIp(peerReq));
+    }
 }

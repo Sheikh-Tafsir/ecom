@@ -9,6 +9,16 @@ springdoc:
   api-docs:
     enabled: false
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,refresh
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+
 logging:
   level:
     root: WARN

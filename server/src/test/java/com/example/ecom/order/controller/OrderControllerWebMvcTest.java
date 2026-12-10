@@ -1,6 +1,7 @@
 package com.example.ecom.order.controller;
 
 import com.example.ecom.common.config.SecurityConfig;
+import com.example.ecom.common.enums.Permission;
 import com.example.ecom.common.enums.UserStatus;
 import com.example.ecom.common.exception.GlobalExceptionHandler;
 import com.example.ecom.common.service.JwtService;
@@ -37,8 +38,11 @@ import static com.example.ecom.common.utils.CacheConstants.CACHE_REVOKED_ACCESS_
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -77,9 +81,10 @@ class OrderControllerWebMvcTest {
     }
 
     @Test
-    void orders_withoutAuthorization_isRejectedBySecurityFilterChain() throws Exception {
+    void orders_withoutAuthorization_returns401() throws Exception {
         mockMvc.perform(get("/orders"))
-                .andExpect(status().is4xxClientError());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errors.global[0]").value("Full authentication is required to access this resource"));
     }
 
     @Test
@@ -88,14 +93,14 @@ class OrderControllerWebMvcTest {
         String token = MockMvcSecurityTestConfig.mintAccessToken(jwtService, userId, UserStatus.ACTIVE);
         String jti = jwtService.parseAccessTokenClaims(token).getId();
 
-        Objects.requireNonNull(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS)).put(jti, "revoked");
+        Objects.requireNonNull(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS)).put(jti, Boolean.TRUE);
         mockMvc.perform(get("/orders").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errors.global[0]").value("Access token has been revoked"));
 
         Objects.requireNonNull(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS)).clear();
         Objects.requireNonNull(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS))
-                .put("user:" + userId, String.valueOf(System.currentTimeMillis() + 5000));
+                .put("user:" + userId, System.currentTimeMillis() + 5000L);
         mockMvc.perform(get("/orders").header("Authorization", "Bearer " + token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errors.global[0]").value("Session has been revoked"));
@@ -129,11 +134,53 @@ class OrderControllerWebMvcTest {
 
         String token = MockMvcSecurityTestConfig.mintAccessToken(jwtService, UUID.randomUUID(), UserStatus.ACTIVE);
 
+        mockMvc.perform(get("/orders").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].id").value(orderId.toString()))
+                .andExpect(jsonPath("$.data.content[0].createdAt").value("2026-12-10T05:00:00Z"))
+                .andExpect(jsonPath("$.message").value("ok"));
+
         mockMvc.perform(get("/orders/" + orderId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(orderId.toString()))
                 .andExpect(jsonPath("$.data.createdAt").value("2026-12-10T05:00:00Z"))
                 .andExpect(jsonPath("$.message").value("ok"));
+    }
+
+    @Test
+    void staffOrderEndpoints_enforceControllerPreAuthorizeAndMethodNotAllowedReturns405() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        UUID courierId = UUID.randomUUID();
+        String customerToken = MockMvcSecurityTestConfig.mintAccessToken(jwtService, UUID.randomUUID(), UserStatus.ACTIVE);
+        String courierToken = MockMvcSecurityTestConfig.mintAccessToken(
+                jwtService, UUID.randomUUID(), UserStatus.ACTIVE, Permission.DELIVERY_MAN_ACCESS
+        );
+
+        mockMvc.perform(patch("/orders/" + orderId + "/status")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SHIPPED\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
+        mockMvc.perform(put("/orders/" + orderId + "/delivery-man")
+                        .header("Authorization", "Bearer " + courierToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryManId\":\"" + courierId + "\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
+        mockMvc.perform(put("/orders/" + orderId + "/location")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lat\":23.81,\"lng\":90.41}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
+        mockMvc.perform(delete("/orders/" + orderId)
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.errors.global[0]").value("HTTP method not allowed"));
     }
 
     @Test

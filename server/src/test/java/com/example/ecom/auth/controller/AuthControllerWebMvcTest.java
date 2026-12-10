@@ -9,9 +9,11 @@ import com.example.ecom.auth.validator.AuthValidator;
 import com.example.ecom.common.config.SecurityConfig;
 import com.example.ecom.common.enums.UserStatus;
 import com.example.ecom.common.exception.GlobalExceptionHandler;
+import com.example.ecom.common.exception.InvalidRefreshTokenException;
 import com.example.ecom.common.service.JwtService;
 import com.example.ecom.test.MockMvcSecurityTestConfig;
 import jakarta.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -64,6 +66,11 @@ class AuthControllerWebMvcTest {
     @MockitoBean
     private UserDetailsService userDetailsService;
 
+    @BeforeEach
+    void clearRevocationCache() {
+        Objects.requireNonNull(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS)).clear();
+    }
+
     @Test
     void login_withInvalidPayload_returns422ValidationErrors() throws Exception {
         mockMvc.perform(post("/auth/login")
@@ -110,7 +117,7 @@ class AuthControllerWebMvcTest {
         UUID userId = UUID.randomUUID();
         String token = MockMvcSecurityTestConfig.mintAccessToken(jwtService, userId, UserStatus.ACTIVE);
         String jti = jwtService.parseAccessTokenClaims(token).getId();
-        Objects.requireNonNull(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS)).put(jti, "revoked");
+        Objects.requireNonNull(cacheManager.getCache(CACHE_REVOKED_ACCESS_TOKENS)).put(jti, Boolean.TRUE);
 
         mockMvc.perform(post("/auth/logout")
                         .header("Authorization", "Bearer " + token))
@@ -118,5 +125,15 @@ class AuthControllerWebMvcTest {
                 .andExpect(jsonPath("$.message").value("Logout Successful"));
 
         verify(authTokenService).logout(any(), any());
+    }
+
+    @Test
+    void refreshAccessToken_withInvalidRefreshToken_returns401() throws Exception {
+        when(authTokenService.refreshAccessToken(any()))
+                .thenThrow(new InvalidRefreshTokenException("Invalid refresh token"));
+
+        mockMvc.perform(post("/auth/access-token/refresh"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errors.global[0]").value("Refresh Token is invalid or expired"));
     }
 }

@@ -38,19 +38,30 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    public static final Set<String> PUBLIC_URLS = Set.of(
+    public static final Set<String> DOCS_URLS = Set.of(
             "/v3/api-docs/**",
             "/api/v3/api-docs/**",
             "/chats/v3/api-docs/**",
             "/api/chats/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
+            "/api/swagger-ui/**",
+            "/api/swagger-ui.html",
             "/swagger-resources/**",
+            "/api/swagger-resources/**",
             "/webjars/**",
-            "/actuator",
-            "/actuator/**",
+            "/api/webjars/**"
+    );
+
+    public static final Set<String> PUBLIC_URLS = Set.of(
+            "/actuator/health",
+            "/actuator/info",
+            "/actuator/prometheus",
             "/socket.io/**"
     );
+
+    @Value("${springdoc.api-docs.enabled}")
+    private boolean apiDocsEnabled;
 
     @Value("${cors.allowed.origins}")
     private String allowedOrigins;
@@ -98,12 +109,15 @@ public class SecurityConfig {
                 .addFilterAfter(userRateLimiterFilter(), SecurityWebFiltersOrder.AUTHENTICATION)
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/internal/**", "/api/internal/**", "/chats/internal/**", "/api/chats/internal/**").denyAll()
-                        .pathMatchers(HttpMethod.POST, "/actuator/refresh", "/api/actuator/refresh").access((authentication, context) -> {
+                        .pathMatchers(PUBLIC_URLS.toArray(new String[0])).permitAll()
+                        .pathMatchers(HttpMethod.POST, "/actuator/refresh").access((authentication, context) -> {
                             String key = context.getExchange().getRequest().getHeaders().getFirst("X-Internal-Service-Key");
                             return Mono.just(new AuthorizationDecision(isValidInternalKey(key)));
                         })
-                        .pathMatchers("/api/actuator/**").denyAll()
-                        .pathMatchers(PUBLIC_URLS.toArray(new String[0])).permitAll()
+                        .pathMatchers("/actuator/**", "/api/actuator/**").denyAll()
+                        .pathMatchers(DOCS_URLS.toArray(new String[0])).access((authentication, context) ->
+                                Mono.just(new AuthorizationDecision(apiDocsEnabled))
+                        )
                         .pathMatchers("/api/auth/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/products", "/api/products/*", "/api/products/*/reviews").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/products/assistant/filter").permitAll()

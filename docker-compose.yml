@@ -228,6 +228,7 @@ services:
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
       - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
       - CLOUDINARY_FOLDER=${CLOUDINARY_FOLDER}
+      - IMAGE_STORAGE_PROVIDER=${IMAGE_STORAGE_PROVIDER}
       - SUPABASE_URL=${SUPABASE_URL}
       - SUPABASE_API_KEY=${SUPABASE_API_KEY}
       - SUPABASE_BUCKET=${SUPABASE_BUCKET}
@@ -285,6 +286,7 @@ services:
         max-size: "10m"
         max-file: "3"
     environment:
+      - DEPLOYMENT_ENVIRONMENT=${DEPLOYMENT_ENVIRONMENT}
       - PORT=${CHAT_SERVER_PORT}
       - DB_URL=""
       - DB_HOST=postgres-chat
@@ -424,6 +426,7 @@ services:
     volumes:
       - ./scripts/smoke-test.sh:/smoke-test.sh:ro
     environment:
+      - DEPLOYMENT_ENVIRONMENT=${DEPLOYMENT_ENVIRONMENT}
       - GATEWAY_URL=http://gateway:8080
       - SERVER_URL=http://server:8081
       - CHAT_URL=http://chat-server:3001
@@ -455,6 +458,7 @@ services:
       - ./scripts/smoke-test.sh:/smoke-test.sh:ro
       - ./scripts/health-check.sh:/health-check.sh:ro
     environment:
+      - DEPLOYMENT_ENVIRONMENT=${DEPLOYMENT_ENVIRONMENT}
       - GATEWAY_URL=http://gateway:8080
       - SERVER_URL=http://server:8081
       - CHAT_URL=http://chat-server:3001

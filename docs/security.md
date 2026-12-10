@@ -146,9 +146,9 @@ Object-level checks live in the services (e.g. `OrderService.findById/cancel`, `
 
 | Service | Exposed endpoints | Who can reach them |
 |---|---|---|
-| Gateway | `health` (details always), `info`, `metrics`, `prometheus`, `refresh` — no prod override | Only `/actuator/health` is routed through nginx; all other actuator paths return 404 at proxy. `/api/actuator/**` is denied by Gateway `SecurityConfig` (`401`/`403`); `POST /actuator/refresh` requires `X-Internal-Service-Key`. Prometheus metrics are accessible only from the internal Docker network. |
+| Gateway (prod profile) | `health` (no details), `prometheus`, `refresh` | Only `/actuator/health` is routed through nginx; all other `/actuator/**` and `/api/**` actuator/docs paths return 404 at proxy. `/actuator/**` (other than health/info/prometheus/refresh) and `/api/actuator/**` are denied by Gateway `SecurityConfig`; `POST /actuator/refresh` requires `X-Internal-Service-Key`. Prometheus metrics are accessible only from the internal Docker network. |
 | Main Server (prod profile) | `health` (no details), `prometheus` | Internal Docker network only (`/api/actuator/**` is blocked at Gateway and `/actuator` is blocked at nginx proxy) |
-| Swagger / `/v3/api-docs` | Disabled in the prod profile on both Spring services; additionally blocked at nginx proxy (returns 404) | — |
+| Swagger / `/v3/api-docs` | Disabled in prod on Main Server, Gateway, and Chat Server (`/chats/v3/api-docs`, `/api-docs`); additionally blocked at nginx proxy (`404`) | — |
 
 ---
 

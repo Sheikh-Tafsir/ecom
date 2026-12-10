@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,6 +32,8 @@ public class UserController {
 
     private final MessageService messageService;
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     @GetMapping
     public ResponseEntity<ApiResponse<Page<UserResponse>>> findAll(Pageable pageable,
                                                            @RequestParam(required = false) String name,
@@ -42,6 +45,8 @@ public class UserController {
         return ResponseUtils.ok(users, messageService.get("successfully.found", "User List"));
     }
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<List<UserSearchResponse>>> searchByName(@RequestParam(required = false) String name,
                                                                               @AuthenticationPrincipal CustomUserDetails userDetails) {
@@ -50,11 +55,17 @@ public class UserController {
         return ResponseUtils.ok(users, messageService.get("successfully.found", "User search List"));
     }
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue())")
     @GetMapping("/staff/admins")
     public ResponseEntity<ApiResponse<List<UserSearchResponse>>> findActiveAdmins() {
         return ResponseUtils.ok(userService.findActiveAdmins(), messageService.get("successfully.found", "Admin List"));
     }
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).DELIVERY_MAN_ACCESS.getValue())")
     @GetMapping("/staff/delivery-men")
     public ResponseEntity<ApiResponse<List<UserSearchResponse>>> findActiveDeliveryMen() {
         return ResponseUtils.ok(
@@ -63,6 +74,8 @@ public class UserController {
         );
     }
 
+    @PreAuthorize("hasAnyAuthority(T(com.example.ecom.common.enums.Permission).ADMIN_ACCESS.getValue()," +
+            "T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<UserResponse>> findById(@PathVariable UUID id) {
         UserResponse user = userService.findById(id);
@@ -70,6 +83,7 @@ public class UserController {
     }
 
 
+    @PreAuthorize("hasAuthority(T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     @PutMapping(value = "/{id}")
     public ResponseEntity<ApiResponse<Void>> update(@PathVariable UUID id,
                                                     @Valid @RequestBody UpdateUserRequest request) {
@@ -78,6 +92,7 @@ public class UserController {
         return ResponseUtils.ok(messageService.get("successfully.updated", "User"));
     }
 
+    @PreAuthorize("hasAuthority(T(com.example.ecom.common.enums.Permission).SUPER_ADMIN_ACCESS.getValue())")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
         userService.banned(id);

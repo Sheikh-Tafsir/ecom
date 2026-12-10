@@ -282,4 +282,36 @@ describe('ChatController HTTP Route Integration & Real-Time Delivery', () => {
             Chat.destroy = origDestroyChat;
         }
     });
+
+    it('disables Swagger and OpenAPI routes when DEPLOYMENT_ENVIRONMENT=prod', async () => {
+        const prevDeployEnv = process.env.DEPLOYMENT_ENVIRONMENT;
+        const prevNodeEnv = process.env.NODE_ENV;
+        try {
+            process.env.DEPLOYMENT_ENVIRONMENT = 'prod';
+            delete process.env.NODE_ENV;
+            const prodApp = createApp();
+
+            const unauthDocsRes = await request(prodApp).get('/chats/v3/api-docs');
+            assert.strictEqual(unauthDocsRes.status, 401);
+
+            const authedDocsRes = await request(prodApp)
+                .get('/chats/v3/api-docs')
+                .set('Authorization', `Bearer ${senderToken}`);
+            assert.strictEqual(authedDocsRes.status, 404);
+
+            const uiRes = await request(prodApp).get('/api-docs');
+            assert.strictEqual(uiRes.status, 404);
+        } finally {
+            if (prevDeployEnv === undefined) {
+                delete process.env.DEPLOYMENT_ENVIRONMENT;
+            } else {
+                process.env.DEPLOYMENT_ENVIRONMENT = prevDeployEnv;
+            }
+            if (prevNodeEnv === undefined) {
+                delete process.env.NODE_ENV;
+            } else {
+                process.env.NODE_ENV = prevNodeEnv;
+            }
+        }
+    });
 });

@@ -342,4 +342,53 @@ class AuthenticationFilterTest {
         assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
         verify(chain, never()).filter(any());
     }
+
+    @Test
+    @DisplayName("exact logout path invalidates negative JTI cache while non-logout /logout suffix still rejects")
+    void filter_exactLogoutInvalidatesCache_andNonAuthLogoutStillRejects() {
+        String jti = UUID.randomUUID().toString();
+        Claims claims = mockClaims(jti, USER_ID, USER_EMAIL, "Active", List.of("ROLE_USER"));
+        when(jwtService.parseAccessTokenClaims("valid.token.here")).thenReturn(claims);
+        when(chain.filter(any())).thenReturn(Mono.empty());
+
+        // Populate negative JTI cache (false) on an initial GET
+        MockServerWebExchange getExchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid.token.here")
+                        .build()
+        );
+        when(reactiveStringRedisTemplate.hasKey(REVOKED_PREFIX + jti)).thenReturn(Mono.just(false));
+        authenticationFilter.filter(getExchange, chain).block();
+        verify(reactiveStringRedisTemplate, times(1)).hasKey(REVOKED_PREFIX + jti);
+
+        // Logout arrives while Redis still returns false (before Main Server writes revocation);
+        // Gateway must NOT re-cache false for 15s, so next call re-checks Redis and gets 401
+        MockServerWebExchange logoutExchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/auth/logout")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid.token.here")
+                        .build()
+        );
+        when(reactiveStringRedisTemplate.hasKey(REVOKED_PREFIX + jti)).thenReturn(Mono.just(false));
+        authenticationFilter.filter(logoutExchange, chain).block();
+
+        // Now Redis has the revoked JTI (as written by Main Server during logout)
+        MockServerWebExchange postLogoutGet = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid.token.here")
+                        .build()
+        );
+        when(reactiveStringRedisTemplate.hasKey(REVOKED_PREFIX + jti)).thenReturn(Mono.just(true));
+        authenticationFilter.filter(postLogoutGet, chain).block();
+        assertEquals(HttpStatus.UNAUTHORIZED, postLogoutGet.getResponse().getStatusCode());
+        verify(reactiveStringRedisTemplate, times(3)).hasKey(REVOKED_PREFIX + jti);
+
+        // Subsequent non-logout path ending in /logout must NOT bypass auth
+        MockServerWebExchange spoofedPathExchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/orders/logout")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid.token.here")
+                        .build()
+        );
+        authenticationFilter.filter(spoofedPathExchange, chain).block();
+        assertEquals(HttpStatus.UNAUTHORIZED, spoofedPathExchange.getResponse().getStatusCode());
+    }
 }

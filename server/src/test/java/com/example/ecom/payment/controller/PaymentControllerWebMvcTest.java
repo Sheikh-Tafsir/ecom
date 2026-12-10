@@ -58,8 +58,10 @@ class PaymentControllerWebMvcTest {
                 jwtService, UUID.randomUUID(), UserStatus.ACTIVE, Permission.ADMIN_ACCESS
         );
 
-        // Unauthenticated
-        mockMvc.perform(get("/payment/query/TR001")).andExpect(status().is4xxClientError());
+        // Unauthenticated -> 401 ApiResponse JSON
+        mockMvc.perform(get("/payment/query/TR001"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errors.global[0]").value("Full authentication is required to access this resource"));
 
         // Customer without ADMIN_ACCESS / SUPER_ADMIN_ACCESS -> 403 Permission Denied
         mockMvc.perform(get("/payment/query/TR001")

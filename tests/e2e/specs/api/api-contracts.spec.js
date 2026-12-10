@@ -87,6 +87,15 @@ test.describe('Cross-service public API contracts', () => {
     expect(malformedJson.status()).toBe(400);
     const malformedBody = await malformedJson.json();
     expect(malformedBody.errors?.global?.length).toBeGreaterThan(0);
+
+    // Missing required parameter and unsupported method map cleanly to 4xx (never 500)
+    const missingParamRes = await request.get('/api/products/search');
+    expect(missingParamRes.status()).toBe(400);
+    const missingParamBody = await missingParamRes.json();
+    expect(missingParamBody.errors?.global?.length).toBeGreaterThan(0);
+
+    const wrongMethodRes = await request.delete('/api/categories');
+    expect([401, 403, 405]).toContain(wrongMethodRes.status());
   });
 });
 

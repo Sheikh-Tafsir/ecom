@@ -168,7 +168,7 @@ public class AuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isLogoutRequest(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        return uri != null && uri.contains("/logout");
+        return "/auth/logout".equals(uri);
     }
 
     private Long parseRevocationTimestamp(Object val) {

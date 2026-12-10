@@ -3,6 +3,8 @@ import { test, expect } from '@playwright/test';
 
 const userEmail = process.env.E2E_USER_EMAIL;
 const userPassword = process.env.E2E_USER_PASSWORD;
+const secondUserEmail = process.env.E2E_USER2_EMAIL;
+const secondUserPassword = process.env.E2E_USER2_PASSWORD;
 
 function forgeJwt(payload, secret) {
   const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -61,7 +63,6 @@ test.describe('Cross-service API security boundaries & abuse prevention', () => 
       { method: 'post', path: '/api/internal/users/batch', data: ['00000000-0000-0000-0000-000000000001'] },
       { method: 'get', path: '/api/internal/users/00000000-0000-0000-0000-000000000001/access' },
       { method: 'post', path: '/api/chats/internal/delivery/sync', data: {} },
-      { method: 'get', path: '/api/actuator/env' },
     ];
 
     for (const item of internalPaths) {
@@ -73,10 +74,25 @@ test.describe('Cross-service API security boundaries & abuse prevention', () => 
       expect([401, 403], `Expected 401/403 for external ${item.path}, got ${res.status()}`).toContain(res.status());
     }
 
-    for (const blockedEdgePath of ['/v3/api-docs', '/swagger-ui.html', '/chats/v3/api-docs', '/actuator/env']) {
+    for (const blockedEdgePath of [
+      '/v3/api-docs',
+      '/swagger-ui.html',
+      '/chats/v3/api-docs',
+      '/actuator/env',
+      '/api/v3/api-docs',
+      '/api/chats/v3/api-docs',
+      '/api/swagger-ui.html',
+      '/api/actuator/env',
+      '/api/actuator/prometheus',
+    ]) {
       const res = await request.get(blockedEdgePath);
-      expect([403, 404], `Expected nginx edge block on ${blockedEdgePath}`).toContain(res.status());
+      expect([401, 403, 404], `Expected nginx/gateway edge block on ${blockedEdgePath}, got ${res.status()}`).toContain(res.status());
     }
+
+    const actuatorRefreshRes = await request.post('/api/actuator/refresh', {
+      headers: { 'X-Internal-Service-Key': 'forged-internal-service-key' },
+    });
+    expect([401, 403, 404]).toContain(actuatorRefreshRes.status());
   });
 
   test('handles SQL injection, traversal, and malformed UUID probes cleanly without 5xx or stack leakage', async ({ request }) => {
@@ -95,23 +111,37 @@ test.describe('Cross-service API security boundaries & abuse prevention', () => 
       expect(raw).not.toMatch(/java\.lang\.|org\.springframework\.|root:x:0:0/);
     }
 
-    // Multi-segment traversal out of /api falls back only to static SPA shell, never filesystem leak
+    // Multi-segment traversal normalized out of /api falls back only to SPA shell or 4xx (never filesystem/5xx)
     const edgeTraversal = await request.get('/api/products/..%2F..%2Fetc%2Fpasswd');
-    expect(edgeTraversal.status()).toBeLessThan(500);
+    expect([200, 400, 403, 404]).toContain(edgeTraversal.status());
+    if (edgeTraversal.status() === 200) {
+      expect((edgeTraversal.headers()['content-type'] || '').toLowerCase()).toContain('text/html');
+    }
     expect(await edgeTraversal.text()).not.toContain('root:x:0:0');
   });
 
-  test('does not reflect arbitrary untrusted CORS origins', async ({ request }) => {
-    const res = await request.fetch('/api/categories', {
+  test('does not reflect arbitrary untrusted CORS origins on preflight or GET requests', async ({ request }) => {
+    const evilOrigin = 'https://evil-attacker.example.com';
+    const preflightRes = await request.fetch('/api/categories', {
       method: 'OPTIONS',
       headers: {
-        Origin: 'https://evil-attacker.example.com',
+        Origin: evilOrigin,
         'Access-Control-Request-Method': 'GET',
       },
     });
-    const allowOrigin = res.headers()['access-control-allow-origin'];
-    expect(allowOrigin).not.toBe('https://evil-attacker.example.com');
+    expect([403, 200, 204]).toContain(preflightRes.status());
+    const allowOrigin = preflightRes.headers()['access-control-allow-origin'];
+    expect(allowOrigin).not.toBe(evilOrigin);
     expect(allowOrigin).not.toBe('*');
+    expect(preflightRes.headers()['access-control-allow-credentials']).toBeUndefined();
+
+    const getRes = await request.get('/api/categories', {
+      headers: { Origin: evilOrigin },
+    });
+    expect([200, 403]).toContain(getRes.status());
+    expect(getRes.headers()['access-control-allow-origin']).not.toBe(evilOrigin);
+    expect(getRes.headers()['access-control-allow-origin']).not.toBe('*');
+    expect(getRes.headers()['access-control-allow-credentials']).toBeUndefined();
   });
 });
 
@@ -192,6 +222,51 @@ test.describe('Authenticated RBAC, IDOR, internal-key denial & JWT revocation li
       expect(postLogoutRefreshRes.status()).toBe(401);
     } finally {
       await ctx.dispose();
+    }
+  });
+
+  test('blocks cross-user IDOR access when a second user account is configured', async ({
+    playwright,
+    baseURL,
+  }) => {
+    test.skip(
+      !userEmail || !userPassword || !secondUserEmail || !secondUserPassword,
+      'Set E2E_USER_EMAIL/E2E_USER_PASSWORD and E2E_USER2_EMAIL/E2E_USER2_PASSWORD to test cross-user IDOR'
+    );
+
+    const ctx1 = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true });
+    const ctx2 = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true });
+    try {
+      const login1 = await ctx1.post('/api/auth/login', { data: { email: userEmail, password: userPassword } });
+      const login2 = await ctx2.post('/api/auth/login', { data: { email: secondUserEmail, password: secondUserPassword } });
+      expect(login1.status()).toBe(200);
+      expect(login2.status()).toBe(200);
+
+      const token1 = (await login1.json()).data;
+      const token2 = (await login2.json()).data;
+
+      const ordersRes = await ctx1.get('/api/orders?size=1', { headers: { Authorization: `Bearer ${token1}` } });
+      expect(ordersRes.status()).toBe(200);
+      const firstOrderId = (await ordersRes.json()).data?.content?.[0]?.id;
+      if (firstOrderId) {
+        const idorOrderRes = await ctx2.get(`/api/orders/${firstOrderId}`, {
+          headers: { Authorization: `Bearer ${token2}` },
+        });
+        expect([403, 404]).toContain(idorOrderRes.status());
+      }
+
+      const chatsRes = await ctx1.get('/api/chats', { headers: { Authorization: `Bearer ${token1}` } });
+      expect(chatsRes.status()).toBe(200);
+      const firstChatId = (await chatsRes.json()).data?.chats?.[0]?.id;
+      if (firstChatId) {
+        const idorChatRes = await ctx2.get(`/api/chats/${firstChatId}`, {
+          headers: { Authorization: `Bearer ${token2}` },
+        });
+        expect([403, 404]).toContain(idorChatRes.status());
+      }
+    } finally {
+      await ctx1.dispose();
+      await ctx2.dispose();
     }
   });
 });

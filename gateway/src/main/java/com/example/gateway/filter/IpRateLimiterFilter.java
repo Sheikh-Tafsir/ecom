@@ -16,9 +16,10 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.Arrays;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.Objects;
 
 import static org.springframework.util.StringUtils.hasText;
 
@@ -31,7 +32,7 @@ public class IpRateLimiterFilter implements WebFilter {
 
     private final RateLimiterService rateLimiterService;
 
-    private final Set<String> trustedProxies;
+    private final List<TrustedProxyMatcher> trustedProxies;
 
     public IpRateLimiterFilter(
             RateLimiterService rateLimiterService,
@@ -42,11 +43,13 @@ public class IpRateLimiterFilter implements WebFilter {
             this.trustedProxies = Arrays.stream(trustedProxiesConfig.split(","))
                     .map(String::trim)
                     .filter(s -> !s.isEmpty())
-                    .collect(Collectors.toUnmodifiableSet());
+                    .map(TrustedProxyMatcher::parse)
+                    .filter(Objects::nonNull)
+                    .toList();
         } else {
-            this.trustedProxies = Set.of();
+            this.trustedProxies = List.of();
         }
-        log.info("Trusted proxies configured: {}", this.trustedProxies);
+        log.info("Trusted proxy rules configured: {}", this.trustedProxies.size());
     }
 
     @Override
@@ -110,11 +113,7 @@ public class IpRateLimiterFilter implements WebFilter {
             return remoteAddress.getHostAddress();
         }
 
-        String forwarded = request.getHeaders().getFirst("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-
+        // Do not trust X-Forwarded-For when remote peer address is unknown
         return null;
     }
 
@@ -122,7 +121,58 @@ public class IpRateLimiterFilter implements WebFilter {
         if (address == null) return false;
         // Always trust loopback (127.0.0.1, ::1)
         if (address.isLoopbackAddress()) return true;
-        // Only trust explicitly configured proxy IPs — not the entire private address space
-        return trustedProxies.contains(address.getHostAddress());
+        return trustedProxies.stream().anyMatch(rule -> rule.matches(address));
+    }
+
+    private static final class TrustedProxyMatcher {
+        private final byte[] networkAddress;
+        private final int prefixLength;
+
+        private TrustedProxyMatcher(byte[] networkAddress, int prefixLength) {
+            this.networkAddress = networkAddress;
+            this.prefixLength = prefixLength;
+        }
+
+        private static TrustedProxyMatcher parse(String entry) {
+            try {
+                String[] parts = entry.split("/", 2);
+                String hostPart = parts[0].trim();
+                if (hostPart.isEmpty()) {
+                    log.warn("Ignoring trusted proxy entry with blank host: {}", entry);
+                    return null;
+                }
+                InetAddress addr = InetAddress.getByName(hostPart);
+                byte[] bytes = addr.getAddress();
+                int maxBits = bytes.length * 8;
+                int prefix = parts.length == 2 ? Integer.parseInt(parts[1].trim()) : maxBits;
+                if (prefix < 0 || prefix > maxBits) {
+                    log.warn("Ignoring invalid trusted proxy CIDR range: {}", entry);
+                    return null;
+                }
+                return new TrustedProxyMatcher(bytes, prefix);
+            } catch (UnknownHostException | NumberFormatException ex) {
+                log.warn("Ignoring invalid trusted proxy entry '{}': {}", entry, ex.getMessage());
+                return null;
+            }
+        }
+
+        private boolean matches(InetAddress candidate) {
+            byte[] candidateBytes = candidate.getAddress();
+            if (candidateBytes.length != networkAddress.length) {
+                return false;
+            }
+            int fullBytes = prefixLength / 8;
+            for (int i = 0; i < fullBytes; i++) {
+                if (candidateBytes[i] != networkAddress[i]) {
+                    return false;
+                }
+            }
+            int remainingBits = prefixLength % 8;
+            if (remainingBits > 0) {
+                int mask = (0xFF << (8 - remainingBits)) & 0xFF;
+                return (candidateBytes[fullBytes] & mask) == (networkAddress[fullBytes] & mask);
+            }
+            return true;
+        }
     }
 }

@@ -35,7 +35,10 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -76,38 +79,77 @@ class UserAndInternalControllersWebMvcTest {
     }
 
     @Test
-    void usersEndpoint_requiresAuthAndValidatesUpdateBody() throws Exception {
-        mockMvc.perform(get("/users")).andExpect(status().is4xxClientError());
+    void usersEndpoint_requiresAuthRoleAndValidatesInputs() throws Exception {
+        UUID targetUserId = UUID.randomUUID();
+        mockMvc.perform(get("/users"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errors.global[0]").value("Full authentication is required to access this resource"));
 
+        String customerToken = MockMvcSecurityTestConfig.mintAccessToken(jwtService, UUID.randomUUID(), UserStatus.ACTIVE);
         String adminToken = MockMvcSecurityTestConfig.mintAccessToken(
+                jwtService, UUID.randomUUID(), UserStatus.ACTIVE, Permission.ADMIN_ACCESS
+        );
+        String superAdminToken = MockMvcSecurityTestConfig.mintAccessToken(
                 jwtService, UUID.randomUUID(), UserStatus.ACTIVE, Permission.SUPER_ADMIN_ACCESS
         );
+
+        // Non-admin -> 403 Permission Denied; ADMIN_ACCESS without SUPER_ADMIN_ACCESS -> 403 on update/delete
+        mockMvc.perform(get("/users").header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
+        mockMvc.perform(get("/users/staff/admins").header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
+        mockMvc.perform(get("/users/staff/delivery-men").header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
+        mockMvc.perform(put("/users/" + targetUserId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SUSPENDED\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
+        mockMvc.perform(delete("/users/" + targetUserId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errors.global[0]").value("Permission Denied"));
+
         when(userService.findAll(any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
 
         mockMvc.perform(get("/users").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("ok"));
 
+        mockMvc.perform(get("/users").header("Authorization", "Bearer " + superAdminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("ok"));
+
         // Malformed JSON payload and invalid UUID path param -> 400
         mockMvc.perform(get("/users/not-a-uuid")
-                        .header("Authorization", "Bearer " + adminToken))
+                        .header("Authorization", "Bearer " + superAdminToken))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.global[0]").value("Invalid parameter value"));
 
-        mockMvc.perform(put("/users/" + UUID.randomUUID())
-                        .header("Authorization", "Bearer " + adminToken)
+        mockMvc.perform(put("/users/" + targetUserId)
+                        .header("Authorization", "Bearer " + superAdminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid-json"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.global[0]").value("Invalid request body"));
 
         // Valid UpdateUserRequest delegates to service -> 200 ApiResponse
-        mockMvc.perform(put("/users/" + UUID.randomUUID())
-                        .header("Authorization", "Bearer " + adminToken)
+        mockMvc.perform(put("/users/" + targetUserId)
+                        .header("Authorization", "Bearer " + superAdminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"SUSPENDED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("ok"));
+
+        verify(userService).update(eq(targetUserId), any());
     }
 
     @Test

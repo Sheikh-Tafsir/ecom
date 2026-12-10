@@ -12,6 +12,12 @@ const UploadController = require('./controller/UploadController');
 const { specs, swaggerUi } = require('./config/swagger');
 const { register, httpMetricsMiddleware } = require('./config/metrics');
 
+function isApiDocsEnabled() {
+    const deployEnv = String(process.env.DEPLOYMENT_ENVIRONMENT || '').toLowerCase();
+    const nodeEnv = String(process.env.NODE_ENV || '').toLowerCase();
+    return nodeEnv !== 'production' && deployEnv !== 'prod' && deployEnv !== 'production';
+}
+
 /**
  * Create and configure the Express application without starting DB init,
  * Socket.IO, or an HTTP listener so integration tests can mount it cleanly.
@@ -19,6 +25,7 @@ const { register, httpMetricsMiddleware } = require('./config/metrics');
 function createApp() {
     const app = express();
     const publicIpLimiter = createPublicIpLimiter();
+    const exposeApiDocs = isApiDocsEnabled();
 
     // Trust private Docker/localhost reverse proxies (nginx -> gateway) so req.ip is client IP
     app.set('trust proxy', 'loopback, linklocal, uniquelocal');
@@ -31,7 +38,9 @@ function createApp() {
         TrimInput
     );
 
-    app.use('/api-docs', publicIpLimiter, swaggerUi.serve, swaggerUi.setup(specs));
+    if (exposeApiDocs) {
+        app.use('/api-docs', publicIpLimiter, swaggerUi.serve, swaggerUi.setup(specs));
+    }
 
     app.get(['/', '/health'], publicIpLimiter, async (req, res) => {
         const health = {
@@ -72,10 +81,12 @@ function createApp() {
         }
     });
 
-    app.get('/chats/v3/api-docs', publicIpLimiter, (req, res) => {
-        res.setHeader('Content-Type', 'application/json');
-        res.send(specs);
-    });
+    if (exposeApiDocs) {
+        app.get('/chats/v3/api-docs', publicIpLimiter, (req, res) => {
+            res.setHeader('Content-Type', 'application/json');
+            res.send(specs);
+        });
+    }
 
     app.use('/chats', ChatController);
     app.use('/uploads', UploadController);
